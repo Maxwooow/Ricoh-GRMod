@@ -57,6 +57,25 @@
  *       to the corner of the window (the same fractions and rounding as the bands, centred in the
  *       frame) before the line view's own setter. The layout runs whenever UpdateViewGrid sets the
  *       frame (slot 6 -> 7), so a change of ratio lays them out again.
+ *     - The ADJ screen (0.9.7, GR IV 1.20 / 1.21 only; reported from a camera 2026-11-28: with the
+ *       above alone an added ratio highlighted in the ADJ list still showed the whole 3:2 picture
+ *       with nothing darkened, until OK). While the ADJ strip is open the shooting screen is not
+ *       on the screen at all: AdjModeController is the application's current controller
+ *       (0x5325E4B8), and the UI loop (0x5325E628) calls only the current controller's per-loop
+ *       update (vtable +0x2C) and frame (+0x30), which renders that controller's own root view.
+ *       So the shooting screen's UpdateViewGrid does not run there and its grid view is not
+ *       drawn. The ADJ screen gets a grid view of its own: after the controller's constructor
+ *       has bound its 39 views (0x531C1A60, made once), one more of the grid's kind (8, the
+ *       whole screen) is made by the view factory, added to the root (+0x15C) and moved to the
+ *       front of the root's children (a vector, +0xC..+0x10, drawn in order: the bands go under
+ *       the strip, the list and the texts), laid out as the root's other children were when
+ *       they were bound, and hidden. AdjModeController's per-loop update (its
+ *       vtable slot +0x2C, the base class's empty function) becomes: mark that view
+ *       1 | aspect << 2 (no grid lines there, as the camera has none on the ADJ screen), show it
+ *       only while the capture aspect is an added ratio (never in movie mode), and invalidate
+ *       it when the aspect changed. The Draw above then fills the bands on the ADJ screen as on
+ *       the shooting screen. The view is found again as the root's first child with the grid
+ *       view's vtable; nothing is kept in the controller.
  * 3. Movies: the aspect setting stays the photos' in movie mode, and a movie is recorded at its own
  *    size, so in movie mode nothing of the added ratio is drawn (no bands, the grid lines and the
  *    diagonals on the whole picture, the view's visibility as the grid's). "Selected" is asked of
@@ -96,6 +115,23 @@ const LINE_VIEWS = [0xec, 0xf0] as const;
 /** The grid view's layout calls of the line views' point setter (the two diagonals). */
 export const DIAGONAL_CALLS = [adr(0x5359ba3c), adr(0x5359ba7c)] as const;
 const LINE_SET_POINTS = adr(0x5359191c);
+/** The view factory ({u8 kind, s32 x, y, w, h}) and View::AddChild(parent, child); the grid view's kind. */
+const VIEW_FACTORY = adr(0x535ad1b4);
+const ADD_CHILD = adr(0x535ab428);
+const GRID_KIND = 8;
+/** A view's children: a vector of views, first at +0xC, end at +0x10 (the base Draw draws them in order). */
+const CHILDREN = 0xc;
+/** A view's vtable slot 10: lay the view out (its place on the screen, +0x30, from its frame +0x20 and its parent's place), as BindViews has the root do for its children. */
+const LAYOUT_SLOT = 0x28;
+/**
+ * AdjModeController: the constructor's call that binds its views (0x531C1A60) and its last instruction before the
+ * return (`mov r0, r4`, r4 the controller), its root view, its vtable's slot +0x2C (the per-loop update; slot 9,
+ * +0x24, is at 0x53DC9DAC), which is the base class's empty function.
+ */
+const ADJ_BIND = adr(0x531c1a60);
+const ADJ_CTOR_END = ADJ_BIND + 0x2c;
+const ADJ_ROOT = 0x15c;
+const ADJ_UPDATE_SLOT = adr(0x53dc9dac) + 8;
 
 /** How dark the part outside the photo is: UI palette colours 16 (black at 50 %) and 19 (grey at 25 %). */
 export type ShadeTone = 'dark' | 'light';
@@ -234,4 +270,37 @@ export function installRatioShade(geometry: Program, get: number, scale: number,
   q += `call:add sp,sp,#16;pop {r0-r8,lr};b #${LINE_SET_POINTS};`;
   const points = p.emit(q);
   for (const call of DIAGONAL_CALLS) p.patch.setWord(call, assembleWords(`bl #${points}`, call)[0], 'grid view layout: diagonals in the window');
+
+  // --- The ADJ screen: a grid view of its own, under everything else of the screen (see the header).
+  p.expect(ADJ_BIND - 0x24, 'mov r3,#0x27', 'ADJ screen: the constructor has changed');
+  p.expect(ADJ_BIND + 4, `ldr r3,[r4,#${ADJ_ROOT + 0x60}]`, 'ADJ screen: the constructor has changed');
+  p.expect(ADJ_CTOR_END, 'mov r0,r4', 'ADJ screen: the end of the constructor has changed');
+  if (word(ADJ_CTOR_END + 4) !== 0xe89da878) fail('ADJ screen: the constructor\'s return has changed'); // ldm sp, {r3, r4, r5, r6, fp, sp, pc}
+  p.expect(VIEW_FACTORY + 0x10, 'ldrb r3,[r0]', 'view factory has changed');
+  p.expect(VIEW_BASE_DRAW + 0x30, 'ldr lr,[r0,#0x10]', 'view Draw: the children have moved');
+  p.expect(VIEW_BASE_DRAW + 0x38, `ldr r4,[r0,#${CHILDREN}]`, 'view Draw: the children have moved');
+  if (word(word(GRID_VTABLE + LAYOUT_SLOT)) !== 0xe1a0c00d) fail('grid view: its layout is not where it was expected'); // mov ip, sp
+  const priorUpdate = word(ADJ_UPDATE_SLOT);
+  if (word(priorUpdate) !== 0xe12fff1e) fail('ADJ screen: its per-loop update is not the empty one'); // bx lr
+  // After the views are bound: r4 = the controller. The new view last among the root's children, then first.
+  p.hook(ADJ_CTOR_END,
+    `push {r0-r3,r5,r6,ip,lr};sub sp,sp,#24;` +
+    `mov r0,#${GRID_KIND};str r0,[sp];mov r0,#0;str r0,[sp,#4];str r0,[sp,#8];mov r0,#720;str r0,[sp,#12];mov r0,#480;str r0,[sp,#16];` +
+    `mov r0,sp;bl #${VIEW_FACTORY};movs r5,r0;beq out;ldr r6,[r4,#${ADJ_ROOT}];cmp r6,#0;beq out;` +
+    `mov r0,r6;mov r1,r5;bl #${ADD_CHILD};` +
+    `ldr r0,[r6,#${CHILDREN}];ldr r1,[r6,#${CHILDREN + 4}];cmp r0,r1;beq out;sub r1,r1,#4;ldr r2,[r1];cmp r2,r5;bne out;` +
+    `up:cmp r1,r0;bls put;ldr r2,[r1,#-4];str r2,[r1];sub r1,r1,#4;b up;put:str r5,[r0];` +
+    `mov r0,r5;ldr r3,[r5];ldr r3,[r3,#${LAYOUT_SLOT}];mov lr,pc;bx r3;` +
+    `mov r0,r5;mov r1,#0;bl #${SET_VISIBLE};` +
+    `out:add sp,sp,#24;pop {r0-r3,r5,r6,ip,lr};mov r0,r4;b #${ADJ_CTOR_END + 4};`);
+  // The per-loop update (controller = r0), before the frame is rendered.
+  const adjUpdate = p.emit(
+    `push {r4,r5,r6,lr};ldr r4,[r0,#${ADJ_ROOT}];cmp r4,#0;beq out;ldr r0,[r4,#${CHILDREN}];ldr r1,[r4,#${CHILDREN + 4}];cmp r0,r1;beq out;` +
+    `ldr r4,[r0];cmp r4,#0;beq out;ldr r0,[r4];movw r1,#${GRID_VTABLE & 0xffff};movt r1,#${GRID_VTABLE >>> 16};cmp r0,r1;bne out;` +
+    `bl #${aspect};mov r5,r0;mov r0,#1;orr r0,r0,r5,lsl #2;ldrb r1,[r4,#${MARK}];strb r0,[r4,#${MARK}];eor r6,r1,r0;` +
+    `mov r0,#0;cmp r5,#0xff;beq vis;mov r0,r5;bl #${get};` +
+    `vis:cmp r0,#0;movne r1,#1;moveq r1,#0;mov r0,r4;bl #${SET_VISIBLE};` +
+    `tst r6,#0xfc;beq out;ldrb r0,[r4,#${VISIBLE}];cmp r0,#0;beq out;mov r0,r4;bl #${INVALIDATE};` +
+    `out:pop {r4,r5,r6,pc};`);
+  p.patch.setWord(ADJ_UPDATE_SLOT, adjUpdate, 'ADJ screen: the shade of an added ratio, each loop');
 }

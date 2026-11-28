@@ -331,8 +331,12 @@ def check_constructor(cam):
     this = cam.construct()
     check(not cam.e.calls, f'n{n}: constructor: {cam.e.calls[:3]}')
     count = 39 + 2 * (n - 5)
-    check(len(cam.entries) == count, f'n{n}: {len(cam.entries)} views made')
-    for i, e in enumerate(cam.entries):
+    # With the live-view shade (shade.ts, 0.9.7) one more view is made after the table's: the grid's kind, the whole screen.
+    made = list(cam.entries)
+    if len(made) == count + 1 and made[-1][0] & 0xff == 8 and made[-1][1:5] == (0, 0, 720, 480):
+        made.pop()
+    check(len(made) == count, f'n{n}: {len(cam.entries)} views made')
+    for i, e in enumerate(made):
         s = semantic(n, i)
         if s[0] == 'frame':
             check(e[:5] == (11, frame_x(n, s[1]), 5, 50, 50) and e[5] & 0xffff == 0, f'n{n}: frame {s[1]}: {e}')
