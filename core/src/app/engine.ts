@@ -513,8 +513,7 @@ export interface BuildOptions {
   /**
    * Interface theme (GR IV 1.20 and 1.21, `features.modernTheme`): 'original' (default) keeps the camera's interface;
    * 'modern' redraws live view, playback, ADJ, the direct-setting pages and the menus (`gr4v120/aspect/uiskin/`), drawing only:
-   * what every page does and where it is touched stay the camera's. Not with more than five ADJ lever slots or with
-   * Handheld Night yet.
+   * what every page does and where it is touched stay the camera's. Not with more than five ADJ lever slots yet.
    */
   theme?: 'original' | 'modern';
   /** GR III 2.10: the number of films, 1..20 (`features.maxFilms`), each with a Halation
@@ -1374,7 +1373,6 @@ export class Engine {
     if (modernTheme && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme needs GR IV firmware 1.20 or 1.21');
     if (modernTheme && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme cannot be combined with the clarity-table soft focus of 0.4.x');
     if (modernTheme && adjSlots > 5) throw new FirmwareError('bad-edit', 'the Modern theme cannot be combined with more than five ADJ lever slots yet');
-    if (modernTheme && handheldNight) throw new FirmwareError('bad-edit', 'the Modern theme cannot be combined with Handheld Night yet');
     if (hdrGainMap && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the HDR gain map cannot be combined with the clarity-table soft focus of 0.4.x');
     if (directFlash && clarity.length > 0) throw new FirmwareError('bad-clarity', 'Direct Flash cannot be combined with the clarity-table soft focus of 0.4.x');
     if (pictures.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'power-off pictures cannot be combined with the clarity-table soft focus of 0.4.x');

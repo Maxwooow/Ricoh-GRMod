@@ -4,16 +4,20 @@
  * live view). The images are final pixels (theme-data.ts); the camera's own pixels stay where they are, the theme's are appended.
  */
 import type {Patch} from '../build';
-import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,themePixels,type ThemeImage} from '../../../theme/modern-data';
+import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
 import {installUiSkinLiveView} from './liveview';
 import {installUiSkinPlayback} from './playback';
+import type {SkinAsset} from './runtime';
 export interface UiSkinAsset {id:number;width:number;height:number;ink?:readonly number[]}
 export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
 /** The first resource number of the theme's own assets in the last install (1100 unless an addition owns numbers there). */
 export let UI_SKIN_LAST_ASSET_BASE=1100;
-export function installUiSkin(patch:Patch,iconbin:Uint8Array):Uint8Array{
+/** The images the last install registered (name -> resource number and size). */
+export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
+/** handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images. */
+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean}={}):Uint8Array{
  const c=createSkinCatalog(patch,iconbin);
  const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
  // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
@@ -51,7 +55,8 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array):Uint8Array{
   for(const a of row.alpha??[])put(a,c.allocate());
  }
  for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
- const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;
+ if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
+ const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
  if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
  installUiSkinRuntime(patch,done.assets,done.options);installUiSkinPlayback(patch,done.options);
  installUiSkinLiveView(patch,done.assets,done.options);

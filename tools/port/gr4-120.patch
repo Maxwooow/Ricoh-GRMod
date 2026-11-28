@@ -698,11 +698,12 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -45,29 +54,44 @@
+@@ -45,29 +54,45 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
-+import { installUiSkin } from './uiskin/install';
++import { UI_SKIN_LAST_ASSETS, installUiSkin } from './uiskin/install';
++import { UI_SKIN_HANDNIGHT_MODULE, installUiSkinHandNight } from './uiskin/handnight';
  import { extendBatteryZeroFill, installBatteryPercent } from './battery';
  import { installCustomGrid, isCameraGrid, validCustomGrid } from './grid';
 +import type { FramingGuides } from './framing';
@@ -751,7 +752,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -90,10 +114,10 @@
+@@ -90,10 +115,10 @@
    return id;
  }
  
@@ -765,7 +766,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -152,19 +176,23 @@
+@@ -152,19 +177,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -792,7 +793,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -174,52 +202,75 @@
+@@ -174,52 +203,75 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -885,7 +886,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -382,7 +433,7 @@
+@@ -382,7 +434,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -894,7 +895,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -394,8 +445,15 @@
+@@ -394,8 +446,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -912,7 +913,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -426,7 +484,10 @@
+@@ -426,7 +485,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -924,7 +925,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -518,7 +579,7 @@
+@@ -518,7 +580,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -933,7 +934,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -647,7 +708,7 @@
+@@ -647,7 +709,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -942,7 +943,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -710,7 +771,7 @@
+@@ -710,7 +772,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -951,7 +952,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -731,8 +792,8 @@
+@@ -731,8 +793,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -962,7 +963,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -818,7 +879,7 @@
+@@ -818,7 +880,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -971,7 +972,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -952,7 +1013,7 @@
+@@ -952,7 +1014,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -980,7 +981,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1090,13 +1151,32 @@
+@@ -1090,13 +1152,32 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1014,7 +1015,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1106,9 +1186,22 @@
+@@ -1106,9 +1187,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1039,7 +1040,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1122,33 +1215,82 @@
+@@ -1122,33 +1216,82 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1130,7 +1131,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1156,13 +1298,17 @@
+@@ -1156,13 +1299,17 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1150,7 +1151,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
    if (features.hdrGainMap) installHdrGainMap(patch, !!test.hdrDiag);
    if (shutdown) icons = installShutdownMenu(patch, icons, shutdown.pictures, shutdown.factory);
-@@ -1170,19 +1316,69 @@
+@@ -1170,19 +1317,76 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1217,9 +1218,16 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (features.subjectAf) installSubjectAf(patch);
 +  // Handheld Night: last (its list, texts, module and hooks), so that a build with it differs from the one without only by its
 +  // menu line and what is appended after everything else. It moves the heap start and the end of the start-up zero fill.
-+  if (features.handheldNight) installHandNight(patch);
-+  // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
-+  if (features.modernTheme) icons = installUiSkin(patch, icons);
++  // With the Modern theme the theme comes first, then Handheld Night with the theme's compile of its module and its processing
++  // screen on the theme's live view (uiskin/handnight.ts).
++  if (features.handheldNight && features.modernTheme) {
++    icons = installUiSkin(patch, icons, { handheldNight: true });
++    installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
++  } else {
++    if (features.handheldNight) installHandNight(patch);
++    // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
++    if (features.modernTheme) icons = installUiSkin(patch, icons);
++  }
    if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
    if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
 -  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(slots.length > 0 ? { extraSlots: [...slots] } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
@@ -4127,7 +4135,7 @@ diff --git a/core/src/fw/gr4v120/aspect/handnight.ts b/core/src/fw/gr4v120/aspec
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/handnight.ts
-@@ -0,0 +1,1106 @@
+@@ -0,0 +1,1109 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Handheld Night (GR IV 1.20 and 1.21; tools/gr4v120/handnight: README.md, mfmod.c, c/mf_core.c, c/night_tone.c, NOTES.md).
@@ -4402,14 +4410,17 @@ new file mode 100644
 +interface Core { ctx: number; code: number; data: number; beStub: number; feStub: number; tickProbe: number; shown: number }
 +
 +/** The module, its context and the back-end / front-end hooks. */
-+function installCore(p: Patch): Core {
++/** The compiled module (handnight-code.ts; a build may hand in another compile of the same mfmod.c, as the Modern theme does). */
++export interface HandNightModule { MF_CODE: string; MF_CODE_LENGTH: number }
++
++function installCore(p: Patch, compiled: HandNightModule): Core {
 +  expectWord(p, BE_CALL - 4, 0xe0869105); // add sb, r6, r5, lsl #2
 +  callTo(p, BE_CALL, SETUP_MODULE_CONFIG, 'SetupModuleConfig call');
 +  expectWord(p, BE_CALL + 4, 0xe3a03018); // mov r3, #0x18
 +  expectWord(p, FE_SITE, 0xe5d410f1); // ldrb r1, [r4, #0xf1]
 +  expectWord(p, FE_SITE + 4, 0xe1510006); // cmp r1, r6
-+  const module = unbase64(MF_CODE);
-+  if (module.length !== MF_CODE_LENGTH) fail('internal', 'embedded module length');
++  const module = unbase64(compiled.MF_CODE);
++  if (module.length !== compiled.MF_CODE_LENGTH) fail('internal', 'embedded module length');
 +  const rcpBytes = unbase64(MF_DATA);
 +  if (rcpBytes.length !== 4 * MF_RCP_WORDS) fail('internal', 'embedded data length');
 +  const dataBytes = new Uint8Array(4 * (MF_RCP_WORDS + MF_NS_WORDS + 4 * MF_NS_WORDS));
@@ -5210,10 +5221,10 @@ new file mode 100644
 +
 +/** Handheld Night (option handheldNight): everything but the still-menu line's draw function (`handNightStillLine`, before the still
 + *  menu is built). Last of all the additions. */
-+export function installHandNight(p: Patch): HandNightLayout {
++export function installHandNight(p: Patch, compiled: HandNightModule = { MF_CODE, MF_CODE_LENGTH }): HandNightLayout {
 +  if (HN_NAMES.length !== LANGUAGES || HN_PTEXT_NAMES.length !== LANGUAGES) fail('internal', 'texts');
 +  installRam(p);
-+  const core = installCore(p);
++  const core = installCore(p, compiled);
 +  const list = installList(p, core.ctx, core.code);
 +  widenTextRows(p, Math.max(HN_TEXT_ID, HN_PTEXT_ID));
 +  installTexts(p, [{ id: HN_TEXT_ID, names: HN_NAMES }, ...(MF_PTEXT ? [{ id: HN_PTEXT_ID, names: HN_PTEXT_NAMES }] : [])]);
@@ -10214,27 +10225,272 @@ new file mode 100644
 + report.fallbacks.push('ISO/SvSet and generic SubMenu keep their original row classes, scrolling and hit rectangles. Drive auxiliary-parameter states retain the native narrow list; only their exact scoped focus/text/icon/guide visuals are changed.');
 + return report;
 +}
+diff --git a/core/src/fw/gr4v120/aspect/uiskin/handnight.ts b/core/src/fw/gr4v120/aspect/uiskin/handnight.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/uiskin/handnight.ts
+@@ -0,0 +1,236 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * Handheld Night (`../handnight.ts`) with the Modern theme (GR IV 1.20 and 1.21), in builds that have both.
++ *
++ * The theme gives LiveViewController a copy of its vtable (uiskin/liveview.ts: slot +0x30 its private frame, which renders the live
++ * view's root through private copies of Controller::Render and the layer render and draws that root with live_root_draw). So none
++ * of the three live-view hooks of handnight.ts is on the theme's path: the stock vtable's slot +0x2C, the frame's `bl` layer render
++ * and the layer render's `bl` GroupView Draw. This file puts the processing screen and the per-loop module call on the theme's path:
++ *  - slot +0x2C of the theme's LiveViewController vtable (still the stock per-loop update, asserted): handnight.ts's own per-loop
++ *    wrapper (the update, the module's UI step, the watchdog, the processing screen's state), then the invalidation of the theme's
++ *    root that the wrapper asked for (it marks ui_vt_fail when the root is not a stock GroupView: here, the theme's copy);
++ *  - the only `pop` of live_root_draw: a branch to the processing screen's draw (the theme's menu background over the whole
++ *    canvas, the theme's spinner, handnight.ts's text line, the bar cut from the theme's white focus row; the small indicator with
++ *    the theme's message panel), which ends with the same `pop`.
++ * The module itself is mfmod.c compiled with LVC_CLONES 1 (handnight-theme-code.ts, tools/gr4v120/handnight/gen_theme.py): it takes
++ * the theme's vtable copy (the stock RTTI word at -4) for LiveViewController's when it gives the controller's "show nothing" byte
++ * back. Every word relied on is asserted. In a build with both, the theme is installed before Handheld Night, and this after it.
++ */
++import { Patch, expectWord, u32le } from '../build';
++import { assembleWords, branchWord, branchTarget } from '../arm';
++import { adr } from '../../target';
++import type { HandNightLayout, HandNightModule } from '../handnight';
++import { MF_PBAR, MF_PROBES, MF_PTEXT } from '../handnight-code';
++import { MF_CODE, MF_CODE_LENGTH } from '../handnight-theme-code';
++import { UI_SKIN_LAST_LIVE_REPORT } from './liveview';
++import { UI_SKIN_LAST_RUNTIME_REPORT, type SkinAsset } from './runtime';
++
++/** The module for builds with the Modern theme. */
++export const UI_SKIN_HANDNIGHT_MODULE: HandNightModule = { MF_CODE, MF_CODE_LENGTH };
++
++export interface UiSkinHandNightReport {
++  hooks: { site: number; target: number; expected: number; reason: string }[];
++  symbols: Record<string, number>;
++}
++export let UI_SKIN_LAST_HANDNIGHT_REPORT: UiSkinHandNightReport | null = null;
++
++const fail = (m: string): never => { throw new Error('theme handheld night: ' + m); };
++const lo = (v: number): number => v & 0xffff;
++const hi = (v: number): number => v >>> 16;
++const k = (r: string, v: number): string => `movw ${r}, #${lo(v)}; movt ${r}, #${hi(v)}`;
++
++// mfmod.c struct state offsets (as handnight.ts; checked there by offsetof)
++const STATE_MAGIC = 0x5453464d; // "MFST"
++const STATE_BUSY = 4, STATE_PROGRESS = 0xc, UI_DRAWS = 0x10, UI_FIRST = 0x14, UI_LAST = 0x18, UI_GAP = 0x1c, UI_VT_FAIL = 0x20, UI_CORE = 0x24;
++const OSD_FULL = 0x122c, CANVAS_W = 720, CANVAS_H = 480;
++/** The geometry (= handnight.ts HN_INDICATOR / HN_SPINNER / HN_FULL_BAR) and the rows of the white focus row the bar is cut from. */
++const I = { x: 210, y: 292, w: 300, h: 64, barX: 284, barW: 210, barY: 321, barH: 6, trackY: 323, trackH: 2 } as const;
++const S = { size: 60, x: 218, y: 294 } as const;
++const FB = { x: 240, w: 240, barY: 296, barH: 6, trackY: 298, trackH: 2 } as const;
++const ROW_COL = 100, ROW_BAR = 27;
++const POP_R4_R10_PC = 0xe8bd87f0;
++
++/** The theme's processing screen and per-loop module call (see the header). `assets`: the theme's registered images. */
++export function installUiSkinHandNight(p: Patch, hn: HandNightLayout, assets: Record<string, SkinAsset>): UiSkinHandNightReport {
++  const live = UI_SKIN_LAST_LIVE_REPORT, runtime = UI_SKIN_LAST_RUNTIME_REPORT;
++  if (!live || !runtime) fail('the theme\'s live view and runtime are not installed');
++  const sym = (r: { symbols: Record<string, number> }, n: string): number => r.symbols[n] ?? fail('no symbol ' + n);
++  const cvt = sym(live!, 'live_controller_vtable'), rvt = sym(live!, 'live_root_vtable'), rootDraw = sym(live!, 'live_root_draw');
++  const drawAsset = sym(live!, 'live_draw_asset'), frame = sym(live!, 'private_controller_frame');
++  const rootLen = live!.regions.find((r) => r.name === 'live_root_draw')?.length ?? fail('no live_root_draw region');
++  // the runtime's descriptor of an image ({id, width, height}); Handheld Night's own images get theirs here
++  const asset = (n: string, w: number, h: number): number => {
++    let at = runtime!.symbols['asset_' + n];
++    if (at === undefined) { const a = assets[n] ?? fail('no image ' + n); at = p.append(u32le([a.id, a.width, a.height]), 4); }
++    if (p.word(at + 4) !== w || p.word(at + 8) !== h) fail(`asset ${n} is not ${w} x ${h}`);
++    return at;
++  };
++  const MENU_BG = asset('menu-bg', 720, 480), ROW = asset('select-focus-row-inrow', 720, 60), PANEL = { desc: asset('select-message-panel', 680, 400), w: 680, h: 400 };
++  // The spinner is the theme's own 8 frames (hn-spinner-0..7, consecutive resource numbers; the camera's 640..647, also its other
++  // waiting animations, are left as they are), the tracks white 16 % (hn-track-full / -small).
++  const TRACK_FULL = asset('hn-track-full', FB.w, FB.trackH), TRACK_SMALL = asset('hn-track-small', I.barW, I.trackH);
++  const spinner = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => p.word(asset(`hn-spinner-${i}`, S.size, S.size)));
++  if (spinner.some((id, i) => id !== spinner[0] + i)) fail('the spinner frames are not consecutive resource numbers');
++
++  const LIVE_UPDATE = adr(0x5318f5a8), LVC_RTTI = adr(0x53dc08a4), GROUP_RTTI = adr(0x53ece26c), INVALIDATE = adr(0x535acccc), LVC_VT = adr(0x53dbf740);
++  // the theme's copy of the controller's vtable: the stock RTTI, the stock per-loop update (copied before handnight.ts hooked the stock
++  // slot), the theme's private frame; the root's copy: GroupView's RTTI
++  expectWord(p, cvt - 4, LVC_RTTI);
++  expectWord(p, cvt + 0x2c, LIVE_UPDATE);
++  expectWord(p, cvt + 0x30, frame);
++  expectWord(p, rvt - 4, GROUP_RTTI);
++  expectWord(p, LIVE_UPDATE, 0xe1a0c00d);
++  expectWord(p, INVALIDATE, 0xe5d030a0); // ldrb r3, [r0, #0xa0]
++  // handnight.ts's per-loop wrapper is the stock slot's now: push {r3 - r9, lr}; mov r4, r0; bl the stock update
++  expectWord(p, LVC_VT + 0x2c, hn.wrapper);
++  expectWord(p, hn.wrapper, 0xe92d43f8); expectWord(p, hn.wrapper + 4, 0xe1a04000);
++  if (p.word(hn.wrapper + 8) >>> 24 !== 0xeb || branchTarget(hn.wrapper + 8, p.word(hn.wrapper + 8)) !== LIVE_UPDATE) fail('the wrapper does not call the stock update first');
++  // live_root_draw: push {r4 - sl, lr}; mov r4, r0 (root); mov r5, r1 (surface) ... its only return, the last word
++  expectWord(p, rootDraw, 0xe92d47f0); expectWord(p, rootDraw + 4, 0xe1a04000); expectWord(p, rootDraw + 8, 0xe1a05001);
++  const pop = rootDraw + rootLen - 4;
++  expectWord(p, pop, POP_R4_R10_PC);
++  for (let a = rootDraw; a < pop; a += 4) if (p.word(a) === POP_R4_R10_PC || (p.word(a) & 0x0fff0000) === 0x08bd0000 && (p.word(a) & 0x8000)) fail('live_root_draw has another return');
++  expectWord(p, drawAsset, 0xe92d41f0); expectWord(p, drawAsset + 4, 0xe24dd030); // push {r4 - r8, lr}; sub sp, sp, #0x30
++  if (!hn.tickFn || (MF_PTEXT && !hn.ptext)) fail('handnight.ts layout');
++  if (MF_PROBES) fail('a recording build (PROBES 1) is not drawn with the theme');
++
++  // r6 = the module's state if the slot holds a valid one (in RAM, aligned, magic), else branch to `none` (r0, r1 used)
++  const state = (none: string): string => `${k('r6', hn.slot)}; ldr r6, [r6]
++     cmp r6, #0x55000000; blo ${none}
++     cmp r6, #0xe0000000; bhs ${none}
++     tst r6, #3; bne ${none}
++     ldr r0, [r6]; ${k('r1', STATE_MAGIC)}; cmp r0, r1; bne ${none}`;
++  // Slot +0x2C of the theme's controller vtable (UI task, once per loop): handnight.ts's wrapper; then, if it asked for the root's
++  // invalidation and found the theme's root (not a stock GroupView: ui_vt_fail set), the theme's root invalidated and the mark cleared.
++  const wrapper = p.append((at) => assembleWords(
++    `push {r4, r5, r6, lr}
++     mov r4, r0
++     bl #${hn.wrapper}
++     mov r5, r0
++     ${state('out')}
++     ldr r0, [r6, #${UI_VT_FAIL}]; cmp r0, #0; beq out
++     ldr r0, [r4, #0x15c]; cmp r0, #0; beq out
++     ldr r1, [r0]; ${k('r2', rvt)}; cmp r1, r2; bne out
++     mov r1, #0; str r1, [r6, #${UI_VT_FAIL}]
++     bl #${INVALIDATE}
++     out: mov r0, r5
++     pop {r4, r5, r6, pc}`, at), 16);
++  // r0 = tick -> spinner frame 0..7, 8 steps a second, forward as the stock animation (handnight.ts frameFn)
++  const frameFn = p.append((at) => assembleWords(
++    `add r0, r0, r0, lsl #2
++     mov r0, r0, lsr #24
++     and r0, r0, #7
++     rsb r0, r0, #7
++     bx lr`, at), 4);
++  // r0 = this core's number + 1 (MPIDR & 3)
++  const coreFn = p.append(() => [0xee100fb0, 0xe2000003, 0xe2800001, 0xe12fff1e], 4);
++  const X1 = I.x + I.w, Y1 = I.y + I.h, MX = I.x + I.w / 2, MY = I.y + I.h / 2;
++  // r3 = descriptor; clip rectangle at [sp + 16], its address as the helper's 5th argument at [sp]
++  const blit = (dx: number, dy: number, r3: string, cx: number, cy: number, cw: number, ch: number): string => `
++     ${k('r0', cx)}; str r0, [sp, #16]; ${k('r0', cy)}; str r0, [sp, #20]
++     ${k('r0', cw)}; str r0, [sp, #24]; ${k('r0', ch)}; str r0, [sp, #28]
++     add r0, sp, #16; str r0, [sp]
++     mov r0, r5; ${k('r1', dx >>> 0)}; ${k('r2', dy >>> 0)}; ${r3}
++     bl #${drawAsset}`;
++  const percent = (width: number): string => `
++     subs r9, r9, #1
++     movmi r9, #0
++     cmp r9, #100
++     movhi r9, #100
++     mov r0, #${width}
++     mul r0, r9, r0
++     ${k('r2', 0x51eb851f)}
++     umull r3, r9, r0, r2
++     mov r9, r9, lsr #5`;
++  // the bar: r9 pixels wide (the clip's width), barH high
++  const barBlit = (x: number, y: number): string => {
++    const t = blit(x - ROW_COL, y - ROW_BAR, k('r3', ROW), x, y, 0, FB.barH), w0 = `${k('r0', 0)}; str r0, [sp, #24]`;
++    if (t.split(w0).length !== 2) fail('internal: bar width');
++    return t.replace(w0, 'str r9, [sp, #24]');
++  };
++  // In place of live_root_draw's pop (r4 = root, r5 = surface; r0 kept in r8, returned as before). While busy and the root's clip
++  // holds the indicator: the full-screen processing screen (osd_full and the root the whole canvas) or the small indicator, through
++  // the theme's bitmap helper (each blit with its own clip), then the module's draw counters; then the same pop.
++  const draw = p.append((at) => assembleWords(
++    `mov r8, r0
++     ${state('done')}
++     ldr r7, [r6, #${STATE_BUSY}]
++     cmp r7, #0
++     beq done
++     ldrb r0, [r4, #0x9e]
++     cmp r0, #0
++     beq done
++     ldr r0, [r4, #0x64]; cmp r0, #${I.x}; bgt done
++     ldr r1, [r4, #0x68]; cmp r1, #${I.y}; bgt done
++     ldr r2, [r4, #0x6c]; add r2, r2, r0; ${k('r3', X1)}; cmp r2, r3; blt done
++     ldr r2, [r4, #0x70]; add r2, r2, r1; ${k('r3', Y1)}; cmp r2, r3; blt done
++     bl #${hn.tickFn}
++     mov r10, r0
++     bl #${frameFn}
++     ${k('r1', spinner[0])}
++     add r7, r0, r1
++     ldr r9, [r6, #${STATE_PROGRESS}]
++     sub sp, sp, #32
++     add r0, r6, #${OSD_FULL & 0xf000}; ldr r0, [r0, #${OSD_FULL & 0xfff}]; cmp r0, #0; beq nofull
++     ldr r0, [r4, #0x64]; cmp r0, #0; bgt nofull
++     ldr r0, [r4, #0x68]; cmp r0, #0; bgt nofull
++     ldr r0, [r4, #0x6c]; ${k('r1', CANVAS_W)}; cmp r0, r1; blt nofull
++     ldr r0, [r4, #0x70]; ${k('r1', CANVAS_H)}; cmp r0, r1; blt nofull
++     ${blit(0, 0, k('r3', MENU_BG), 0, 0, CANVAS_W, CANVAS_H)}
++     str r7, [sp, #4]
++     mov r0, #${S.size}
++     str r0, [sp, #8]
++     str r0, [sp, #12]
++     ${blit((CANVAS_W - S.size) / 2, (CANVAS_H - S.size) / 2, 'add r3, sp, #4', (CANVAS_W - S.size) / 2, (CANVAS_H - S.size) / 2, S.size, S.size)}
++     ${MF_PTEXT ? `mov r0, r5
++     bl #${hn.ptext}` : ''}
++     ${MF_PBAR ? `${blit(FB.x, FB.trackY, k('r3', TRACK_FULL), FB.x, FB.trackY, FB.w, FB.trackH)}
++     ${percent(FB.w)}
++     cmp r9, #0
++     beq probes
++     ${barBlit(FB.x, FB.barY)}` : ''}
++     b probes
++     nofull:
++     ${blit(I.x, I.y, k('r3', PANEL.desc), I.x, I.y, MX - I.x, MY - I.y)}
++     ${blit(X1 - PANEL.w, I.y, k('r3', PANEL.desc), MX, I.y, X1 - MX, MY - I.y)}
++     ${blit(I.x, Y1 - PANEL.h, k('r3', PANEL.desc), I.x, MY, MX - I.x, Y1 - MY)}
++     ${blit(X1 - PANEL.w, Y1 - PANEL.h, k('r3', PANEL.desc), MX, MY, X1 - MX, Y1 - MY)}
++     str r7, [sp, #4]
++     mov r0, #${S.size}
++     str r0, [sp, #8]
++     str r0, [sp, #12]
++     ${blit(S.x, S.y, 'add r3, sp, #4', I.x, I.y, I.w, I.h)}
++     ${blit(I.barX, I.trackY, k('r3', TRACK_SMALL), I.barX, I.trackY, I.barW, I.trackH)}
++     ${percent(I.barW)}
++     cmp r9, #0
++     beq probes
++     ${barBlit(I.barX, I.barY)}
++     probes: add sp, sp, #32
++     ldr r0, [r6, #${UI_DRAWS}]; add r0, r0, #1; str r0, [r6, #${UI_DRAWS}]
++     bl #${coreFn}; str r0, [r6, #${UI_CORE}]
++     movs r0, r10
++     beq done
++     ldr r1, [r6, #${UI_DRAWS}]
++     cmp r1, #1
++     streq r0, [r6, #${UI_FIRST}]
++     beq last
++     ldr r1, [r6, #${UI_LAST}]
++     sub r1, r1, r0
++     ldr r2, [r6, #${UI_GAP}]
++     cmp r1, r2
++     strhi r1, [r6, #${UI_GAP}]
++     last: str r0, [r6, #${UI_LAST}]
++     done: mov r0, r8
++     pop {r4, r5, r6, r7, r8, sb, sl, pc}`, at), 16);
++  p.setWord(cvt + 0x2c, wrapper, 'handheld night (theme): the theme\'s live view per-loop update through handnight.ts\'s wrapper, the theme\'s root invalidated');
++  p.setWord(pop, branchWord(pop, draw, 14, false), 'handheld night (theme): live_root_draw ends with the processing screen');
++  const report: UiSkinHandNightReport = {
++    hooks: [
++      { site: cvt + 0x2c, target: wrapper, expected: LIVE_UPDATE, reason: 'theme LiveViewController vtable slot +0x2C' },
++      { site: pop, target: draw, expected: POP_R4_R10_PC, reason: 'live_root_draw return' },
++    ],
++    symbols: { wrapper, draw, frameFn, coreFn, controllerVtable: cvt, rootVtable: rvt, rootDraw, rootDrawPop: pop, drawAsset, menuBg: MENU_BG, row: ROW, panel: PANEL.desc, trackFull: TRACK_FULL, trackSmall: TRACK_SMALL, spinnerFirst: spinner[0], hnWrapper: hn.wrapper, ptext: hn.ptext, tickFn: hn.tickFn },
++  };
++  UI_SKIN_LAST_HANDNIGHT_REPORT = report;
++  return report;
++}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/aspect/uiskin/install.ts
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,64 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
 + * live view). The images are final pixels (theme-data.ts); the camera's own pixels stay where they are, the theme's are appended.
 + */
 +import type {Patch} from '../build';
-+import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,themePixels,type ThemeImage} from '../../../theme/modern-data';
++import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
 +import {createSkinCatalog,type SkinCatalogReport} from './resources';
 +import {installUiSkinRuntime} from './runtime';
 +import {installUiSkinLiveView} from './liveview';
 +import {installUiSkinPlayback} from './playback';
++import type {SkinAsset} from './runtime';
 +export interface UiSkinAsset {id:number;width:number;height:number;ink?:readonly number[]}
 +export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
 +/** The first resource number of the theme's own assets in the last install (1100 unless an addition owns numbers there). */
 +export let UI_SKIN_LAST_ASSET_BASE=1100;
-+export function installUiSkin(patch:Patch,iconbin:Uint8Array):Uint8Array{
++/** The images the last install registered (name -> resource number and size). */
++export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
++/** handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images. */
++export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean}={}):Uint8Array{
 + const c=createSkinCatalog(patch,iconbin);
 + const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
 + // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
@@ -10272,7 +10528,8 @@ new file mode 100644
 +  for(const a of row.alpha??[])put(a,c.allocate());
 + }
 + for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
-+ const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;
++ if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
++ const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
 + if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
 + installUiSkinRuntime(patch,done.assets,done.options);installUiSkinPlayback(patch,done.options);
 + installUiSkinLiveView(patch,done.assets,done.options);

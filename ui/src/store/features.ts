@@ -125,14 +125,13 @@ export function afDistanceOn(s: State = state): boolean { return !!s.afDistance 
 /** Handheld Night (GR IV 1.20 / 1.21). */
 export function setHandheldNight(handheldNight: boolean): void {
   if (handheldNight && !state.info?.features.handheldNight) return;
-  set(handheldNight ? { handheldNight, theme: 'original' } : { handheldNight }); scheduleSave();
+  set({ handheldNight }); scheduleSave();
 }
 export function handheldNightOn(s: State = state): boolean { return !!s.handheldNight && !!s.info?.features.handheldNight; }
-/** The interface theme (GR IV 1.20 / 1.21). Modern is not combined with more than five ADJ lever slots or with Handheld Night yet:
- * choosing one undoes the other. */
+/** The interface theme (GR IV 1.20 / 1.21). Modern is not combined with more than five ADJ lever slots: choosing one undoes the other. */
 export function setTheme(theme: 'original' | 'modern'): void {
   if (theme === 'modern' && !state.info?.features.modernTheme) return;
-  set(theme === 'modern' ? { theme, adjSlots: 5, handheldNight: false } : { theme }); scheduleSave();
+  set(theme === 'modern' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
 }
 export function modernThemeOn(s: State = state): boolean { return s.theme === 'modern' && !!s.info?.features.modernTheme; }
 export function setVideoAf(videoAf: boolean): void {

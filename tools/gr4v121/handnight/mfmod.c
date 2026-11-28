@@ -948,6 +948,18 @@ static u32 rd32(const void *p, u32 o) { return *(const volatile u32 *)((const u8
 static u16 rd16(const void *p, u32 o) { return *(const volatile u16 *)((const u8 *)p + o); }
 static u8 rd8(const void *p, u32 o) { return *(const volatile u8 *)((const u8 *)p + o); }
 static u32 ram(const void *p) { u32 a = (u32)p; return a >= 0x55000000u && a < 0xe0000000u && !(a & 3); }
+/* LVC_CLONES 1 (a build that gives the LiveViewController a copy of its vtable, the Modern theme): a vtable in the image
+ * whose word at -4 is LiveViewController's RTTI (the copy keeps it) is LiveViewController's too.  0 (the default): the stock vtable
+ * only, the same code as without this switch. */
+#ifndef LVC_CLONES
+#define LVC_CLONES 0
+#endif
+#define LVC_RTTI 0x53dc1eacu             /* type_info of 18LiveViewController (at LVC_VT - 4) */
+#if LVC_CLONES
+static u32 lvc_vt(u32 vt) { return vt == LVC_VT || (vt >= 0x53000000u && vt < 0x55000000u && !(vt & 3) && rd32((const void *)(vt - 4), 0) == LVC_RTTI); }
+#else
+#define lvc_vt(vt) ((vt) == LVC_VT)
+#endif
 
 static struct state *get_state(const struct ctx *c, u32 create);
 static void be(const struct ctx *c, u8 *recipe, u32 module);
@@ -3180,7 +3192,7 @@ static u8 *ps_ctrl(const struct state *s)
     u32 vt;
     if (!ram(k) || ((u32)k & 3)) return 0;
     vt = rd32(k, 0);
-    return vt == LVC_VT ? k : 0;
+    return lvc_vt(vt) ? k : 0;
 }
 static u32 crm_b(void) { return (rd32((const void *)CRM_GUARD, 0) & 1) ? rd8((const void *)CRM_OBJ, 0xb) : 0xffu; }
 static void ps_back(const struct ctx *c, struct state *s, struct dv_watch *d, u32 why, u32 now)
@@ -3188,7 +3200,7 @@ static void ps_back(const struct ctx *c, struct state *s, struct dv_watch *d, u3
     u8 *k = s->ps_ctrl_p;
     if (!s->ps_ours) return;
     s->ps_ours = 0;
-    if (ram(k) && rd32(k, 0) == LVC_VT && rd8(k, LVC_HIDE) == 0) *(volatile u8 *)(k + LVC_HIDE) = 1;
+    if (ram(k) && lvc_vt(rd32(k, 0)) && rd8(k, LVC_HIDE) == 0) *(volatile u8 *)(k + LVC_HIDE) = 1;
     else why |= 0x10;
     d->ps_back = why; d->ps_back_us = (s->dv_busy_t0 ? pus(c, s, s->dv_busy_t0, now) : 0) + 1;
 }
