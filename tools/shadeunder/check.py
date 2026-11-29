@@ -27,7 +27,7 @@ writes the palette's colour into it, as the camera's 32-bit fill does.
     halo, half-transparent white edges, opaque white, a cleared rectangle across a band's edge with opaque text in
     it); then the render's hook as the render reaches it. Every pixel in a band as the reference (cleared -> the
     band, less alpha than the band -> over the band, the rest as it was), no pixel of a band with less alpha than
-    the band left, the picture untouched; the hook again: no change; r4-r11 and the stack as they were.
+    the band left, the picture untouched; the hook again: no change; every register and the stack as they were.
  6. The camera's own layer render (0x535910AC) run whole on that root, invalid (drawn whole) and with a dirty child
     only (drawn in part): it returns, the bands are complete, the picture untouched.
 """
@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 
 from unicorn import UC_HOOK_MEM_WRITE
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R4, UC_ARM_REG_SP
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_IP, UC_ARM_REG_LR, UC_ARM_REG_SP
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('adjshade_check', ROOT / 'tools' / 'adjshade' / 'check.py')
@@ -123,11 +123,12 @@ def find(img):
         w = img.u32(at)
         check(w >> 24 == 0xea, f'render {at:#x}: {w:#x}')
         s = target(img, at)
-        check(img.u32(s) == 0xe1a00004 and img.u32(s + 4) >> 24 == 0xeb and img.u32(s + 8) >> 24 == 0xea and target(img, s + 8) == RENDER_END,
-              f'render {at:#x}: its code is not "mov r0, r4; bl; b the end"')
+        # push {r0-r3, ip, lr}; mov r0, r4; bl; pop {r0-r3, ip, lr}; b the end
+        check(img.u32(s) == 0xe92d500f and img.u32(s + 4) == 0xe1a00004 and img.u32(s + 8) >> 24 == 0xeb and img.u32(s + 12) == 0xe8bd500f
+              and img.u32(s + 16) >> 24 == 0xea and target(img, s + 16) == RENDER_END, f'render {at:#x}: its code is not "save; mov r0, r4; bl; restore; b the end"')
         stubs.append(s)
-    repair = target(img, stubs[0] + 4)
-    check(target(img, stubs[1] + 4) == repair, 'the two hooks call different functions')
+    repair = target(img, stubs[0] + 8)
+    check(target(img, stubs[1] + 8) == repair, 'the two hooks call different functions')
     calls = []
     a = repair
     while img.u32(a) != 0xe8bd8ff0 and a < repair + 0x400:  # pop {r4-r11, pc}
@@ -329,9 +330,11 @@ def check_screen(img, stubs, palette, table, added):
                 e.put(px)
                 regs = dict(zip(ac.REGS, [0x1111 * (i + 1) for i in range(8)]))
                 regs[UC_ARM_REG_R4] = root
+                regs.update({UC_ARM_REG_R0: 0xa0, UC_ARM_REG_R1: 0xa1, UC_ARM_REG_R2: 0xa2, UC_ARM_REG_R3: 0xa3, UC_ARM_REG_IP: 0xac})
                 ok = e.run_from(s, RENDER_END, regs)
                 got = e.pixels()
-                check(ok and e.mu.reg_read(UC_ARM_REG_SP) == 0x600f0000 and all(e.mu.reg_read(r) == regs[r] for r in ac.REGS), f'aspect {a} shade {code}, {name}: registers / return')
+                check(ok and e.mu.reg_read(UC_ARM_REG_SP) == 0x600f0000 and e.mu.reg_read(UC_ARM_REG_LR) == 0x100 and all(e.mu.reg_read(r) == v for r, v in regs.items()),
+                      f'aspect {a} shade {code}, {name}: registers / return')
                 bad = [i for i in range(W * H) if got[i] != want[i]]
                 check(not bad, f'aspect {a} shade {code}, {name}: {len(bad)} pixels differ')
                 check(not any(m[i] and (got[i] >> 24) < (band >> 24) for i in range(W * H)), f'aspect {a} shade {code}, {name}: a band pixel lets more through than the band')

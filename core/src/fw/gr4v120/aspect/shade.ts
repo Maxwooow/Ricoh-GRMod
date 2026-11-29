@@ -394,6 +394,7 @@ export function installRatioShade(geometry: Program, get: number, scale: number,
   r += `add r1,r7,r11;sub r3,r8,r1;mov r0,r5;mov r2,r6;bl #${under};`;
   r += 'out:add sp,sp,#12;pop {r4-r11,pc};';
   const repair = p.emit(r);
-  // After a root is drawn whole, and after it is drawn in part: r4 = the root; then on to the render's end.
-  for (const at of [RENDER_WHOLE_DONE, RENDER_PART_DONE]) p.hook(at, `mov r0,r4;bl #${repair};b #${RENDER_END};`);
+  // After a root is drawn whole, and after it is drawn in part: r4 = the root; then on to the render's end with
+  // every register as the camera's code left it.
+  for (const at of [RENDER_WHOLE_DONE, RENDER_PART_DONE]) p.hook(at, `push {r0,r1,r2,r3,ip,lr};mov r0,r4;bl #${repair};pop {r0,r1,r2,r3,ip,lr};b #${RENDER_END};`);
 }

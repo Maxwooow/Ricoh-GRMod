@@ -7787,7 +7787,7 @@ diff --git a/core/src/fw/gr4v120/aspect/shade.ts b/core/src/fw/gr4v120/aspect/sh
  
  /** How dark the part outside the photo is: UI palette colours 16 (black at 50 %) and 19 (grey at 25 %). */
  export type ShadeTone = 'dark' | 'light';
-@@ -234,4 +297,103 @@
+@@ -234,4 +297,104 @@
    q += `call:add sp,sp,#16;pop {r0-r8,lr};b #${LINE_SET_POINTS};`;
    const points = p.emit(q);
    for (const call of DIAGONAL_CALLS) p.patch.setWord(call, assembleWords(`bl #${points}`, call)[0], 'grid view layout: diagonals in the window');
@@ -7888,8 +7888,9 @@ diff --git a/core/src/fw/gr4v120/aspect/shade.ts b/core/src/fw/gr4v120/aspect/sh
 +  r += `add r1,r7,r11;sub r3,r8,r1;mov r0,r5;mov r2,r6;bl #${under};`;
 +  r += 'out:add sp,sp,#12;pop {r4-r11,pc};';
 +  const repair = p.emit(r);
-+  // After a root is drawn whole, and after it is drawn in part: r4 = the root; then on to the render's end.
-+  for (const at of [RENDER_WHOLE_DONE, RENDER_PART_DONE]) p.hook(at, `mov r0,r4;bl #${repair};b #${RENDER_END};`);
++  // After a root is drawn whole, and after it is drawn in part: r4 = the root; then on to the render's end with
++  // every register as the camera's code left it.
++  for (const at of [RENDER_WHOLE_DONE, RENDER_PART_DONE]) p.hook(at, `push {r0,r1,r2,r3,ip,lr};mov r0,r4;bl #${repair};pop {r0,r1,r2,r3,ip,lr};b #${RENDER_END};`);
  }
 diff --git a/core/src/fw/gr4v120/aspect/shift.ts b/core/src/fw/gr4v120/aspect/shift.ts
 new file mode 100644
