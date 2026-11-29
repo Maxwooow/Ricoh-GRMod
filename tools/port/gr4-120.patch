@@ -7710,7 +7710,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 diff --git a/core/src/fw/gr4v120/aspect/shade.ts b/core/src/fw/gr4v120/aspect/shade.ts
 --- a/core/src/fw/gr4v120/aspect/shade.ts
 +++ b/core/src/fw/gr4v120/aspect/shade.ts
-@@ -57,6 +57,25 @@
+@@ -57,6 +57,42 @@
   *       to the corner of the window (the same fractions and rounding as the bands, centred in the
   *       frame) before the line view's own setter. The layout runs whenever UpdateViewGrid sets the
   *       frame (slot 6 -> 7), so a change of ratio lays them out again.
@@ -7733,10 +7733,27 @@ diff --git a/core/src/fw/gr4v120/aspect/shade.ts b/core/src/fw/gr4v120/aspect/sh
 + *       it when the aspect changed. The Draw above then fills the bands on the ADJ screen as on
 + *       the shooting screen. The view is found again as the root's first child with the grid
 + *       view's vtable; nothing is kept in the controller.
++ *     - Under what is drawn over the bands (0.9.7, GR IV 1.20 / 1.21 only; reported from a camera
++ *       2026-11-28: dots around the "ISO AUTO" picture on a dark band, through which a bright
++ *       live view showed). The UI draws by replacing pixels of the 32-bit layer, never by
++ *       blending: a picture is copied pixel by pixel unless the pixel's alpha is the key
++ *       (0x5323F864), so the half-transparent pixels of a picture's edge put on a band replace
++ *       the band's and let more of the live view through than the band does; and when a single
++ *       view is redrawn, the render first clears that view's last rectangle to the root's
++ *       colour (0x535ACE9C), which takes the band away there too. So after the layer render has
++ *       drawn a root, whole (0x535910AC + 0xD8) or in part (+ 0xF8), the bands of that root are
++ *       gone over once more, pixel by pixel on the surface (its buffer +8, 32 bits when its
++ *       format +2 is 5, width +0x18): a pixel with alpha 0 becomes the band's colour; a pixel
++ *       with less alpha than the band is put over the band (alpha a + (255 - a) * band / 255,
++ *       colours * a / that; the band is black); a pixel with at least the band's alpha is left
++ *       alone, which is every pixel the first two cases have made and the band itself, so doing
++ *       it again changes nothing. A root has bands when its first child is a grid view with the
++ *       mark, shown, an added ratio is selected and the shade is not "none": the shooting
++ *       screen's root and the ADJ screen's. The bands are the same rectangles as in Draw.
   * 3. Movies: the aspect setting stays the photos' in movie mode, and a movie is recorded at its own
   *    size, so in movie mode nothing of the added ratio is drawn (no bands, the grid lines and the
   *    diagonals on the whole picture, the view's visibility as the grid's). "Selected" is asked of
-@@ -96,6 +115,23 @@
+@@ -96,6 +132,33 @@
  /** The grid view's layout calls of the line views' point setter (the two diagonals). */
  export const DIAGONAL_CALLS = [adr(0x5359ba3c), adr(0x5359ba7c)] as const;
  const LINE_SET_POINTS = adr(0x5359191c);
@@ -7757,10 +7774,20 @@ diff --git a/core/src/fw/gr4v120/aspect/shade.ts b/core/src/fw/gr4v120/aspect/sh
 +const ADJ_CTOR_END = ADJ_BIND + 0x2c;
 +const ADJ_ROOT = 0x15c;
 +const ADJ_UPDATE_SLOT = adr(0x53dc9dac) + 8;
++/**
++ * The layer render (0x535910AC: a controller's frame has it draw a root that is invalid, whole, or whose children
++ * are, in part): the branches to its common end after the whole root is drawn (+0xD8) and after the dirty children
++ * are (+0xF8); r4 = the root there, whose drawing surface is at +0xEC.
++ */
++const RENDER = adr(0x535910ac);
++const RENDER_END = RENDER + 0x60;
++const RENDER_WHOLE_DONE = RENDER + 0xd8;
++const RENDER_PART_DONE = RENDER + 0xf8;
++const ROOT_SURFACE = 0xec;
  
  /** How dark the part outside the photo is: UI palette colours 16 (black at 50 %) and 19 (grey at 25 %). */
  export type ShadeTone = 'dark' | 'light';
-@@ -234,4 +270,37 @@
+@@ -234,4 +297,103 @@
    q += `call:add sp,sp,#16;pop {r0-r8,lr};b #${LINE_SET_POINTS};`;
    const points = p.emit(q);
    for (const call of DIAGONAL_CALLS) p.patch.setWord(call, assembleWords(`bl #${points}`, call)[0], 'grid view layout: diagonals in the window');
@@ -7797,6 +7824,72 @@ diff --git a/core/src/fw/gr4v120/aspect/shade.ts b/core/src/fw/gr4v120/aspect/sh
 +    `tst r6,#0xfc;beq out;ldrb r0,[r4,#${VISIBLE}];cmp r0,#0;beq out;mov r0,r4;bl #${INVALIDATE};` +
 +    `out:pop {r4,r5,r6,pc};`);
 +  p.patch.setWord(ADJ_UPDATE_SLOT, adjUpdate, 'ADJ screen: the shade of an added ratio, each loop');
++
++  // --- The bands under what was drawn over them (see the header).
++  // The fill of a 32-bit surface, and the palette it takes its colour from, found from the fill's own code.
++  const branchTarget = (at: number): number => at + 8 + (((word(at) & 0xffffff) ^ 0x800000) - 0x800000) * 4;
++  p.expect(FILL_RECT + 0x14, 'ldrb r3,[r3,#2]', 'rectangle fill has changed');
++  p.expect(FILL_RECT + 0x18, 'cmp r3,#5', 'rectangle fill has changed');
++  if (word(FILL_RECT + 0x80) >>> 24 !== 0xea) fail('rectangle fill has changed');
++  const fill32 = branchTarget(FILL_RECT + 0x80);
++  p.expect(fill32 + 0xbc, 'ldrh r3,[r0,#0x18]', '32-bit fill has changed');
++  if (word(fill32 + 0xc4) >>> 24 !== 0xeb || word(fill32 + 0xdc) >>> 24 !== 0xeb) fail('32-bit fill has changed');
++  const getBuffer = branchTarget(fill32 + 0xc4);
++  if (word(getBuffer) !== 0xe5900008 || word(getBuffer + 4) !== 0xe12fff1e) fail('surface buffer is not where it was expected'); // ldr r0, [r0, #8]; bx lr
++  const palette = branchTarget(fill32 + 0xdc);
++  if (word(palette + 8) !== 0xe7930100 || word(palette + 12) !== 0xe12fff1e) fail('UI palette is not where it was expected'); // ldr r0, [r3, r0, lsl #2]; bx lr
++  p.expect(RENDER + 0xc4, `ldr r1,[r4,#${ROOT_SURFACE}]`, 'layer render has changed');
++  p.expect(RENDER + 0xc8, 'mov r0,r4', 'layer render has changed');
++  p.expect(RENDER_WHOLE_DONE, `b #${RENDER_END}`, 'layer render has changed');
++  p.expect(RENDER + 0xec, `ldr r1,[r4,#${ROOT_SURFACE}]`, 'layer render has changed');
++  p.expect(RENDER_PART_DONE, `b #${RENDER_END}`, 'layer render has changed');
++  p.expect(RENDER_END, 'ldr r2,[fp,#-0x20]', 'layer render has changed');
++  // 65536 / n, rounded up (n = 1..255): colour * alpha / alpha-out without a division.
++  const recip = new Uint8Array(256 * 4);
++  for (let n = 1; n < 256; n++) new DataView(recip.buffer).setUint32(n * 4, Math.ceil(65536 / n), true);
++  const recipAt = p.blob(recip);
++  // under(surface r0, x r1, y r2, w r3; on the stack: h, the band's ARGB): the rectangle gone over as the header says.
++  const under = p.emit(
++    `push {r4-r11,lr};ldr r4,[sp,#36];ldr r5,[sp,#40];cmp r3,#0;ble out;cmp r4,#0;ble out;` +
++    `ldrb r6,[r0,#2];cmp r6,#5;bne out;ldr r6,[r0,#8];cmp r6,#0;beq out;ldrh r7,[r0,#0x18];` +
++    `mul r8,r2,r7;add r8,r8,r1;add r6,r6,r8,lsl #2;sub r7,r7,r3;mov r7,r7,lsl #2;mov r8,r5,lsr #24;` +
++    `movw r11,#${recipAt & 0xffff};movt r11,#${recipAt >>> 16};` +
++    `row:mov r9,r3;` +
++    `px:ldr r0,[r6];movs r1,r0,lsr #24;streq r5,[r6];beq next;cmp r1,r8;bhs next;mov r2,r5,lsl #8;cmp r2,#0;bne next;` +
++    `rsb r2,r1,#255;mul r10,r2,r8;add r10,r10,#128;add r10,r10,r10,lsr #8;mov r10,r10,lsr #8;add r10,r10,r1;` +
++    `add r2,r11,r10,lsl #2;ldr r2,[r2];mul lr,r1,r2;mov r1,r10,lsl #24;` +
++    `and r2,r0,#0xff;mul ip,r2,lr;mov ip,ip,lsr #16;cmp ip,#255;movhi ip,#255;orr r1,r1,ip;` +
++    `mov r2,r0,lsr #8;and r2,r2,#0xff;mul ip,r2,lr;mov ip,ip,lsr #16;cmp ip,#255;movhi ip,#255;orr r1,r1,ip,lsl #8;` +
++    `mov r2,r0,lsr #16;and r2,r2,#0xff;mul ip,r2,lr;mov ip,ip,lsr #16;cmp ip,#255;movhi ip,#255;orr r1,r1,ip,lsl #16;` +
++    `str r1,[r6];` +
++    `next:add r6,r6,#4;subs r9,r9,#1;bne px;add r6,r6,r7;subs r4,r4,#1;bne row;out:pop {r4-r11,pc};`);
++  // repair(root r0). Stack: [sp] a band's height, [sp+4] the band's ARGB. r4 = root, r5 = surface, r7 = geometry row.
++  let r = `push {r4-r11,lr};sub sp,sp,#12;mov r4,r0;`;
++  r += `ldr r0,[r4,#${CHILDREN}];ldr r1,[r4,#${CHILDREN + 4}];cmp r0,r1;beq out;ldr r6,[r0];cmp r6,#0;beq out;`;
++  r += `ldr r0,[r6];movw r1,#${GRID_VTABLE & 0xffff};movt r1,#${GRID_VTABLE >>> 16};cmp r0,r1;bne out;`;
++  r += `ldrb r0,[r6,#${VISIBLE}];cmp r0,#0;beq out;ldrb r0,[r6,#${MARK}];tst r0,#1;beq out;`;
++  r += `ldr r5,[r4,#${ROOT_SURFACE}];cmp r5,#0;beq out;bl #${selected};movs r7,r0;beq out;`;
++  if (setting) {
++    r += `movw r0,#${setting.byte & 0xffff};movt r0,#${setting.byte >>> 16};ldrb r0,[r0];${setting.shift ? `mov r0,r0,lsr #${setting.shift};` : ''}and r0,r0,#${setting.mask};`;
++    r += `movw r1,#${colours & 0xffff};movt r1,#${colours >>> 16};ldrb r0,[r1,r0];cmp r0,#0;beq out;`;
++  } else {
++    r += `mov r0,#${colour};`;
++  }
++  r += `bl #${palette};str r0,[sp,#4];movs r0,r0,lsr #24;beq out;`;
++  r += 'ldrh r8,[r5,#0x18];ldrh r9,[r5,#0x1a];cmp r8,#0;beq out;cmp r9,#0;beq out;';
++  r += `mov r0,r9;ldr r1,[r7,#8];ldr r2,[r7,#12];bl #${scale};mov r10,r0;`;
++  r += `mov r0,r8;ldr r1,[r7];ldr r2,[r7,#4];bl #${scale};mov r11,r0;`;
++  r += 'sub r6,r9,r10;mov r6,r6,lsr #1;';
++  // top, bottom (full width); left, right (between them): as in Draw
++  r += `str r6,[sp];mov r0,r5;mov r1,#0;mov r2,#0;mov r3,r8;bl #${under};`;
++  r += `add r2,r6,r10;sub r0,r9,r2;str r0,[sp];mov r0,r5;mov r1,#0;mov r3,r8;bl #${under};`;
++  r += 'sub r7,r8,r11;mov r7,r7,lsr #1;str r10,[sp];';
++  r += `mov r0,r5;mov r1,#0;mov r2,r6;mov r3,r7;bl #${under};`;
++  r += `add r1,r7,r11;sub r3,r8,r1;mov r0,r5;mov r2,r6;bl #${under};`;
++  r += 'out:add sp,sp,#12;pop {r4-r11,pc};';
++  const repair = p.emit(r);
++  // After a root is drawn whole, and after it is drawn in part: r4 = the root; then on to the render's end.
++  for (const at of [RENDER_WHOLE_DONE, RENDER_PART_DONE]) p.hook(at, `mov r0,r4;bl #${repair};b #${RENDER_END};`);
  }
 diff --git a/core/src/fw/gr4v120/aspect/shift.ts b/core/src/fw/gr4v120/aspect/shift.ts
 new file mode 100644
