@@ -4,7 +4,7 @@
 The module is position independent (-fropi -frwpi, no global data, every address passed in through
 its context argument), so the bytes do not depend on where they are placed. This is checked by
 linking it at two addresses and comparing. Compiler: clang if present, else `python3 -m ziglang cc`
-(pip install ziglang; set GRMOD_ZIG=1 to use it even when clang is installed); flags as for the ratio modules (cortex-a9, ARM, soft float, -Os, no library).
+(pip install ziglang; set GRMOD_ZIG=1 to use it even when clang is installed); flags as for the ratio modules (cortex-a9, ARM, soft float, no library) but -O2: the module works through every pixel of every picture, and its speed is the wait after each shot.
 """
 import base64
 import hashlib
@@ -20,7 +20,7 @@ ROOT = HERE.parent.parent.parent
 SRC = HERE / 'halation.c'
 OUT = ROOT / 'core' / 'src' / 'fw' / 'gr4v121' / 'aspect' / 'halation-code.ts'
 USE_ZIG = bool(os.environ.get('GRMOD_ZIG')) or not (shutil.which('clang') and shutil.which('ld.lld') and shutil.which('llvm-objcopy'))
-FLAGS = ['-mcpu=cortex_a9' if USE_ZIG else '-mcpu=cortex-a9', '-marm', '-mfloat-abi=soft', '-Os',
+FLAGS = ['-mcpu=cortex_a9' if USE_ZIG else '-mcpu=cortex-a9', '-marm', '-mfloat-abi=soft', '-O2',
          '-ffreestanding', '-fno-builtin', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-nostdlib',
          '-fropi', '-frwpi', '-fno-jump-tables', '-Wall', '-Wextra', '-Werror']
 

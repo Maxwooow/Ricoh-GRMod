@@ -159,31 +159,82 @@ static void sync(const struct ctx *k, void *cache, const struct picture *p, int 
   if (clean) k->clean(cache, a, b - a); else k->invalidate(cache, a, b - a);
 }
 
-/* Box blur of radius r along one direction: n values `step` apart, through `tmp` (n values). */
-static void box(u16 *v, u32 n, u32 step, u32 r, u32 recip, u16 *tmp) {
-  u32 i, sum;
+/* Box blur of radius r along one row: n values, through `tmp` (n values). */
+static void box(u16 *v, u32 n, u32 r, u32 recip, u16 *tmp) {
+  u32 i, sum, lo, hi;
   s32 j;
   if (n < 2) return;
-  for (i = 0; i < n; i++) tmp[i] = v[i * step];
+  for (i = 0; i < n; i++) tmp[i] = v[i];
   sum = 0;
   for (j = -(s32)r; j <= (s32)r; j++) sum += tmp[j < 0 ? 0 : ((u32)j >= n ? n - 1 : (u32)j)];
-  for (i = 0; i < n; i++) {
-    s32 out = (s32)i - (s32)r, in = (s32)i + (s32)r + 1;
-    v[i * step] = (u16)((sum * recip) >> 16);
-    sum -= tmp[out < 0 ? 0 : (u32)out];
-    sum += tmp[(u32)in >= n ? n - 1 : (u32)in];
+  /* the values from r on whose window is inside the row: [lo, hi); before and after, the row's ends count again */
+  lo = r < n ? r : n;
+  hi = n > r + 1 ? n - r - 1 : 0;
+  if (hi < lo) hi = lo;
+  for (i = 0; i < lo; i++) {
+    u32 in = i + r + 1;
+    v[i] = (u16)((sum * recip) >> 16);
+    sum -= tmp[0];
+    sum += tmp[in >= n ? n - 1 : in];
+  }
+  for (; i < hi; i++) {
+    v[i] = (u16)((sum * recip) >> 16);
+    sum -= tmp[i - r];
+    sum += tmp[i + r + 1];
+  }
+  for (; i < n; i++) {
+    v[i] = (u16)((sum * recip) >> 16);
+    sum -= tmp[i - r];
+    sum += tmp[n - 1];
   }
 }
 
-/* Three box passes each way, radius from `rad` (1/4096 of the width sw). */
-static void spread(u16 *v, u32 sw, u32 sh, u32 rad, u16 *tmp) {
-  u32 r = (rad * sw + 2048) >> 12, recip, pass, x, y;
+/* The same along every column at once, row after row (the values of a column are sw apart: taken one
+ * column at a time they are a cache line each), with a running sum per column (`sum`, sw values). A row
+ * is written while rows above it are still needed as they were: `keep` (r + 2 rows) holds the first row
+ * and the last r + 1 rows before they were written. The numbers are those of `box` on each column. */
+static void box_columns(u16 *v, u32 sw, u32 sh, u32 r, u32 recip, u16 *keep, u32 *sum) {
+  u16 *ring = keep + sw;
+  u32 x, y, slot = 0, next;
+  s32 j;
+  if (sh < 2) return;
+  for (x = 0; x < sw; x++) { keep[x] = v[x]; sum[x] = 0; }
+  for (j = -(s32)r; j <= (s32)r; j++) {
+    const u16 *t = v + (j < 0 ? 0 : ((u32)j >= sh ? sh - 1 : (u32)j)) * sw;
+    for (x = 0; x < sw; x++) sum[x] += t[x];
+  }
+  for (y = 0; y < sh; y++) {
+    u32 in = y + r + 1;
+    /* Leaving the window: row y - r as it was (the first row before it), which the ring holds in the
+     * place after this row's (r + 1 places, row y in place y mod r + 1); entering: row y + r + 1, not written yet. */
+    const u16 *to, *ti = v + (in >= sh ? sh - 1 : in) * sw;
+    u16 *d = v + y * sw, *was = ring + slot * sw;
+    next = slot == r ? 0 : slot + 1;
+    to = y > r ? ring + next * sw : keep;
+    for (x = 0; x < sw; x++) {
+      u32 t = sum[x], here = d[x];
+      was[x] = (u16)here;
+      sum[x] = t - to[x] + ti[x];
+      d[x] = (u16)((t * recip) >> 16);
+    }
+    slot = next;
+  }
+}
+
+/* Box radius of a spread `rad` (1/4096 of the width sw): 0 = none. */
+static u32 radius(u32 rad, u32 sw) {
+  u32 r = (rad * sw + 2048) >> 12;
+  return r > 200 ? 200 : r;
+}
+
+/* Three box passes each way; `keep` has radius + 2 rows. */
+static void spread(u16 *v, u32 sw, u32 sh, u32 rad, u16 *tmp, u16 *keep, u32 *sum) {
+  u32 r = radius(rad, sw), recip, pass, y;
   if (r < 1) return;
-  if (r > 200) r = 200;
   recip = udiv(65536u, 2 * r + 1);
   for (pass = 0; pass < 3; pass++) {
-    for (y = 0; y < sh; y++) box(v + y * sw, sw, 1, r, recip, tmp);
-    for (x = 0; x < sw; x++) box(v + x, sh, sw, r, recip, tmp);
+    for (y = 0; y < sh; y++) box(v + y * sw, sw, r, recip, tmp);
+    box_columns(v, sw, sh, r, recip, keep, sum);
   }
 }
 
@@ -192,22 +243,37 @@ static s32 clamp8(s32 v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }
 /* Lift a colour towards white by h (0..255 of 255). */
 static s32 lift(s32 v, u32 h) { return v + (s32)(((u32)(255 - v) * h * 257 + 32768) >> 16); }
 
+/* The first entry of a lift table that is not 0 (LUT_N: none): a light whose index is below it lifts nothing. */
+static u32 first_lift(const u8 *lut) {
+  u32 t = 0;
+  while (t < LUT_N && !lut[t]) t++;
+  return t;
+}
+
+/* The first pair of pixels (even x) that reads the small picture from column sx0 + 1 on: the pairs before it
+ * are between columns sx0 and sx0 + 1 (x * (256 >> s) + (128 >> s) - 128 >= 256 (sx0 + 1)). */
+static u32 next_cell(u32 sx0, u32 s) { return ((((sx0 + 1) << s) + ((1u << s) >> 1)) + 1) & ~1u; }
+
 static void halate(const struct ctx *k, void *cache, const struct picture *p, u32 gain, const u16 *light) {
   const struct params *P = &k->p;
   const u8 *lr = k->lut, *lg = k->lut + LUT_N, *lb = k->lut + 2 * LUT_N;
-  u32 w = p->width, h = p->height, s = 0, q, F, sw, sh, x, y, i, n;
-  u16 *small, *wide, *tmp, *row;
-  u32 *acc;
+  u32 w = p->width, h = p->height, s = 0, q, F, sw, sh, x, y, i, n, T = first_lift(lr);
+  u16 *small, *wide, *tmp, *row, *keep;
+  u32 *acc, *sum;
+  u8 *skip;
   while ((w >> s) > SMALL_MAX || (h >> s) > SMALL_MAX) s++;
   F = 1u << s;
   sw = (w + F - 1) >> s; sh = (h + F - 1) >> s;
   n = sw * sh;
   small = (u16 *)k->alloc(n * 2 + 8);
   wide = (u16 *)k->alloc(n * 2 + 8);
+  keep = (u16 *)k->alloc((radius(P->wide > P->narrow ? P->wide : P->narrow, sw) + 2) * sw * 2 + 8);
   tmp = (u16 *)k->alloc((sw > sh ? sw : sh) * 2 + 8);
   acc = (u32 *)k->alloc(sw * 4 + 8);
+  sum = (u32 *)k->alloc(sw * 4 + 8);
   row = (u16 *)k->alloc(sw * 2 + 8);
-  if (!small || !wide || !tmp || !acc || !row) { COUNT(k, 0x1000u); goto out; }
+  skip = (u8 *)k->alloc(sw + 8);
+  if (!small || !wide || !keep || !tmp || !acc || !sum || !row || !skip) { COUNT(k, 0x1000u); goto out; }
   COUNT(k, 0x100u);
   sync(k, cache, p, 0);
 
@@ -234,12 +300,13 @@ static void halate(const struct ctx *k, void *cache, const struct picture *p, u3
 
   /* 2. the narrow and the wide spread, mixed */
   for (i = 0; i < n; i++) wide[i] = small[i];
-  spread(small, sw, sh, P->narrow, tmp);
-  spread(wide, sw, sh, P->wide, tmp);
+  spread(small, sw, sh, P->narrow, tmp, keep, sum);
+  spread(wide, sw, sh, P->wide, tmp, keep, sum);
   for (i = 0; i < n; i++) small[i] = (u16)((small[i] * P->mix + wide[i] * (256 - P->mix)) >> 8);
 
   /* 3. lift towards white by the table, bilinear from the small picture; per pair of pixels
-   * (they share Cb and Cr): to RGB, lift, back */
+   * (they share Cb and Cr): to RGB, lift, back. Where neither of two neighbouring columns of the
+   * small picture has light enough to lift anything, the pairs between them are passed over. */
   for (y = 0; y < h; y++) {
     s32 fy = (s32)(((y << 8) + 128) >> s) - 128, sy0, sy1, wy;
     u32 maxv = 0, idx;
@@ -255,11 +322,17 @@ static void halate(const struct ctx *k, void *cache, const struct picture *p, u3
     }
     idx = (maxv * gain) >> 10;
     if (lr[idx >= LUT_N ? LUT_N - 1 : idx] == 0) continue;
+    for (i = 0; i < sw; i++) {
+      u32 a = row[i], b = row[i + 1 < sw ? i + 1 : sw - 1];
+      idx = ((a > b ? a : b) * gain) >> 10;
+      skip[i] = (idx >= LUT_N ? LUT_N - 1 : idx) < T;
+    }
     for (x = 0; x + 1 < w; x += 2) {
       s32 fx = (s32)(((x << 8) + 128) >> s) - 128, sx0, sx1, wx, cb, crr, j, sb = 0, sr = 0;
       u32 l, hr, hg, hb;
       if (fx < 0) fx = 0;
       sx0 = fx >> 8; wx = fx & 255; sx1 = sx0 + 1;
+      if (skip[sx0]) { x = next_cell((u32)sx0, s) - 2; continue; }
       if ((u32)sx1 >= sw) sx1 = (s32)sw - 1;
       l = ((u32)row[sx0] * (u32)(256 - wx) + (u32)row[sx1] * (u32)wx) >> 8;
       idx = (l * gain) >> 10;
@@ -284,9 +357,12 @@ static void halate(const struct ctx *k, void *cache, const struct picture *p, u3
   }
   sync(k, cache, p, 1);
 out:
+  if (skip) k->release(skip);
   if (row) k->release(row);
+  if (sum) k->release(sum);
   if (acc) k->release(acc);
   if (tmp) k->release(tmp);
+  if (keep) k->release(keep);
   if (wide) k->release(wide);
   if (small) k->release(small);
 }
@@ -295,9 +371,10 @@ out:
 static void halate_white(const struct ctx *k, void *cache, const struct picture *p, u32 gain, const u16 *light) {
   const struct params *P = &k->p;
   const u8 *lw = k->lut + 3 * LUT_N;
-  u32 w = p->width, h = p->height, s = 0, q, F, sw, sh, x, y, i, n, c;
-  u16 *map[3] = {0, 0, 0}, *row[3] = {0, 0, 0}, *wide = 0, *tmp = 0;
-  u32 *acc = 0;
+  u32 w = p->width, h = p->height, s = 0, q, F, sw, sh, x, y, i, n, c, T = first_lift(lw);
+  u16 *map[3] = {0, 0, 0}, *row[3] = {0, 0, 0}, *wide = 0, *tmp = 0, *keep = 0;
+  u32 *acc = 0, *sum = 0, *share = 0;
+  u8 *skip = 0;
   while ((w >> s) > SMALL_MAX || (h >> s) > SMALL_MAX) s++;
   F = 1u << s;
   sw = (w + F - 1) >> s; sh = (h + F - 1) >> s;
@@ -308,13 +385,20 @@ static void halate_white(const struct ctx *k, void *cache, const struct picture 
     if (!map[c] || !row[c]) { COUNT(k, 0x1000u); goto out; }
   }
   wide = (u16 *)k->alloc(n * 2 + 8);
+  keep = (u16 *)k->alloc((radius(P->wide > P->narrow ? P->wide : P->narrow, sw) + 2) * sw * 2 + 8);
   tmp = (u16 *)k->alloc((sw > sh ? sw : sh) * 2 + 8);
   acc = (u32 *)k->alloc(3 * sw * 4 + 8);
-  if (!wide || !tmp || !acc) { COUNT(k, 0x1000u); goto out; }
+  sum = (u32 *)k->alloc(sw * 4 + 8);
+  share = (u32 *)k->alloc(256 * 4 + 8);
+  skip = (u8 *)k->alloc(sw + 8);
+  if (!wide || !keep || !tmp || !acc || !sum || !share || !skip) { COUNT(k, 0x1000u); goto out; }
   COUNT(k, 0x100u);
   sync(k, cache, p, 0);
 
-  /* 1. light of the brightest channel through the look's table, shared out by colour */
+  /* 1. light of the brightest channel through the look's table, shared out by colour: the light over
+   * the brightest channel's value (of 256) depends on that value alone */
+  share[0] = 0;
+  for (i = 1; i < 256; i++) share[i] = light[i] ? udiv((u32)light[i] << 8, i) : 0;
   q = s >= 2 ? 1 : 0;
   for (y = 0; y < h; y += F) {
     u32 by = y >> s, yy, ylim = y + F > h ? h : y + F;
@@ -327,11 +411,8 @@ static void halate_white(const struct ctx *k, void *cache, const struct picture 
         s32 G = clamp8(Y - ((22554 * cb + 46802 * crr - 32768) >> 16));
         s32 B = clamp8(Y + ((116130 * cb + 32768) >> 16));
         s32 m = R > G ? (R > B ? R : B) : (G > B ? G : B);
-        u32 l, f;
-        if (!m) continue;
-        l = light[m];
-        if (!l) continue;
-        f = udiv(l << 8, (u32)m);
+        u32 f = share[m];
+        if (!f) continue;
         acc[x >> s] += (f * (u32)R) >> 8;
         acc[sw + (x >> s)] += (f * (u32)G) >> 8;
         acc[2 * sw + (x >> s)] += (f * (u32)B) >> 8;
@@ -347,12 +428,13 @@ static void halate_white(const struct ctx *k, void *cache, const struct picture 
   for (c = 0; c < 3; c++) {
     u16 *m = map[c];
     for (i = 0; i < n; i++) wide[i] = m[i];
-    spread(m, sw, sh, P->narrow, tmp);
-    spread(wide, sw, sh, P->wide, tmp);
+    spread(m, sw, sh, P->narrow, tmp, keep, sum);
+    spread(wide, sw, sh, P->wide, tmp, keep, sum);
     for (i = 0; i < n; i++) m[i] = (u16)((m[i] * P->mix + wide[i] * (256 - P->mix)) >> 8);
   }
 
-  /* 3. lift each channel by its own map */
+  /* 3. lift each channel by its own map (pairs between two columns without light enough in any
+   * channel are passed over, as in halate) */
   for (y = 0; y < h; y++) {
     s32 fy = (s32)(((y << 8) + 128) >> s) - 128, sy0, sy1, wy;
     u32 maxv = 0, idx;
@@ -368,11 +450,21 @@ static void halate_white(const struct ctx *k, void *cache, const struct picture 
     }
     idx = (maxv * gain) >> 10;
     if (lw[idx >= LUT_N ? LUT_N - 1 : idx] == 0) continue;
+    for (i = 0; i < sw; i++) {
+      u32 i1 = i + 1 < sw ? i + 1 : sw - 1, m = 0;
+      for (c = 0; c < 3; c++) {
+        if (row[c][i] > m) m = row[c][i];
+        if (row[c][i1] > m) m = row[c][i1];
+      }
+      idx = (m * gain) >> 10;
+      skip[i] = (idx >= LUT_N ? LUT_N - 1 : idx) < T;
+    }
     for (x = 0; x + 1 < w; x += 2) {
       s32 fx = (s32)(((x << 8) + 128) >> s) - 128, sx0, sx1, wx, cb, crr, j, sb = 0, sr = 0;
       u32 hc[3];
       if (fx < 0) fx = 0;
       sx0 = fx >> 8; wx = fx & 255; sx1 = sx0 + 1;
+      if (skip[sx0]) { x = next_cell((u32)sx0, s) - 2; continue; }
       if ((u32)sx1 >= sw) sx1 = (s32)sw - 1;
       for (c = 0; c < 3; c++) {
         idx = ((((u32)row[c][sx0] * (u32)(256 - wx) + (u32)row[c][sx1] * (u32)wx) >> 8) * gain) >> 10;
@@ -395,8 +487,12 @@ static void halate_white(const struct ctx *k, void *cache, const struct picture 
   }
   sync(k, cache, p, 1);
 out:
+  if (skip) k->release(skip);
+  if (share) k->release(share);
+  if (sum) k->release(sum);
   if (acc) k->release(acc);
   if (tmp) k->release(tmp);
+  if (keep) k->release(keep);
   if (wide) k->release(wide);
   for (c = 0; c < 3; c++) {
     if (row[c]) k->release(row[c]);
@@ -412,8 +508,8 @@ static void halate_scatter(const struct ctx *k, void *cache, const struct pictur
   const u16 *lin = S->lin, *ex = S->expand;
   const u8 *srgb = S->srgb;
   u32 w = p->width, h = p->height, s = 0, q, F, sw, sh, x, y, i, n, c;
-  u16 *map[3] = {0, 0, 0}, *row[3] = {0, 0, 0}, *t1 = 0, *t2 = 0, *tmp = 0, *lk = 0;
-  u32 *acc = 0;
+  u16 *map[3] = {0, 0, 0}, *row[3] = {0, 0, 0}, *t1 = 0, *t2 = 0, *tmp = 0, *lk = 0, *keep = 0;
+  u32 *acc = 0, *sum = 0;
   while ((w >> s) > SMALL_MAX || (h >> s) > SMALL_MAX) s++;
   F = 1u << s;
   sw = (w + F - 1) >> s; sh = (h + F - 1) >> s;
@@ -425,10 +521,12 @@ static void halate_scatter(const struct ctx *k, void *cache, const struct pictur
   }
   t1 = (u16 *)k->alloc(n * 2 + 8);
   t2 = (u16 *)k->alloc(n * 2 + 8);
+  keep = (u16 *)k->alloc((radius(S->rad[0] > S->rad[1] ? (S->rad[0] > S->rad[2] ? S->rad[0] : S->rad[2]) : (S->rad[1] > S->rad[2] ? S->rad[1] : S->rad[2]), sw) + 2) * sw * 2 + 8);
   tmp = (u16 *)k->alloc((sw > sh ? sw : sh) * 2 + 8);
   acc = (u32 *)k->alloc(3 * sw * 4 + 8);
+  sum = (u32 *)k->alloc(sw * 4 + 8);
   lk = (u16 *)k->alloc(256 * 2 + 8);
-  if (!t1 || !t2 || !tmp || !acc || !lk) { COUNT(k, 0x1000u); goto out; }
+  if (!t1 || !t2 || !keep || !tmp || !acc || !sum || !lk) { COUNT(k, 0x1000u); goto out; }
   COUNT(k, 0x100u);
   sync(k, cache, p, 0);
 
@@ -461,17 +559,20 @@ static void halate_scatter(const struct ctx *k, void *cache, const struct pictur
   for (c = 0; c < 3; c++) {
     u16 *m = map[c];
     for (i = 0; i < n; i++) { t1[i] = m[i]; t2[i] = m[i]; }
-    spread(t1, sw, sh, S->rad[0], tmp);
-    spread(t2, sw, sh, S->rad[1], tmp);
-    spread(m, sw, sh, S->rad[2], tmp);
+    spread(t1, sw, sh, S->rad[0], tmp, keep, sum);
+    spread(t2, sw, sh, S->rad[1], tmp, keep, sum);
+    spread(m, sw, sh, S->rad[2], tmp, keep, sum);
     for (i = 0; i < n; i++) m[i] = (u16)(((u32)t1[i] * S->weight[0] + (u32)t2[i] * S->weight[1] + (u32)m[i] * S->weight[2]) >> 8);
   }
 
-  /* 3. (1 - k) L + k blur(E): (1 - k) L of each level, k blur(E) of 16384 = (E * k) >> 9 */
+  /* 3. (1 - k) L + k blur(E): (1 - k) L of each level, k blur(E) of 16384 = (E * k) >> 9. Per pair of
+   * pixels, written out: what Cb and Cr add to the three colours once, each level through the two
+   * tables, and the pair's new Cb and Cr from the sums of its two pixels. */
   for (i = 0; i < 256; i++) lk[i] = (u16)(((u32)lin[i] * (4096 - kq) + 2048) >> 12);
   for (y = 0; y < h; y++) {
     s32 fy = (s32)(((y << 8) + 128) >> s) - 128, sy0, sy1, wy;
     u8 *yr = p->y + y * p->stride, *cr = p->c + y * p->stride;
+    const u16 *r0 = row[0], *r1 = row[1], *r2 = row[2];
     if (fy < 0) fy = 0;
     sy0 = fy >> 8; wy = fy & 255; sy1 = sy0 + 1;
     if ((u32)sy0 >= sh) sy0 = (s32)sh - 1;
@@ -479,34 +580,34 @@ static void halate_scatter(const struct ctx *k, void *cache, const struct pictur
     for (c = 0; c < 3; c++) for (i = 0; i < sw; i++)
       row[c][i] = (u16)(((u32)map[c][(u32)sy0 * sw + i] * (u32)(256 - wy) + (u32)map[c][(u32)sy1 * sw + i] * (u32)wy) >> 8);
     for (x = 0; x + 1 < w; x += 2) {
-      s32 fx = (s32)(((x << 8) + 128) >> s) - 128, sx0, sx1, wx, cb, crr, j, sb = 0, sr = 0, same = 1;
-      u32 kb[3];
-      s32 o[2][3];
+      s32 fx = (s32)(((x << 8) + 128) >> s) - 128, sx0, sx1, cb, crr, rv, gv, bv, Y0, Y1, sb, sr;
+      s32 R0, G0, B0, R1, G1, B1, oR0, oG0, oB0, oR1, oG1, oB1;
+      u32 wx, vx, kb0, kb1, kb2, t;
       if (fx < 0) fx = 0;
-      sx0 = fx >> 8; wx = fx & 255; sx1 = sx0 + 1;
+      sx0 = fx >> 8; wx = (u32)fx & 255; vx = 256 - wx; sx1 = sx0 + 1;
       if ((u32)sx1 >= sw) sx1 = (s32)sw - 1;
-      for (c = 0; c < 3; c++)
-        kb[c] = ((((u32)row[c][sx0] * (u32)(256 - wx) + (u32)row[c][sx1] * (u32)wx) >> 8) * kq) >> 9;
+      kb0 = ((((u32)r0[sx0] * vx + (u32)r0[sx1] * wx) >> 8) * kq) >> 9;
+      kb1 = ((((u32)r1[sx0] * vx + (u32)r1[sx1] * wx) >> 8) * kq) >> 9;
+      kb2 = ((((u32)r2[sx0] * vx + (u32)r2[sx1] * wx) >> 8) * kq) >> 9;
       cb = (s32)cr[x] - 128; crr = (s32)cr[x + 1] - 128;
-      for (j = 0; j < 2; j++) {
-        s32 Y = yr[x + j], v[3];
-        u32 t;
-        v[0] = clamp8(Y + ((91881 * crr + 32768) >> 16));
-        v[1] = clamp8(Y - ((22554 * cb + 46802 * crr - 32768) >> 16));
-        v[2] = clamp8(Y + ((116130 * cb + 32768) >> 16));
-        for (c = 0; c < 3; c++) {
-          t = lk[v[c]] + kb[c];
-          o[j][c] = srgb[t > LIN_MAX ? LIN_MAX : t];
-          if (o[j][c] != v[c]) same = 0;
-        }
-      }
-      if (same) continue;
-      for (j = 0; j < 2; j++) {
-        s32 R = o[j][0], G = o[j][1], B = o[j][2];
-        yr[x + j] = (u8)clamp8((19595 * R + 38470 * G + 7471 * B + 32768) >> 16);
-        sb += -11059 * R - 21709 * G + 32768 * B;
-        sr += 32768 * R - 27439 * G - 5329 * B;
-      }
+      rv = (91881 * crr + 32768) >> 16;
+      gv = (22554 * cb + 46802 * crr - 32768) >> 16;
+      bv = (116130 * cb + 32768) >> 16;
+      Y0 = yr[x]; Y1 = yr[x + 1];
+      R0 = clamp8(Y0 + rv); G0 = clamp8(Y0 - gv); B0 = clamp8(Y0 + bv);
+      R1 = clamp8(Y1 + rv); G1 = clamp8(Y1 - gv); B1 = clamp8(Y1 + bv);
+      t = lk[R0] + kb0; oR0 = srgb[t > LIN_MAX ? LIN_MAX : t];
+      t = lk[G0] + kb1; oG0 = srgb[t > LIN_MAX ? LIN_MAX : t];
+      t = lk[B0] + kb2; oB0 = srgb[t > LIN_MAX ? LIN_MAX : t];
+      t = lk[R1] + kb0; oR1 = srgb[t > LIN_MAX ? LIN_MAX : t];
+      t = lk[G1] + kb1; oG1 = srgb[t > LIN_MAX ? LIN_MAX : t];
+      t = lk[B1] + kb2; oB1 = srgb[t > LIN_MAX ? LIN_MAX : t];
+      if (oR0 == R0 && oG0 == G0 && oB0 == B0 && oR1 == R1 && oG1 == G1 && oB1 == B1) continue;
+      yr[x] = (u8)clamp8((19595 * oR0 + 38470 * oG0 + 7471 * oB0 + 32768) >> 16);
+      yr[x + 1] = (u8)clamp8((19595 * oR1 + 38470 * oG1 + 7471 * oB1 + 32768) >> 16);
+      oR0 += oR1; oG0 += oG1; oB0 += oB1;
+      sb = -11059 * oR0 - 21709 * oG0 + 32768 * oB0;
+      sr = 32768 * oR0 - 27439 * oG0 - 5329 * oB0;
       cr[x] = (u8)clamp8(128 + ((sb + 65536) >> 17));
       cr[x + 1] = (u8)clamp8(128 + ((sr + 65536) >> 17));
     }
@@ -514,8 +615,10 @@ static void halate_scatter(const struct ctx *k, void *cache, const struct pictur
   sync(k, cache, p, 1);
 out:
   if (lk) k->release(lk);
+  if (sum) k->release(sum);
   if (acc) k->release(acc);
   if (tmp) k->release(tmp);
+  if (keep) k->release(keep);
   if (t2) k->release(t2);
   if (t1) k->release(t1);
   for (c = 0; c < 3; c++) {
