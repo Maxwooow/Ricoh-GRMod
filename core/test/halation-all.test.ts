@@ -42,7 +42,7 @@ for (const { version, path, SHOOT, RAW } of releases) describe.skipIf(!existsSyn
 
   it('every look group of every photo set gets one Halation row (stills only); verified and read back', async () => {
     const e = await Engine.open(raw);
-    expect(e.info.features.halationAll).toBe(true);
+    expect(e.info.features.halationAll).toBeUndefined(); // not offered since 0.9.7; the build still accepts it
     const extraSlots = [slotSpec(e, 0), slotSpec(e, 1)];
     const on = await e.buildFirmware([], [], [], { extraSlots, halationAll: true });
     expect(Object.values(on.checks).every((v) => v === true)).toBe(true);

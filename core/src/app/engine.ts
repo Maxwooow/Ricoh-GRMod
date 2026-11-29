@@ -478,6 +478,10 @@ export interface BuildOptions {
    * the camera's own and the added ones, has the Halation row on its parameter screens (Off / On, Fn for strength and
    * colour; black-and-white looks always take the white glow) and the halation of the JPEG pictures. The added slots'
    * own `halation` and `cinemaHalation` are not used then. Off unless asked for.
+   *
+   * Not offered (`features.halationAll` absent) since 0.9.7: with a factory look set to Off, an occasional picture
+   * of a burst still got red halation (reported 2026-11-29). The build still accepts it on GR IV 1.20 / 1.21 for the
+   * tests and for the fix; the app shows the halation of Cinema Yellow / Green and the added slots, as before 0.9.4.
    */
   halationAll?: boolean;
   /**
@@ -742,7 +746,7 @@ export class Engine {
       family: 'gr4', filename: 'fwdc248b.bin', models: ['STANDARD', 'HDF', 'MONO'],
       factoryRatios: ['3:2', '4:3', '16:9', '1:1'],
       capabilities: { build: true, presets: true, wallpaper: true, factoryEntry: true, menuPictures: true, lookLayout: true },
-      features: { softFocus: 'adj', dateStamp: true, monoUnlock: true, brightAuto: true, directFlash: true, maxAdjSlots: 8, hdrGainMap: true, batteryPercent: true, customGrid: true, ratioShade: true, ...(g4 !== Gr4Program111 ? { exposurePreview: true } : {}), ...(g4 !== Gr4Program111 ? { filmGrain: true } : {}), shadowLearn: true, ...(g4 !== Gr4Program111 ? { flashTtl: true, framing: true, shadeMenu: true, gridMenu: true } : {}), ...(g4 !== Gr4Program111 ? { videoAf: true } : {}), ...(g4 !== Gr4Program111 ? { awbLearn: true } : {}), ...(g4 !== Gr4Program111 ? { movieExposure: true } : {}), ...(g4 !== Gr4Program111 ? { constantLight: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, wbPerLook: true, halationAll: true, subjectAf: true, lockProtect: true, afDistance: true, handheldNight: true } : {}) },
+      features: { softFocus: 'adj', dateStamp: true, monoUnlock: true, brightAuto: true, directFlash: true, maxAdjSlots: 8, hdrGainMap: true, batteryPercent: true, customGrid: true, ratioShade: true, ...(g4 !== Gr4Program111 ? { exposurePreview: true } : {}), ...(g4 !== Gr4Program111 ? { filmGrain: true } : {}), shadowLearn: true, ...(g4 !== Gr4Program111 ? { flashTtl: true, framing: true, shadeMenu: true, gridMenu: true } : {}), ...(g4 !== Gr4Program111 ? { videoAf: true } : {}), ...(g4 !== Gr4Program111 ? { awbLearn: true } : {}), ...(g4 !== Gr4Program111 ? { movieExposure: true } : {}), ...(g4 !== Gr4Program111 ? { constantLight: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, wbPerLook: true, subjectAf: true, lockProtect: true, afDistance: true, handheldNight: true } : {}) },
       version: g4.FIRMWARE_VERSION,
       looks: { factory: [...g4.aspect.FACTORY_LOOK_IDS], extraFirst: g4.aspect.EXTRA_FIRST_STYLE, monoOnly: g4.aspect.FACTORY_LOOK_IDS.filter((n) => n >= 25) },
       sha256: await sha256Hex(input),
@@ -1351,7 +1355,7 @@ export class Engine {
     if (wbPerLook && extraSlots.length === 0) throw new FirmwareError('bad-edit', 'white balance per look needs at least one added Image Control slot');
     if (options && options.halationAll !== undefined && typeof options.halationAll !== 'boolean') throw new FirmwareError('bad-edit', 'halationAll must be boolean');
     const halationAll = !!(options && options.halationAll);
-    if (halationAll && !this.info.features.halationAll) throw new FirmwareError('bad-edit', 'halation for every look needs GR IV firmware 1.20 or 1.21');
+    if (halationAll && !this.info.features.wbPerLook) throw new FirmwareError('bad-edit', 'halation for every look needs GR IV firmware 1.20 or 1.21');
     if (halationAll && extraSlots.length === 0) throw new FirmwareError('bad-edit', 'halation for every look needs at least one added Image Control slot');
     const subjectAf = added('subjectAf', 'subject recognition');
     const lockProtect = added('lockProtect', 'the lock button\'s Protect');
