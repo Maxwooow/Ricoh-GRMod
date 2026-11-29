@@ -33,8 +33,12 @@ export function installUiSkinPalette(patch: Patch): UiSkinRuntimeReport {
   const palette = patch.append(u32le(colors), 16); report.symbols.palette = palette;
   // factory palette 26/27 (#3CFF3C) is the live-view AF frame green. It now resolves to white. Only these two indices change; every other factory entry is untouched.
   const AF_FRAME = 0xffffffff;
-  const paletteHook = emit('palette_lookup', `mrs ip,cpsr; cmp r0, #26; beq af_accent; cmp r0, #27; beq af_accent; cmp r0, #232; blo original; cmp r0, #${232+colors.length}; bhs original; sub r0, r0, #232; ${addr('r3',palette)}; ldr r0, [r3, r0, lsl #2]; msr cpsr_f,ip; bx lr; original: movw r3, #${imm16(PALETTE_MOVW)}; msr cpsr_f,ip; b #${adrHex(0x53926300)}; af_accent: ${addr('r0',AF_FRAME)}; msr cpsr_f,ip; bx lr`);
-  hook(adr(0x539262fc),paletteHook,PALETTE_MOVW,'private palette aliases; factory indices unchanged',false);
+  // The lookup's MOVW as it is now: the factory palette, or the copy with more colours that the live-view shade or the
+  // framing guides made (viewmenu.ts / framing.ts, installed before the theme); the MOVT after it is left as it is.
+  const PALETTE_SITE = adr(0x539262fc), paletteMovw = patch.word(PALETTE_SITE);
+  if (paletteMovw !== PALETTE_MOVW && (paletteMovw & 0xfff0f000) >>> 0 !== 0xe3003000) throw new Error('uiSkin: the palette lookup is not a MOVW r3');
+  const paletteHook = emit('palette_lookup', `mrs ip,cpsr; cmp r0, #26; beq af_accent; cmp r0, #27; beq af_accent; cmp r0, #232; blo original; cmp r0, #${232+colors.length}; bhs original; sub r0, r0, #232; ${addr('r3',palette)}; ldr r0, [r3, r0, lsl #2]; msr cpsr_f,ip; bx lr; original: movw r3, #${imm16(paletteMovw)}; msr cpsr_f,ip; b #${adrHex(0x53926300)}; af_accent: ${addr('r0',AF_FRAME)}; msr cpsr_f,ip; bx lr`);
+  hook(PALETTE_SITE,paletteHook,paletteMovw,'private palette aliases; factory indices unchanged',false);
   const factoryRamp = Array.from(new Uint32Array(patch.read(adr(0x53de3aa4),64).buffer));
   const rampWords: number[] = [];
   const CAPSULE = 168; // the glass capsules' alpha (#141416 at 66 %), which the white text ramp is pre-composited over

@@ -62,7 +62,7 @@ import type { FramingGuides } from './framing';
 import { framingProblem, framingValues, installFramingGuides } from './framing';
 import type { CustomGrid } from './grid';
 import { installRatioShade } from './shade';
-import { GRID_SELECT, SHADE_SETTING, installGridStyleMenu, installShadeList, installShadePalette, installTtlFlashNames, installViewAssets, shadeStillLine } from './viewmenu';
+import { GRID_SELECT, shadeSetting, installGridStyleMenu, installShadeList, installShadePalette, installTtlFlashNames, installViewAssets, shadeStillLine } from './viewmenu';
 import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMovieExposure } from './movieexp';
@@ -1218,8 +1218,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     installDevelop(p, scale, ratios);
     // Test 084: how dark is chosen in the camera menu (`viewmenu.ts`); the tone of 1.11 does not apply.
     if (features.ratioShade) {
-      installRatioShade(p, get, scale, SHADE_SETTING);
-      installShadePalette(patch);
+      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme));
+      installShadePalette(patch, !!features.modernTheme);
     }
     installRaw(patch, ratios);
     installState(patch, ratios, menu.activeBitmap);

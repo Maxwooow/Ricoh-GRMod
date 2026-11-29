@@ -64,6 +64,18 @@ export const SHADE_SETTING: ShadeSetting = {
   colours: Array.from({ length: SHADE_MASK + 1 }, (_, code) => (SHADE_LEVELS.find((l) => l.code === code) ?? SHADE_LEVELS[1]).colour),
 };
 export const GRID_SELECT: GridSelect = { byte: VIEW_BYTE, bit: GRID_CUSTOM_BIT };
+/**
+ * With the Modern theme (`uiskin/`) the palette numbers 232.. are the theme's own colours (its lookup hook answers
+ * them before the table), 0xF0 / 0xF1 among them: the shade's two blacks are then 0xD0 / 0xD1 (below the framing
+ * guides' 0xE0..). Without the theme they stay 0xF0 / 0xF1, so a build without it is unchanged.
+ */
+export const THEMED_BLACK_75 = 0xd0;
+export const THEMED_BLACK_25 = 0xd1;
+const themedColour = (c: number): number => (c === PALETTE_BLACK_75 ? THEMED_BLACK_75 : c === PALETTE_BLACK_25 ? THEMED_BLACK_25 : c);
+/** What `shade.ts` draws by the setting, with or without the Modern theme. */
+export function shadeSetting(theme: boolean): ShadeSetting {
+  return theme ? { ...SHADE_SETTING, colours: SHADE_SETTING.colours.map(themedColour) } : SHADE_SETTING;
+}
 
 export const SHADE_LIST_ID = 0x020001d3;
 /** Aspect Ratio, the line the shade's line follows. */
@@ -309,17 +321,18 @@ export function installViewAssets(patch: Patch, iconbin: Uint8Array, o: ViewMenu
 // The shade
 
 /** The UI palette with black at 75 % and 25 %: the lookup of the 32-bit fill reads a copy. */
-export function installShadePalette(patch: Patch): void {
+export function installShadePalette(patch: Patch, theme = false): void {
+  const black75 = theme ? THEMED_BLACK_75 : PALETTE_BLACK_75, black25 = theme ? THEMED_BLACK_25 : PALETTE_BLACK_25;
   expectWord(patch, PALETTE_LOOKUP, movWord(3, lo(PALETTE)));
   expectWord(patch, PALETTE_LOOKUP + 4, movWord(3, hi(PALETTE), true));
   expectWord(patch, PALETTE_LOOKUP + 8, 0xe7930100); // ldr r0, [r3, r0, lsl #2]
   expectWord(patch, PALETTE + 4, 0xff000000);
   expectWord(patch, PALETTE + 16 * 4, 0x80000000);
-  if (PALETTE_BLACK_75 < PALETTE_WORDS || PALETTE_BLACK_25 < PALETTE_WORDS) fail('internal', 'added palette colours inside the palette');
+  if (black75 < PALETTE_WORDS || black25 < PALETTE_WORDS) fail('internal', 'added palette colours inside the palette');
   const words = patch.read(PALETTE, 256 * 4);
   const v = new DataView(words.buffer);
-  v.setUint32(PALETTE_BLACK_75 * 4, 0xc0000000, true);
-  v.setUint32(PALETTE_BLACK_25 * 4, 0x40000000, true);
+  v.setUint32(black75 * 4, 0xc0000000, true);
+  v.setUint32(black25 * 4, 0x40000000, true);
   const copy = patch.append(words, 16);
   patch.setWord(PALETTE_LOOKUP, movWord(3, lo(copy)), 'live-view shade: UI palette with more colours, low half');
   patch.setWord(PALETTE_LOOKUP + 4, movWord(3, hi(copy), true), 'live-view shade: UI palette with more colours, high half');

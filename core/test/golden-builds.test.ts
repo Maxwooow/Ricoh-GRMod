@@ -77,7 +77,22 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
     ['custom grid', () => [[], [], [], { customGrid: grid }]],
     ['live-view shade', () => [[], testRatios(eng), [], { ratioShade: true }]],
     ['live-view shade (light), custom grid, battery percentage, everything', () => [[], testRatios(eng), [], { ...all, ratioShade: true, ratioShadeTone: 'light', customGrid: grid, batteryPercent: true }]],
+    ...(eng.info.features.modernTheme ? themeRecipes() : []),
   ];
+
+  /** The Modern theme (1.20 / 1.21): alone, and with every addition that can go with it (all but ADJ slots 6-8). */
+  function themeRecipes(): [string, () => Args][] {
+    const f = eng.info.features;
+    const additions: BuildOptions = { dateStamp: true, adjSoftFocus: true, monoUnlock: true, directFlash: true, hdrGainMap: true, ...preview, brightAuto: 'balanced',
+      batteryPercent: true, ratioShade: true, customGrid: grid, shadowLearn: true, filmGrain: true, flashTtl: true, videoAf: true, awbLearn: true, movieExposure: true,
+      sensorShift: true, movie4k: true, movieSr: true, constantLight: true, distanceFeet: true, subjectAf: true, lockProtect: true, afDistance: true, handheldNight: true,
+      wbPerLook: true, ...(f.halationAll ? { halationAll: true } : {}) } as BuildOptions;
+    return [
+      ['Modern theme', () => [[], [], [], { theme: 'modern' }]],
+      ['Modern theme with every addition but ADJ slots 6-8', () => [testPresetRequests(eng), testRatios(eng), [],
+        { ...additions, theme: 'modern', extraSlots: [slot('A1'), slot('Halo', true)], shutdownPictures: pictures(), lookLayout: { order, hidden: [looks.factory[9]] } }]],
+    ];
+  }
 }
 
 /** The recipes of a GR III / IIIx release. */

@@ -3,7 +3,7 @@
 import {UI_SKIN_DESIGN as D,designAsset} from './design';
 import {checkedUiVtable} from './vtable';
 import { Patch, expectWord, u32le } from '../build';
-import {branchWord} from '../arm';
+import {branchTarget,branchWord} from '../arm';
 import {assembleVisualWords as assembleWords} from './visual-arm';
 import type { SkinAsset } from './runtime';
 import { installUiSkinPrivateFrame } from './privateframe';
@@ -164,8 +164,13 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
   patch.setWord(controllerVtable + 0x30, frames.controllerFrame, 'uiSkinLiveView: private native frame loop on LiveView controller only');
 
 
+  // BindViews as it is called now: the camera's builder, or the focus distance's call of it (afdist.ts: the builder, then
+  // the number's view; r1 = the views kept, the result not used), installed before the theme.
+  const BIND_SITE = adr(0x5318bb90), bindNow = patch.word(BIND_SITE);
+  if (bindNow >>> 24 !== 0xeb) throw new Error('uiSkinLiveView: BindViews is not a BL');
+  const bindTarget = branchTarget(BIND_SITE, bindNow);
   const bind = emit('live_bind_views', `
-    push {r4,r5,r6,lr}; mov r4,r1; bl #${adrHex(0x53184428)}
+    push {r4,r5,r6,lr}; mov r4,r1; bl #${bindTarget}
     ldr r5,[r4]; ${addr('r6', rootVtable)}; str r6,[r5]
     ldr r5,[r4,#144]; ${addr('r6', levelVtable)}; str r6,[r5]
     ${addr('r6', auxiliaryVtable)}; ldr r5,[r4,#368]; str r6,[r5]
@@ -174,7 +179,7 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
     push {r0,r1,r2,r3,ip,lr}; mov r0,r5; bl #${bottom.bind}; pop {r0,r1,r2,r3,ip,lr}
     pop {r4,r5,r6,pc}
   `);
-  hook(adr(0x5318bb90), bind, branchWord(adr(0x5318bb90), adr(0x53184428), 14, true), 'only LiveView BindViews controller, root, level, and identity-only auxiliary-line instances');
+  hook(BIND_SITE, bind, bindNow, 'only LiveView BindViews controller, root, level, and identity-only auxiliary-line instances');
 
   // This is the common success/hidden exit of callback 36. Mark the actual full-screen
   // root, so eligibility/orientation/DISP changes clear both the factory and new positions.

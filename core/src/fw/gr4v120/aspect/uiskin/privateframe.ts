@@ -60,7 +60,13 @@ export function installUiSkinPrivateFrame(patch: Patch, roots: Readonly<Record<n
   const dispatcher = patch.append(a => assembleWords(source, a), 16);
   symbols.private_root_dispatch = dispatcher;
   regions.push({ name: 'private_root_dispatch', address: dispatcher, length: assembleWords(source, dispatcher).length * 4, purpose: 'Private exact-instance root draw dispatch; all original argument registers, CPSR and SP restored' });
-  const relocate = (name: string, original: number, words: readonly number[], replacements: Record<number, number>): number => {
+  const relocate = (name: string, original: number, native: readonly number[], replacements: Record<number, number>, hooked: readonly number[] = []): number => {
+    // A site in `hooked` may already be another addition's hook: an unconditional B (as the native word there is) to
+    // code of its own, which the copy then branches to as well.
+    const words = native.map((word, i) => {
+      const site = original + i * 4, now = patch.word(site);
+      return hooked.includes(site) && now !== word && word >>> 24 === 0xea && now >>> 24 === 0xea ? now : word;
+    });
     for (let i = 0; i < words.length; i++) {
       validatePositionIndependentWord(words[i], original + i * 4);
       expectWord(patch, original + i * 4, words[i]);
@@ -94,7 +100,10 @@ export function installUiSkinPrivateFrame(patch: Patch, roots: Readonly<Record<n
     0xe24b6034,0xe893000f,0xe54be024,0xe886000f,0xe50bc038,0xebf2b0da,0xebf2b137,0xe24b1038,
     0xebf2b34b,0xe59410ec,0xe1a00004,0xeb00086b,0xe1a00006,0xeb0e01ff,0xeaffffe0,0xe59410ec,
     0xe1a00004,0xe5d420f0,0xeb006f40,0xe59410ec,0xe1a00004,0xeb006f0b,0xeaffffd8,0xeb1440f1
-  ]}), { [adr(0x53591178)]: dispatcher });
+  ]}), { [adr(0x53591178)]: dispatcher },
+  // The live-view shade's pass after a root is drawn, whole (+0xD8) and in part (+0xF8) (shade.ts): its hooks end with
+  // a branch to the native render's common end (+0x60), whose words are the copy's (frame-relative), so the copy keeps them.
+  [adr(0x535910ac) + 0xd8, adr(0x535910ac) + 0xf8]);
   // Execute after the unchanged native pre-draw virtual call and before native dirty checks.
   // This closes child-only clearing for overlays painted outside the native child bounds.
   const forced = options.forceFullRootVtables ?? [];
