@@ -1,7 +1,7 @@
 diff --git a/tools/gr4v121/adjslots/check.py b/tools/gr4v121/adjslots/check.py
 --- a/tools/gr4v121/adjslots/check.py
 +++ b/tools/gr4v121/adjslots/check.py
-@@ -878,7 +878,7 @@
+@@ -896,7 +896,7 @@
      # each is a function the firmware itself calls (a bl to it exists in the official image)
      off = dm.Image(d / 'official.rtos')
      called = set()
@@ -397,7 +397,7 @@ diff --git a/tools/gr4v121/grain/model.py b/tools/gr4v121/grain/model.py
 diff --git a/tools/gr4v121/shade/draw_check.py b/tools/gr4v121/shade/draw_check.py
 --- a/tools/gr4v121/shade/draw_check.py
 +++ b/tools/gr4v121/shade/draw_check.py
-@@ -278,9 +278,9 @@
+@@ -291,9 +291,9 @@
      for va in LIVE_MODE_CALLS:
          check(bl_target(old, va) == CAPTURE_ASPECT, f'official {va:#x} is not the capture aspect call')
          t = bl_target(new, va)

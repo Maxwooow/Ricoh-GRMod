@@ -147,6 +147,11 @@ export function installHalationSnapshot(p: Patch, halNow: number): void {
  *    takes for those looks) sets the live Toning after the module has kept the value.
  * Cinema and the added looks are untouched (`sp_hal_now` answers 0x100). The native readers of the live Toning that
  * use it as Toning are clamped to 0..2 already (`installHalationClamps`), as for the added looks.
+ *
+ * 0.9.7: this keeps the live Toning right, but a picture's record does not always get the live Toning (after power-on,
+ * and in every other frame of a continuous burst, a factory look's pictures still had an old Toning: red halation with
+ * halation off). The development step now asks the module for a picture being taken and writes the answer into its
+ * record (`lookstash.ts`), so the picture no longer depends on the live Toning; this stays for what reads it natively.
  */
 const APPLY_TONING = adr(0x53380b84);
 const LIVE_TONING_SET = adr(0x5378a220);

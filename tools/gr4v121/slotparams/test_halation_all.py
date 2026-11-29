@@ -9,9 +9,10 @@ Runs the patched RTOS in this release's emulator (../aspect/boot_checks.py, Mach
  2. parameter 8 through the firmware's own getter and setter (hooked by the module): a factory look other than Cinema
     keeps its setting in the module per photo set, Cinema Green and the added looks keep theirs where they did;
  3. the module's answers for the development step (`sp_hal_now`) and the parameter screens (`sp_hal_ui`);
- 4. the development step's hook: the look and level it leaves for the JPEG step when shooting (a factory look's
-    setting from the module, a Cinema or added look's from the picture's record), in RAW development (the record's),
-    and the white glow for a black-and-white look;
+ 4. the development step's hook: the look and level it leaves for the JPEG step in live view and for a picture
+    being taken (a factory look's setting from the module, a Cinema or added look's from the picture's record; the
+    picture's record is given a factory look's setting), in RAW development (the record's), and the white glow for
+    a black-and-white look;
  5. the parameter screen's snapshot of Toning: a factory look's halation from the module (0.9.6);
     and the live Toning: a factory look's halation when the look is applied or its halation set (0.9.6);
  6. settings save and load: the halation table in record 13 and back.
@@ -164,24 +165,38 @@ check('sp_hal_ui: the screens\' current setting is the look of the photo set in 
 
 # ---- 4. the development step's hook
 STEP, RECORD = 0x55740000, 0x55750000
-def develop(shooting, look, toning, s=0, style=None):
+SHOT_KIND = 0xb11                              # the record's byte: 0 for a picture being taken (lookstash.ts)
+# what: 'live' (live view: the step's flag set), 'shot' (a picture being taken: flag 0, the record's kind 0),
+# 'raw' (RAW development of a stored file: flag 0, kind not 0)
+def develop(what, look, toning, s=0, style=None):
     def f():
-        wr(STEP, bytes(0x400)); wr(RECORD, bytes(0x800))
-        wr(STEP + 0x2ac, bytes([1 if shooting else 0])); wr(STEP + 0x2d0, struct.pack('<I', RECORD))
-        wr(RECORD + 0x79c, bytes([look])); wr(RECORD + 0x7a6, bytes([toning]))
+        wr(STEP, bytes(0x400)); wr(RECORD, bytes(0x1000))
+        wr(STEP + 0x2ac, bytes([1 if what == 'live' else 0])); wr(STEP + 0x2d0, struct.pack('<I', RECORD))
+        wr(RECORD + 0x79c, bytes([look])); wr(RECORD + 0x7a6, bytes([toning])); wr(RECORD + SHOT_KIND, bytes([6 if what == 'raw' else 0]))
         setup_set(s, look if style is None else style)()
         wr(LOOK_STASH, bytes(4)); wr(FRAME_LOOK, bytes(4))
     call(stash_code, 0, STEP, 0, RECORD, setup=f, stop=LOOK_SITE + 4)
     w = u32(LOOK_STASH)
     return w & 0xff, (w >> 8) & 0xff, bool(w & 0x20000), bool(w & 0x10000)
-check('shooting, Standard (set 0: Medium white): look 11, level 2, white', develop(True, STD, 0) == (STD, 2, True, True))
-check('shooting, Standard, the record\'s Toning is not used', develop(True, STD, 2, s=2) == (STD, 3, False, True))
-check('shooting, Monotone set to Weak red: the white glow', develop(True, MONO, 0) == (MONO, 1, True, True))
-check('shooting, Cinema Yellow: the record\'s setting (Strong red)', develop(True, CY, 2) == (CY, 3, False, True))
-check('shooting, an added look: the record\'s setting (Medium white)', develop(True, ADDED0, 5) == (ADDED0, 2, True, True))
-check('RAW development, Standard: the record\'s setting (Strong white)', develop(False, STD, 6) == (STD, 3, True, True))
-check('RAW development, Monotone with red: white', develop(False, MONO, 3) == (MONO, 2, True, True))
-check('a setting of Off: level 0', develop(True, CY, 7) == (CY, 0, False, True))
+def record_toning(): return rd(RECORD + 0x7a6, 1)[0]
+check('live view, Standard (set 0: Medium white): look 11, level 2, white', develop('live', STD, 0) == (STD, 2, True, True))
+check('live view, Standard, the record\'s Toning is not used', develop('live', STD, 2, s=2) == (STD, 3, False, True) and record_toning() == 2)
+check('live view, Monotone set to Weak red: the white glow', develop('live', MONO, 0) == (MONO, 1, True, True))
+check('live view, Cinema Yellow: the record\'s setting (Strong red)', develop('live', CY, 2) == (CY, 3, False, True))
+check('live view, an added look: the record\'s setting (Medium white)', develop('live', ADDED0, 5) == (ADDED0, 2, True, True))
+# 0.9.7: a picture being taken asks the module too. Its record's Toning is whatever that ShootingInfo last held for a
+# look that natively has none (Standard with halation off, a burst: frames 2 and 4 came out with Strong red, 2026-11-29).
+check('a picture being taken, Standard (set 0: Medium white) with a stale record (Strong red): the module\'s setting',
+      develop('shot', STD, 2) == (STD, 2, True, True))
+check('... and its record is given that setting (the DNG, RAW development later)', record_toning() == 5)
+check('a picture being taken, Standard set to Off in this photo set, stale record (Strong red): no halation, the record Off',
+      develop('shot', STD, 2, s=1) == (STD, 0, False, True) and record_toning() == 0)
+check('a picture being taken, Monotone set to Weak red: the white glow', develop('shot', MONO, 6) == (MONO, 1, True, True) and record_toning() == 1)
+check('a picture being taken, Cinema Yellow: the record\'s setting (Strong red), left as it is', develop('shot', CY, 2) == (CY, 3, False, True) and record_toning() == 2)
+check('a picture being taken, an added look: the record\'s setting (Medium white), left as it is', develop('shot', ADDED0, 5) == (ADDED0, 2, True, True) and record_toning() == 5)
+check('RAW development, Standard: the record\'s setting (Strong white), left as it is', develop('raw', STD, 6) == (STD, 3, True, True) and record_toning() == 6)
+check('RAW development, Monotone with red: white', develop('raw', MONO, 3) == (MONO, 2, True, True))
+check('a setting of Off: level 0', develop('live', CY, 7) == (CY, 0, False, True))
 
 # ---- 4b. the parameter screen's snapshot of Toning (0.9.6): it is written back when a change is not kept, so a
 # factory look's must be the module's setting, not the live property (which never sees it); Cinema and added looks

@@ -3671,7 +3671,7 @@ diff --git a/core/src/fw/gr4v120/aspect/halation-all.ts b/core/src/fw/gr4v120/as
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/halation-all.ts
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,202 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Halation for every look (option halationAll, GR IV 1.20 / 1.21): every Image Control look, the
@@ -3821,6 +3821,11 @@ new file mode 100644
 + *    takes for those looks) sets the live Toning after the module has kept the value.
 + * Cinema and the added looks are untouched (`sp_hal_now` answers 0x100). The native readers of the live Toning that
 + * use it as Toning are clamped to 0..2 already (`installHalationClamps`), as for the added looks.
++ *
++ * 0.9.7: this keeps the live Toning right, but a picture's record does not always get the live Toning (after power-on,
++ * and in every other frame of a continuous burst, a factory look's pictures still had an old Toning: red halation with
++ * halation off). The development step now asks the module for a picture being taken and writes the answer into its
++ * record (`lookstash.ts`), so the picture no longer depends on the live Toning; this stays for what reads it natively.
 + */
 +const APPLY_TONING = adr(0x53380b84);
 +const LIVE_TONING_SET = adr(0x5378a220);
@@ -6131,18 +6136,33 @@ diff --git a/core/src/fw/gr4v120/aspect/lookstash.ts b/core/src/fw/gr4v120/aspec
  
  /**
   * Store the look: keeps every register but r2 (which the site's own instruction loads next) and the
-@@ -65,7 +65,23 @@
+@@ -65,7 +65,38 @@
   * 1 Weak, 2 Medium, 3 Strong) and STASH_WHITE for the white glow. 0, 1, 2 (Off, Weak and Strong red,
   * as up to test 042) stay Off, Weak, Strong.
   */
 -export const STASH_ASM = `ldr r2,[r1,#0x2d0];push {r0,r1};
 +/**
 + * The stash code (see STASH_ASM). Halation for every look (`halation-all.ts`) adds two steps. `halNow`:
-+ * the address of a word holding the slot-parameters module's `sp_hal_now`: when shooting (not in RAW
-+ * development, where the record has every look's setting), a factory look's setting comes from the
-+ * module (it answers 0x100 for a look whose record has it). `mono`: a 64-byte table of the
-+ * black-and-white looks, which take the white glow.
++ * the address of a word holding the slot-parameters module's `sp_hal_now`: when shooting, a factory
++ * look's setting comes from the module (it answers 0x100 for a look whose record has it); in RAW
++ * development the record has every look's setting. `mono`: a 64-byte table of the black-and-white
++ * looks, which take the white glow.
++ *
++ * "When shooting" is two cases. Live view: the step's flag r1 + 0x2AC is set (its record is inside the
++ * live shooting record). A picture being taken: the flag is 0 and the record is the frame's own
++ * ShootingInfo (the macro processes' set-up, 0x53729128: `[step + 0x2D0] = SI`, flag 0), as in RAW
++ * development; what tells the two apart is the record's byte SHOT_KIND (0 for a shot; the set-up copies
++ * it to the step, the EXIF writer 0x53825908 and Handheld Night branch on it). Up to 0.9.6 a picture
++ * being taken was read from its record like a RAW development, and 0.9.6 kept the live Toning in step
++ * with the module for that. It is not enough: the frames of a continuous burst come in more than one
++ * ShootingInfo, and Toning is not copied into each for a look that natively has none, so every other
++ * frame had whatever Toning that record last held (four frames of one burst, Standard with halation
++ * off: frames 2 and 4 with Strong red, 2026-11-29; the records' other fields were the same). Now a
++ * picture being taken asks the module as live view does, and its record is given the answer, so that
++ * what is read from it later (the DNG's record, RAW development) is what the picture has.
 + */
++/** ShootingInfo: 0 for a picture being taken, not 0 for a development of a stored file (mfmod.c SI_DEVELOP). */
++export const SHOT_KIND = 0xb11;
 +/**
 + * Test builds only (`TestOptions.halationDiag`): `mark` sets bit 18 of the look words when the halation setting came
 + * from the slot-parameters module (`sp_hal_now`) rather than from the picture's record, so the diagnostic imprint
@@ -6156,16 +6176,19 @@ diff --git a/core/src/fw/gr4v120/aspect/lookstash.ts b/core/src/fw/gr4v120/aspec
    ldrb r0,[r1,#0x2ac];cmp r0,#0;bne stashlook;
    add r0,r2,#0x71000;ldrb r1,[r0,#0xe83];cmp r1,#0;ldrbne r2,[r0,#0xe84];ldrbeq r2,[r2,#0xd8];cmp r2,#3;movhi r2,#0;
    orr r2,r2,#0x${ORIENT_VALID.toString(16)};movw r1,#${ORIENT_WORD & 65535};movt r1,#${ORIENT_WORD >>> 16};str r2,[r1];
-@@ -78,6 +94,23 @@
+@@ -78,6 +109,26 @@
    ldr r1,[sp,#4];ldrb r1,[r1,#0x2ac];cmp r1,#0;bne stashdone;
    movw r1,#${FRAME_LOOK & 65535};movt r1,#${FRAME_LOOK >>> 16};str r0,[r1];
    stashdone:pop {r0,r1};`;
 +  if (o.halNow !== undefined) {
 +    s = s.replace(`  stashlook:ldrb r0,[r3,#0x79c];ldrb r1,[r3,#0x7a6];
 +`, `  stashlook:ldrb r0,[r3,#0x79c];ldrb r1,[r3,#0x7a6];
-+  ldr ip,[sp,#4];ldrb ip,[ip,#0x2ac];cmp ip,#0;beq halrec;
-+  push {r0,r1,r3,lr};movw ip,#${o.halNow & 65535};movt ip,#${o.halNow >>> 16};ldr ip,[ip];mov lr,pc;bx ip;mov r2,r0;pop {r0,r1,r3,lr};
-+  cmp r2,#0x100;movlo r1,r2;${o.mark ? 'orrlo r0,r0,#0x40000;' : ''}
++  ldr ip,[sp,#4];ldrb ip,[ip,#0x2ac];cmp ip,#0;bne halask;
++  ldrb ip,[r3,#0x${SHOT_KIND.toString(16)}];cmp ip,#0;bne halrec;
++  halask:push {r0,r1,r3,lr};movw ip,#${o.halNow & 65535};movt ip,#${o.halNow >>> 16};ldr ip,[ip];mov lr,pc;bx ip;mov r2,r0;pop {r0,r1,r3,lr};
++  cmp r2,#0x100;bhs halrec;
++  mov r1,r2;${o.mark ? 'orr r0,r0,#0x40000;' : ''}
++  ldr ip,[sp,#4];ldrb ip,[ip,#0x2ac];cmp ip,#0;strbeq r1,[r3,#0x7a6];
 +  halrec:
 +`);
 +  }
@@ -12174,7 +12197,7 @@ diff --git a/tools/gr4v120/slotparams/test_halation_all.py b/tools/gr4v120/slotp
 new file mode 100644
 --- /dev/null
 +++ b/tools/gr4v120/slotparams/test_halation_all.py
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,264 @@
 +# SPDX-License-Identifier: GPL-2.0-only
 +"""Halation for every look (option halationAll: halation-all.ts, slot_params.c built with SP_EXT) in a built GR IV
 +1.20 RTOS.
@@ -12186,9 +12209,10 @@ new file mode 100644
 + 2. parameter 8 through the firmware's own getter and setter (hooked by the module): a factory look other than Cinema
 +    keeps its setting in the module per photo set, Cinema Green and the added looks keep theirs where they did;
 + 3. the module's answers for the development step (`sp_hal_now`) and the parameter screens (`sp_hal_ui`);
-+ 4. the development step's hook: the look and level it leaves for the JPEG step when shooting (a factory look's
-+    setting from the module, a Cinema or added look's from the picture's record), in RAW development (the record's),
-+    and the white glow for a black-and-white look;
++ 4. the development step's hook: the look and level it leaves for the JPEG step in live view and for a picture
++    being taken (a factory look's setting from the module, a Cinema or added look's from the picture's record; the
++    picture's record is given a factory look's setting), in RAW development (the record's), and the white glow for
++    a black-and-white look;
 + 5. the parameter screen's snapshot of Toning: a factory look's halation from the module (0.9.6);
 +    and the live Toning: a factory look's halation when the look is applied or its halation set (0.9.6);
 + 6. settings save and load: the halation table in record 13 and back.
@@ -12341,24 +12365,38 @@ new file mode 100644
 +
 +# ---- 4. the development step's hook
 +STEP, RECORD = 0x55740000, 0x55750000
-+def develop(shooting, look, toning, s=0, style=None):
++SHOT_KIND = 0xb11                              # the record's byte: 0 for a picture being taken (lookstash.ts)
++# what: 'live' (live view: the step's flag set), 'shot' (a picture being taken: flag 0, the record's kind 0),
++# 'raw' (RAW development of a stored file: flag 0, kind not 0)
++def develop(what, look, toning, s=0, style=None):
 +    def f():
-+        wr(STEP, bytes(0x400)); wr(RECORD, bytes(0x800))
-+        wr(STEP + 0x2ac, bytes([1 if shooting else 0])); wr(STEP + 0x2d0, struct.pack('<I', RECORD))
-+        wr(RECORD + 0x79c, bytes([look])); wr(RECORD + 0x7a6, bytes([toning]))
++        wr(STEP, bytes(0x400)); wr(RECORD, bytes(0x1000))
++        wr(STEP + 0x2ac, bytes([1 if what == 'live' else 0])); wr(STEP + 0x2d0, struct.pack('<I', RECORD))
++        wr(RECORD + 0x79c, bytes([look])); wr(RECORD + 0x7a6, bytes([toning])); wr(RECORD + SHOT_KIND, bytes([6 if what == 'raw' else 0]))
 +        setup_set(s, look if style is None else style)()
 +        wr(LOOK_STASH, bytes(4)); wr(FRAME_LOOK, bytes(4))
 +    call(stash_code, 0, STEP, 0, RECORD, setup=f, stop=LOOK_SITE + 4)
 +    w = u32(LOOK_STASH)
 +    return w & 0xff, (w >> 8) & 0xff, bool(w & 0x20000), bool(w & 0x10000)
-+check('shooting, Standard (set 0: Medium white): look 11, level 2, white', develop(True, STD, 0) == (STD, 2, True, True))
-+check('shooting, Standard, the record\'s Toning is not used', develop(True, STD, 2, s=2) == (STD, 3, False, True))
-+check('shooting, Monotone set to Weak red: the white glow', develop(True, MONO, 0) == (MONO, 1, True, True))
-+check('shooting, Cinema Yellow: the record\'s setting (Strong red)', develop(True, CY, 2) == (CY, 3, False, True))
-+check('shooting, an added look: the record\'s setting (Medium white)', develop(True, ADDED0, 5) == (ADDED0, 2, True, True))
-+check('RAW development, Standard: the record\'s setting (Strong white)', develop(False, STD, 6) == (STD, 3, True, True))
-+check('RAW development, Monotone with red: white', develop(False, MONO, 3) == (MONO, 2, True, True))
-+check('a setting of Off: level 0', develop(True, CY, 7) == (CY, 0, False, True))
++def record_toning(): return rd(RECORD + 0x7a6, 1)[0]
++check('live view, Standard (set 0: Medium white): look 11, level 2, white', develop('live', STD, 0) == (STD, 2, True, True))
++check('live view, Standard, the record\'s Toning is not used', develop('live', STD, 2, s=2) == (STD, 3, False, True) and record_toning() == 2)
++check('live view, Monotone set to Weak red: the white glow', develop('live', MONO, 0) == (MONO, 1, True, True))
++check('live view, Cinema Yellow: the record\'s setting (Strong red)', develop('live', CY, 2) == (CY, 3, False, True))
++check('live view, an added look: the record\'s setting (Medium white)', develop('live', ADDED0, 5) == (ADDED0, 2, True, True))
++# 0.9.7: a picture being taken asks the module too. Its record's Toning is whatever that ShootingInfo last held for a
++# look that natively has none (Standard with halation off, a burst: frames 2 and 4 came out with Strong red, 2026-11-29).
++check('a picture being taken, Standard (set 0: Medium white) with a stale record (Strong red): the module\'s setting',
++      develop('shot', STD, 2) == (STD, 2, True, True))
++check('... and its record is given that setting (the DNG, RAW development later)', record_toning() == 5)
++check('a picture being taken, Standard set to Off in this photo set, stale record (Strong red): no halation, the record Off',
++      develop('shot', STD, 2, s=1) == (STD, 0, False, True) and record_toning() == 0)
++check('a picture being taken, Monotone set to Weak red: the white glow', develop('shot', MONO, 6) == (MONO, 1, True, True) and record_toning() == 1)
++check('a picture being taken, Cinema Yellow: the record\'s setting (Strong red), left as it is', develop('shot', CY, 2) == (CY, 3, False, True) and record_toning() == 2)
++check('a picture being taken, an added look: the record\'s setting (Medium white), left as it is', develop('shot', ADDED0, 5) == (ADDED0, 2, True, True) and record_toning() == 5)
++check('RAW development, Standard: the record\'s setting (Strong white), left as it is', develop('raw', STD, 6) == (STD, 3, True, True) and record_toning() == 6)
++check('RAW development, Monotone with red: white', develop('raw', MONO, 3) == (MONO, 2, True, True))
++check('a setting of Off: level 0', develop('live', CY, 7) == (CY, 0, False, True))
 +
 +# ---- 4b. the parameter screen's snapshot of Toning (0.9.6): it is written back when a change is not kept, so a
 +# factory look's must be the module's setting, not the live property (which never sees it); Cinema and added looks

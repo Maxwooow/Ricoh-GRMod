@@ -67,11 +67,26 @@ export const MONO_LOOKS = [13, 14, 15, 16, 25, 26, 27, 28, 29, 30, 31, 32];
  */
 /**
  * The stash code (see STASH_ASM). Halation for every look (`halation-all.ts`) adds two steps. `halNow`:
- * the address of a word holding the slot-parameters module's `sp_hal_now`: when shooting (not in RAW
- * development, where the record has every look's setting), a factory look's setting comes from the
- * module (it answers 0x100 for a look whose record has it). `mono`: a 64-byte table of the
- * black-and-white looks, which take the white glow.
+ * the address of a word holding the slot-parameters module's `sp_hal_now`: when shooting, a factory
+ * look's setting comes from the module (it answers 0x100 for a look whose record has it); in RAW
+ * development the record has every look's setting. `mono`: a 64-byte table of the black-and-white
+ * looks, which take the white glow.
+ *
+ * "When shooting" is two cases. Live view: the step's flag r1 + 0x2AC is set (its record is inside the
+ * live shooting record). A picture being taken: the flag is 0 and the record is the frame's own
+ * ShootingInfo (the macro processes' set-up, 0x53729128: `[step + 0x2D0] = SI`, flag 0), as in RAW
+ * development; what tells the two apart is the record's byte SHOT_KIND (0 for a shot; the set-up copies
+ * it to the step, the EXIF writer 0x53825908 and Handheld Night branch on it). Up to 0.9.6 a picture
+ * being taken was read from its record like a RAW development, and 0.9.6 kept the live Toning in step
+ * with the module for that. It is not enough: the frames of a continuous burst come in more than one
+ * ShootingInfo, and Toning is not copied into each for a look that natively has none, so every other
+ * frame had whatever Toning that record last held (four frames of one burst, Standard with halation
+ * off: frames 2 and 4 with Strong red, 2026-11-29; the records' other fields were the same). Now a
+ * picture being taken asks the module as live view does, and its record is given the answer, so that
+ * what is read from it later (the DNG's record, RAW development) is what the picture has.
  */
+/** ShootingInfo: 0 for a picture being taken, not 0 for a development of a stored file (mfmod.c SI_DEVELOP). */
+export const SHOT_KIND = 0xb11;
 /**
  * Test builds only (`TestOptions.halationDiag`): `mark` sets bit 18 of the look words when the halation setting came
  * from the slot-parameters module (`sp_hal_now`) rather than from the picture's record, so the diagnostic imprint
@@ -97,9 +112,12 @@ export function stashAsm(o: { halNow?: number; mono?: number; mark?: boolean } =
   if (o.halNow !== undefined) {
     s = s.replace(`  stashlook:ldrb r0,[r3,#0x79c];ldrb r1,[r3,#0x7a6];
 `, `  stashlook:ldrb r0,[r3,#0x79c];ldrb r1,[r3,#0x7a6];
-  ldr ip,[sp,#4];ldrb ip,[ip,#0x2ac];cmp ip,#0;beq halrec;
-  push {r0,r1,r3,lr};movw ip,#${o.halNow & 65535};movt ip,#${o.halNow >>> 16};ldr ip,[ip];mov lr,pc;bx ip;mov r2,r0;pop {r0,r1,r3,lr};
-  cmp r2,#0x100;movlo r1,r2;${o.mark ? 'orrlo r0,r0,#0x40000;' : ''}
+  ldr ip,[sp,#4];ldrb ip,[ip,#0x2ac];cmp ip,#0;bne halask;
+  ldrb ip,[r3,#0x${SHOT_KIND.toString(16)}];cmp ip,#0;bne halrec;
+  halask:push {r0,r1,r3,lr};movw ip,#${o.halNow & 65535};movt ip,#${o.halNow >>> 16};ldr ip,[ip];mov lr,pc;bx ip;mov r2,r0;pop {r0,r1,r3,lr};
+  cmp r2,#0x100;bhs halrec;
+  mov r1,r2;${o.mark ? 'orr r0,r0,#0x40000;' : ''}
+  ldr ip,[sp,#4];ldrb ip,[ip,#0x2ac];cmp ip,#0;strbeq r1,[r3,#0x7a6];
   halrec:
 `);
   }
