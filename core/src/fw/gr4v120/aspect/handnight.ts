@@ -272,14 +272,17 @@ export function assembleX(source: string, at: number): number[] {
 interface Core { ctx: number; code: number; data: number; beStub: number; feStub: number; tickProbe: number; shown: number }
 
 /** The module, its context and the back-end / front-end hooks. */
-function installCore(p: Patch): Core {
+/** The compiled module (handnight-code.ts; a build may hand in another compile of the same mfmod.c, as the Modern theme does). */
+export interface HandNightModule { MF_CODE: string; MF_CODE_LENGTH: number }
+
+function installCore(p: Patch, compiled: HandNightModule): Core {
   expectWord(p, BE_CALL - 4, 0xe0869105); // add sb, r6, r5, lsl #2
   callTo(p, BE_CALL, SETUP_MODULE_CONFIG, 'SetupModuleConfig call');
   expectWord(p, BE_CALL + 4, 0xe3a03018); // mov r3, #0x18
   expectWord(p, FE_SITE, 0xe5d410f1); // ldrb r1, [r4, #0xf1]
   expectWord(p, FE_SITE + 4, 0xe1510006); // cmp r1, r6
-  const module = unbase64(MF_CODE);
-  if (module.length !== MF_CODE_LENGTH) fail('internal', 'embedded module length');
+  const module = unbase64(compiled.MF_CODE);
+  if (module.length !== compiled.MF_CODE_LENGTH) fail('internal', 'embedded module length');
   const rcpBytes = unbase64(MF_DATA);
   if (rcpBytes.length !== 4 * MF_RCP_WORDS) fail('internal', 'embedded data length');
   const dataBytes = new Uint8Array(4 * (MF_RCP_WORDS + MF_NS_WORDS + 4 * MF_NS_WORDS));
@@ -1080,10 +1083,10 @@ export interface HandNightLayout { ctx: number; code: number; data: number; beSt
 
 /** Handheld Night (option handheldNight): everything but the still-menu line's draw function (`handNightStillLine`, before the still
  *  menu is built). Last of all the additions. */
-export function installHandNight(p: Patch): HandNightLayout {
+export function installHandNight(p: Patch, compiled: HandNightModule = { MF_CODE, MF_CODE_LENGTH }): HandNightLayout {
   if (HN_NAMES.length !== LANGUAGES || HN_PTEXT_NAMES.length !== LANGUAGES) fail('internal', 'texts');
   installRam(p);
-  const core = installCore(p);
+  const core = installCore(p, compiled);
   const list = installList(p, core.ctx, core.code);
   widenTextRows(p, Math.max(HN_TEXT_ID, HN_PTEXT_ID));
   installTexts(p, [{ id: HN_TEXT_ID, names: HN_NAMES }, ...(MF_PTEXT ? [{ id: HN_PTEXT_ID, names: HN_PTEXT_NAMES }] : [])]);

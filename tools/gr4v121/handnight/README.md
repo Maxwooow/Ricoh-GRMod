@@ -12,6 +12,7 @@ and keeps only the merged photo (DNG and JPEG). How it is hooked into the camera
 | `c/night_tone.c`, `c/night_tone.h` | the brightening of the merged frame (at most 0.5 stop; its target rule is libcamera's AGC rule, re-implemented, see the file's header) |
 | `ref.py`, `night_tone_ref.py` | the bit-exact integer specifications of the two C parts |
 | `gen.py` | compiles `mfmod.c` for the camera -> `core/src/fw/gr4v121/aspect/handnight-code.ts` (position independent, no data sections, no library calls) |
+| `gen_theme.py` | the same compile with `-DLVC_CLONES=1` -> `core/src/fw/gr4v121/aspect/handnight-theme-code.ts`, the module of builds with the Modern theme too (`uiskin/handnight.ts`); `--check` compiles both again and compares |
 | `build.ts` | an engine build of an official file for the checks: `fwdc248b.bin`, `patched-RTOS.bin`, `res.bin` (the camera's fonts), `manifest.json` (the layout) |
 | `sim.py` | the emulator harness (unicorn; the camera's own code on the paths the hooks touch, the module's worker tasks taking turns on one emulated CPU; what Python replaces is listed in its docstring) |
 | `test_groups.py` | 4 presses in the camera's module order (merged, merged, not merged, merged): every frame's data, the "no file" byte, the posts, the frees; the UI task's per-loop call through the merge, its end and the window after it (a key, a release, the power key, another screen, a shot); frame 1 stored before the result (KEEP_FIRST) in every ending, at least one picture of each press kept |
@@ -23,6 +24,7 @@ and keeps only the merged photo (DNG and JPEG). How it is hooked into the camera
 | `read_mf.py` | reads the module's group record (handed to the emulator only: the camera build writes no file) |
 
     python3 -I tools/gr4v121/handnight/gen.py
+    python3 -I tools/gr4v121/handnight/gen_theme.py
     node node_modules/vite-node/vite-node.mjs tools/gr4v121/handnight/build.ts OFFICIAL_120.bin OUT          # [OPTIONS_JSON [off]]
     # outside the sandbox (unicorn); OFFICIAL_RTOS: the official RTOS section, OUT from build.ts
     python3 -I tools/gr4v121/handnight/test_groups.py OUT/patched-RTOS.bin
