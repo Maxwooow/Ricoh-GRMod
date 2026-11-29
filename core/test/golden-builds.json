@@ -56,7 +56,7 @@
  },
  "gr4-1.20": {
   "version": "1.20",
-  "info": "a09adb4d36d33d7e6187c22f06384ce7636ed3d5cffd1258c731e0f4cab6bcbe",
+  "info": "7a49edfa1e9c5a3232650ddde7ef87183da0fd1a78a87f34947cf00529c08043",
   "ratios": "0fa42ac943f23dba78dde02aff2bbd5d559f84663daa6dc7bd774a3e89ab1a6c",
   "ratios / inspect": "8841640a4e7d9d6e496b87416e82e387822f10c6af9a11c981baad6dfc619000",
   "ratios, no guard": "ddf4d9acf7f3ef258055f33f9ac984979bf6ed102d52a749209dd8829f5fba63",
@@ -109,11 +109,15 @@
   "live-view shade": "0fa42ac943f23dba78dde02aff2bbd5d559f84663daa6dc7bd774a3e89ab1a6c",
   "live-view shade / inspect": "8841640a4e7d9d6e496b87416e82e387822f10c6af9a11c981baad6dfc619000",
   "live-view shade (light), custom grid, battery percentage, everything": "c34d91d1421f4750a9650be34c5a896f829db3d103220654c206013eea0751c3",
-  "live-view shade (light), custom grid, battery percentage, everything / inspect": "33f6af49d142621f30d6a8af2ef7702b848ebd761c3d2c7f41a24fc79b7df252"
+  "live-view shade (light), custom grid, battery percentage, everything / inspect": "33f6af49d142621f30d6a8af2ef7702b848ebd761c3d2c7f41a24fc79b7df252",
+  "Modern theme": "ca556533a6e76980ed179204a5ea9e7d489b97ff90bd2d0e339eedb3dc57124c",
+  "Modern theme / inspect": "1768e443b87ff386530d7e3587dbfe552d1da4f277c90aa43b8263724e2ef484",
+  "Modern theme with every addition but ADJ slots 6-8": "f54beb2da47711d06a7990bab3c0c07413017aa6955cbf39b45051dfb8b56cf7",
+  "Modern theme with every addition but ADJ slots 6-8 / inspect": "12133837cf67749675a81a2235665dc6f2003ea4f1dc52c4d598182f6cc03244"
  },
  "gr4-1.21": {
   "version": "1.21",
-  "info": "14ace4f20136ff6696fcfed6631a799ce4b076eb6f948adc31d8edeab92d00b5",
+  "info": "52b697b0d1cff2eacfe671cfc2f675543b011868874f398f4a95e7a367780052",
   "ratios": "f0acb0a531b5f2c02613f7bfe149d941ef61e8963965be63eaef44a5105d9788",
   "ratios / inspect": "7687063cb661e13fc9094e5c75bff79dd54e01bad7952a04dc23fd85d44727e3",
   "ratios, no guard": "124557659cc82458dd7da34311c596cdbb85797f33a2595521d395c4d5b8168b",
@@ -166,7 +170,11 @@
   "live-view shade": "f0acb0a531b5f2c02613f7bfe149d941ef61e8963965be63eaef44a5105d9788",
   "live-view shade / inspect": "7687063cb661e13fc9094e5c75bff79dd54e01bad7952a04dc23fd85d44727e3",
   "live-view shade (light), custom grid, battery percentage, everything": "91ff0478efd5df362847b4bd075110cd9ee4a7dc0a040991f64670021a567e35",
-  "live-view shade (light), custom grid, battery percentage, everything / inspect": "40a084b5fb7813ae15d200e51704aedefed0bff873c317a879c6312b1215bd08"
+  "live-view shade (light), custom grid, battery percentage, everything / inspect": "40a084b5fb7813ae15d200e51704aedefed0bff873c317a879c6312b1215bd08",
+  "Modern theme": "dea05631e243c56c729f1495f15b2248714a6de40aeb8e1203bc6cacf89013af",
+  "Modern theme / inspect": "4b732f3bd39b57a36d197c9881b4bc59dd3e1ec1157bf26f3fddf48c53a0dd0d",
+  "Modern theme with every addition but ADJ slots 6-8": "d24b907828294c1f81c811392f2148909f33f58cdb3df573351337c1081d12de",
+  "Modern theme with every addition but ADJ slots 6-8 / inspect": "3995f9b4e263422bdb1c9c0012f8e1cfa6503b9f4d4ce9117cd28abafd0abeda"
  },
  "gr3-2.10": {
   "version": "2.10",
