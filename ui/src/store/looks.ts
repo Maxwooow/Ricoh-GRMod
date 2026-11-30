@@ -7,51 +7,51 @@ import { scheduleSave } from './families';
 
 // ------------------------------------------------------------------ Image Control menu order / hidden looks
 /** A look's name in Chinese and English and in the camera's texts of the other interface languages. */
-type LookNames = { zh: string; en: string } & Partial<Record<'zh-TW' | 'ja' | 'ko' | 'es' | 'de', string>>;
+type LookNames = { zh: string; en: string } & Partial<Record<'zh-TW' | 'ja' | 'ko' | 'es' | 'de' | 'fr', string>>;
 /** The name in the camera language `lang` (zh-CN: the Chinese one), else English. */
 const lookNameIn = (x: LookNames, lang: string): string => (lang === 'zh-CN' ? x.zh : (x as Record<string, string>)[lang] || x.en);
 /** The factory looks' names: the camera's own texts in each interface language (Chinese and English as before). */
 const FACTORY_LOOK_NAMES: Record<number, LookNames> = {
-  11: { zh: '标准', en: 'Standard', 'zh-TW': '標準', ja: 'スタンダード', ko: '표준', es: 'Estándar', de: 'Standard' },
-  12: { zh: '鲜艳', en: 'Vivid', 'zh-TW': '鮮艷', ja: 'ビビッド', ko: '비비드', es: 'Intenso', de: 'Klar' },
-  13: { zh: '单色', en: 'Monotone', 'zh-TW': '單色', ja: 'モノトーン', ko: '모노톤', es: 'Monótono', de: 'Monoton' },
-  14: { zh: '软单色', en: 'Soft Monotone', 'zh-TW': '軟單色', ja: 'ソフトモノトーン', ko: '소프트 모노톤', es: 'Monótono suave', de: 'Weich monoton' },
-  15: { zh: '硬单色', en: 'Hard Monotone', 'zh-TW': '硬單色', ja: 'ハードモノトーン', ko: '하드 모노톤', es: 'Monótono fuerte', de: 'Hart monoton' },
-  16: { zh: '高对比度黑白', en: 'Hi-Contrast B&W', 'zh-TW': '高對比度黑白', ja: 'ハイコントラスト白黒', ko: '하이 콘트라스트 흑백', es: 'B&N alto contraste', de: 'Hochkontr. S/W' },
-  17: { zh: '正片', en: 'Positive Film', 'zh-TW': '正片', ja: 'ポジフィルム調', ko: '포지티브 필름', es: 'Película positiva', de: 'Positivfilm' },
-  18: { zh: '电影（黄色）', en: 'Cinema (Yellow)', 'zh-TW': '電影(黃色)', ja: 'シネマ調(イエロー)', ko: '시네마톤 (옐로)', es: 'Cine (amarillo)', de: 'Kino (gelb)' },
-  19: { zh: '电影（绿色）', en: 'Cinema (Green)', 'zh-TW': '電影(綠色)', ja: 'シネマ調(グリーン)', ko: '시네마톤 (그린)', es: 'Cine (verde)', de: 'Kino (grün)' },
-  20: { zh: '留银冲洗', en: 'Bleach Bypass', 'zh-TW': '跳漂白', ja: 'ブリーチバイパス', ko: '블리치 바이패스', es: 'Desaturación color', de: 'Bleach Bypass' },
-  21: { zh: '怀旧', en: 'Retro', 'zh-TW': '懷舊', ja: 'レトロ', ko: '복고풍', es: 'Retro', de: 'Retro' },
-  22: { zh: 'HDR 色调', en: 'HDR Tone', 'zh-TW': 'HDR色調', ja: 'HDR調', ko: 'HDR톤', es: 'Tono HDR', de: 'HDR-Farbton' },
-  23: { zh: '正负逆冲', en: 'Cross Processing', 'zh-TW': '正負逆沖', ja: 'クロスプロセス', ko: '크로스 프로세스', es: 'Proceso cruzado', de: 'Crossentwicklung' },
-  24: { zh: '负片', en: 'Negative Film', 'zh-TW': '底片', ja: 'ネガフィルム調', ko: '네거티브 필름', es: 'Película negativa', de: 'Negativfilm' },
-  25: { zh: '标准（单色）', en: 'Standard (mono)', 'zh-TW': '標準（單色）', ja: 'スタンダード(モノクロ)', ko: '표준 (흑백)', es: 'Estándar (mono)', de: 'Standard (mono)' },
-  26: { zh: '柔和（单色）', en: 'Soft (mono)', 'zh-TW': '柔和（單色）', ja: 'ソフト(モノクロ)', ko: '소프트 (흑백)', es: 'Contraste suave (mono)', de: 'Weichzeichnung (mono)' },
-  27: { zh: '高对比度（单色）', en: 'High Contrast (mono)', 'zh-TW': '高對比度（單色）', ja: 'ハイコントラスト(モノクロ)', ko: '하이 콘트라스트 (흑백)', es: 'Alto contraste (mono)', de: 'Hoher Kontrast (mono)' },
-  28: { zh: '颗粒感（单色）', en: 'Grainy (mono)', 'zh-TW': '顆粒感（單色）', ja: 'グレイニー(モノクロ)', ko: '그레이니 (흑백)', es: 'Granuloso (mono)', de: 'Körnig (mono)' },
-  29: { zh: '无颗粒感（单色）', en: 'Solid (mono)', 'zh-TW': '無顆粒感（單色）', ja: 'ソリッド(モノクロ)', ko: '솔리드 (흑백)', es: 'Liso (mono)', de: 'Einfarbig (mono)' },
-  30: { zh: 'HDR 色调（单色）', en: 'HDR Tone (mono)', 'zh-TW': 'HDR色調（單色）', ja: 'HDR調(モノクロ)', ko: 'HDR톤 (흑백)', es: 'Tono HDR (mono)', de: 'HDR-Farbton (mono)' },
-  31: { zh: '画意摄影效果', en: 'Pictorialist Effect', 'zh-TW': '畫意攝影效果', ja: 'ピクトリアリズム調', ko: '픽토리얼리즘톤', es: 'Efecto ilustración', de: 'Malereffekt' },
-  32: { zh: '中途曝光效果', en: 'Solarized Effect', 'zh-TW': '中途曝光效果', ja: 'ソラリゼーション調', ko: '솔라리제이션톤', es: 'Efecto solarizado', de: 'Solarisationseffekt' },
+  11: { zh: '标准', en: 'Standard', 'zh-TW': '標準', ja: 'スタンダード', ko: '표준', es: 'Estándar', de: 'Standard', fr: 'Standard' },
+  12: { zh: '鲜艳', en: 'Vivid', 'zh-TW': '鮮艷', ja: 'ビビッド', ko: '비비드', es: 'Intenso', de: 'Klar', fr: 'Vif' },
+  13: { zh: '单色', en: 'Monotone', 'zh-TW': '單色', ja: 'モノトーン', ko: '모노톤', es: 'Monótono', de: 'Monoton', fr: 'Monochrome' },
+  14: { zh: '软单色', en: 'Soft Monotone', 'zh-TW': '軟單色', ja: 'ソフトモノトーン', ko: '소프트 모노톤', es: 'Monótono suave', de: 'Weich monoton', fr: 'Monochrome doux' },
+  15: { zh: '硬单色', en: 'Hard Monotone', 'zh-TW': '硬單色', ja: 'ハードモノトーン', ko: '하드 모노톤', es: 'Monótono fuerte', de: 'Hart monoton', fr: 'Monochrome dur' },
+  16: { zh: '高对比度黑白', en: 'Hi-Contrast B&W', 'zh-TW': '高對比度黑白', ja: 'ハイコントラスト白黒', ko: '하이 콘트라스트 흑백', es: 'B&N alto contraste', de: 'Hochkontr. S/W', fr: 'N&B contrasté' },
+  17: { zh: '正片', en: 'Positive Film', 'zh-TW': '正片', ja: 'ポジフィルム調', ko: '포지티브 필름', es: 'Película positiva', de: 'Positivfilm', fr: 'Film positif' },
+  18: { zh: '电影（黄色）', en: 'Cinema (Yellow)', 'zh-TW': '電影(黃色)', ja: 'シネマ調(イエロー)', ko: '시네마톤 (옐로)', es: 'Cine (amarillo)', de: 'Kino (gelb)', fr: 'Cinéma (jaune)' },
+  19: { zh: '电影（绿色）', en: 'Cinema (Green)', 'zh-TW': '電影(綠色)', ja: 'シネマ調(グリーン)', ko: '시네마톤 (그린)', es: 'Cine (verde)', de: 'Kino (grün)', fr: 'Cinéma (vert)' },
+  20: { zh: '留银冲洗', en: 'Bleach Bypass', 'zh-TW': '跳漂白', ja: 'ブリーチバイパス', ko: '블리치 바이패스', es: 'Desaturación color', de: 'Bleach Bypass', fr: 'Bleach Bypass' },
+  21: { zh: '怀旧', en: 'Retro', 'zh-TW': '懷舊', ja: 'レトロ', ko: '복고풍', es: 'Retro', de: 'Retro', fr: 'Rétro' },
+  22: { zh: 'HDR 色调', en: 'HDR Tone', 'zh-TW': 'HDR色調', ja: 'HDR調', ko: 'HDR톤', es: 'Tono HDR', de: 'HDR-Farbton', fr: 'Ton HDR' },
+  23: { zh: '正负逆冲', en: 'Cross Processing', 'zh-TW': '正負逆沖', ja: 'クロスプロセス', ko: '크로스 프로세스', es: 'Proceso cruzado', de: 'Crossentwicklung', fr: 'Traitement croisé' },
+  24: { zh: '负片', en: 'Negative Film', 'zh-TW': '底片', ja: 'ネガフィルム調', ko: '네거티브 필름', es: 'Película negativa', de: 'Negativfilm', fr: 'Film négatif' },
+  25: { zh: '标准（单色）', en: 'Standard (mono)', 'zh-TW': '標準（單色）', ja: 'スタンダード(モノクロ)', ko: '표준 (흑백)', es: 'Estándar (mono)', de: 'Standard (mono)', fr: 'Standard (mono)' },
+  26: { zh: '柔和（单色）', en: 'Soft (mono)', 'zh-TW': '柔和（單色）', ja: 'ソフト(モノクロ)', ko: '소프트 (흑백)', es: 'Contraste suave (mono)', de: 'Weichzeichnung (mono)', fr: 'Doux (mono)' },
+  27: { zh: '高对比度（单色）', en: 'High Contrast (mono)', 'zh-TW': '高對比度（單色）', ja: 'ハイコントラスト(モノクロ)', ko: '하이 콘트라스트 (흑백)', es: 'Alto contraste (mono)', de: 'Hoher Kontrast (mono)', fr: 'Contraste élevé (mono)' },
+  28: { zh: '颗粒感（单色）', en: 'Grainy (mono)', 'zh-TW': '顆粒感（單色）', ja: 'グレイニー(モノクロ)', ko: '그레이니 (흑백)', es: 'Granuloso (mono)', de: 'Körnig (mono)', fr: 'Granuleux (mono)' },
+  29: { zh: '无颗粒感（单色）', en: 'Solid (mono)', 'zh-TW': '無顆粒感（單色）', ja: 'ソリッド(モノクロ)', ko: '솔리드 (흑백)', es: 'Liso (mono)', de: 'Einfarbig (mono)', fr: 'Uni (mono)' },
+  30: { zh: 'HDR 色调（单色）', en: 'HDR Tone (mono)', 'zh-TW': 'HDR色調（單色）', ja: 'HDR調(モノクロ)', ko: 'HDR톤 (흑백)', es: 'Tono HDR (mono)', de: 'HDR-Farbton (mono)', fr: 'Ton HDR (mono)' },
+  31: { zh: '画意摄影效果', en: 'Pictorialist Effect', 'zh-TW': '畫意攝影效果', ja: 'ピクトリアリズム調', ko: '픽토리얼리즘톤', es: 'Efecto ilustración', de: 'Malereffekt', fr: 'Effet pictorialiste' },
+  32: { zh: '中途曝光效果', en: 'Solarized Effect', 'zh-TW': '中途曝光效果', ja: 'ソラリゼーション調', ko: '솔라리제이션톤', es: 'Efecto solarizado', de: 'Solarisationseffekt', fr: 'Effet solarisation' },
   // Firmware 1.20 (the camera's texts): Pictorialist is offered on no model (not listed, see
   // UNRELEASED_LOOKS), Solarized on the Monochrome (and with the B&W looks unlocked).
 };
 /** GR III / IIIx (round 8): its twelve looks in the camera's menu order, their numbers and names (the camera's texts). */
 const GR3_LOOK_IDS: readonly number[] = [11, 12, 13, 14, 15, 16, 22, 17, 18, 19, 20, 21];
 const GR3_LOOK_NAMES: Record<number, LookNames> = {
-  11: { zh: '标准', en: 'Standard', 'zh-TW': '標準', ja: 'スタンダード', ko: '표준', es: 'Estándar', de: 'Standard' },
-  12: { zh: '鲜艳', en: 'Vivid', 'zh-TW': '鮮艷', ja: 'ビビッド', ko: '비비드', es: 'Intenso', de: 'Klar' },
-  13: { zh: '单色', en: 'Monotone', 'zh-TW': '單色', ja: 'モノトーン', ko: '모노톤', es: 'Monótono', de: 'Monoton' },
-  14: { zh: '软单色', en: 'Soft Monotone', 'zh-TW': '軟單色', ja: 'ソフトモノトーン', ko: '소프트 모노톤', es: 'Monótono suave', de: 'Weich monoton' },
-  15: { zh: '硬单色', en: 'Hard Monotone', 'zh-TW': '硬單色', ja: 'ハードモノトーン', ko: '하드 모노톤', es: 'Monótono fuerte', de: 'Hart monoton' },
-  16: { zh: '高对比度黑白', en: 'Hi-Contrast B&W', 'zh-TW': '高對比度黑白', ja: 'ハイコントラスト白黒', ko: '하이 콘트라스트 흑백', es: 'B&N alto contraste', de: 'Hochkontr. S/W' },
-  17: { zh: '正片', en: 'Positive Film', 'zh-TW': '正片', ja: 'ポジフィルム調', ko: '포지티브 필름', es: 'Película positiva', de: 'Positivfilm' },
-  18: { zh: '留银冲洗', en: 'Bleach Bypass', 'zh-TW': '跳漂白', ja: 'ブリーチバイパス', ko: '블리치 바이패스', es: 'Desaturación color', de: 'Bleach Bypass' },
-  19: { zh: '怀旧', en: 'Retro', 'zh-TW': '懷舊', ja: 'レトロ', ko: '복고풍', es: 'Retro', de: 'Retro' },
-  20: { zh: 'HDR 色调', en: 'HDR Tone', 'zh-TW': 'HDR色調', ja: 'HDR調', ko: 'HDR톤', es: 'Tono HDR', de: 'HDR-Farbton' },
-  21: { zh: '正负逆冲', en: 'Cross Processing', 'zh-TW': '正負逆沖', ja: 'クロスプロセス', ko: '크로스 프로세스', es: 'Proceso cruzado', de: 'Crossentwicklung' },
-  22: { zh: '负片', en: 'Negative Film', 'zh-TW': '底片', ja: 'ネガフィルム調', ko: '네거티브 필름', es: 'Película negativa', de: 'Negativfilm' },
+  11: { zh: '标准', en: 'Standard', 'zh-TW': '標準', ja: 'スタンダード', ko: '표준', es: 'Estándar', de: 'Standard', fr: 'Standard' },
+  12: { zh: '鲜艳', en: 'Vivid', 'zh-TW': '鮮艷', ja: 'ビビッド', ko: '비비드', es: 'Intenso', de: 'Klar', fr: 'Vif' },
+  13: { zh: '单色', en: 'Monotone', 'zh-TW': '單色', ja: 'モノトーン', ko: '모노톤', es: 'Monótono', de: 'Monoton', fr: 'Monochrome' },
+  14: { zh: '软单色', en: 'Soft Monotone', 'zh-TW': '軟單色', ja: 'ソフトモノトーン', ko: '소프트 모노톤', es: 'Monótono suave', de: 'Weich monoton', fr: 'Monochrome doux' },
+  15: { zh: '硬单色', en: 'Hard Monotone', 'zh-TW': '硬單色', ja: 'ハードモノトーン', ko: '하드 모노톤', es: 'Monótono fuerte', de: 'Hart monoton', fr: 'Monochrome dur' },
+  16: { zh: '高对比度黑白', en: 'Hi-Contrast B&W', 'zh-TW': '高對比度黑白', ja: 'ハイコントラスト白黒', ko: '하이 콘트라스트 흑백', es: 'B&N alto contraste', de: 'Hochkontr. S/W', fr: 'N&B contrasté' },
+  17: { zh: '正片', en: 'Positive Film', 'zh-TW': '正片', ja: 'ポジフィルム調', ko: '포지티브 필름', es: 'Película positiva', de: 'Positivfilm', fr: 'Film positif' },
+  18: { zh: '留银冲洗', en: 'Bleach Bypass', 'zh-TW': '跳漂白', ja: 'ブリーチバイパス', ko: '블리치 바이패스', es: 'Desaturación color', de: 'Bleach Bypass', fr: 'Bleach Bypass' },
+  19: { zh: '怀旧', en: 'Retro', 'zh-TW': '懷舊', ja: 'レトロ', ko: '복고풍', es: 'Retro', de: 'Retro', fr: 'Rétro' },
+  20: { zh: 'HDR 色调', en: 'HDR Tone', 'zh-TW': 'HDR色調', ja: 'HDR調', ko: 'HDR톤', es: 'Tono HDR', de: 'HDR-Farbton', fr: 'Ton HDR' },
+  21: { zh: '正负逆冲', en: 'Cross Processing', 'zh-TW': '正負逆沖', ja: 'クロスプロセス', ko: '크로스 프로세스', es: 'Proceso cruzado', de: 'Crossentwicklung', fr: 'Traitement croisé' },
+  22: { zh: '负片', en: 'Negative Film', 'zh-TW': '底片', ja: 'ネガフィルム調', ko: '네거티브 필름', es: 'Película negativa', de: 'Negativfilm', fr: 'Film négatif' },
 };
 const factoryLookKey = (id: number): string => `f${id}`;
 /** GR III's keys: g<look> for its own looks and its films (64..). */

@@ -19,6 +19,10 @@ public class LTest {
         assertEquals("The camera's battery is at 20%: charge it above 30% first", L.f(zh, en, 20, 30));
         L.set("de");
         assertEquals("Der Akku der Kamera steht bei 20 %: zuerst über 30 % laden.", L.f(zh, en, 20, 30));
+        L.set("fr");
+        assertEquals("La batterie de l’appareil est à 20 % : chargez-la d’abord au-dessus de 30 %", L.f(zh, en, 20, 30));
+        L.set("fr-CA");
+        assertEquals("fr", L.lang);
         L.set("ja-JP");
         assertEquals("ja", L.lang);
     }
