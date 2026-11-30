@@ -229,11 +229,15 @@ final class PushSession: BleListener {
             guard let rec = info.modelFor(model) else {
                 throw Fail(code: "model", message: L.f("此固件不适用于 {0}（文件中的机型：{1}）", "This firmware is not for the {0} (models in the file: {1})", model, info.describe()))
             }
+            // The same base version, or a newer one (an update across versions, as GR WORLD sends the official
+            // firmware); never an older one, which the camera refuses too (err_fw_old).
             let camBase = FirmwareInfo.baseOf(fwVersion)
-            if rec.base != camBase {
-                throw Fail(code: "version", message: L.f("照相机当前版本为 {0}，此固件对应版本为 {1}。目前仅支持推送同一基础版本的固件；跨版本时，请使用存储卡更新。",
-                    "The camera runs {0}; for it this firmware is {1}. Only a firmware of the same base version can be sent (across versions, update from a memory card)", fwVersion, rec.version))
+            let order = FirmwareInfo.compareBases(rec.base, camBase)
+            if order == nil || order! < 0 {
+                throw Fail(code: "version", message: L.f("照相机当前版本为 {0}，此固件对应较旧的版本 {1}。无法通过无线推送退回旧版本；请使用存储卡更新。",
+                    "The camera runs {0}; this firmware is for {1}, an older version. A firmware cannot be sent to go back to an older version (update from a memory card)", fwVersion, rec.version))
             }
+            if order! > 0 { log.add(L.f("跨版本更新：{0} → {1}", "Update across versions: {0} → {1}", fwVersion, rec.version)) }
             if battery >= 0 && battery < PushSession.minBattery {
                 throw Fail(code: "battery", message: L.f("照相机电池电量为 {0}%。请充电至 {1}% 以上后再推送。", "The camera's battery is at {0}%: charge it above {1}% first", battery, PushSession.minBattery))
             }

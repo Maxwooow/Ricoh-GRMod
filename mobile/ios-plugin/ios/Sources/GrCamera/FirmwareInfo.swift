@@ -43,6 +43,17 @@ struct FirmwareInfo {
         return p.count >= 2 ? "\(p[0]).\(p[1])" : version
     }
 
+    /// Compares two base versions ("1.11" < "1.21"): negative, 0 or positive; nil when either is not "major.minor".
+    static func compareBases(_ a: String, _ b: String) -> Int? {
+        func numbers(_ s: String) -> (Int, Int)? {
+            let p = s.split(separator: ".", omittingEmptySubsequences: false)
+            guard p.count == 2, let x = Int(p[0]), let y = Int(p[1]) else { return nil }
+            return (x, y)
+        }
+        guard let x = numbers(a), let y = numbers(b) else { return nil }
+        return x.0 != y.0 ? (x.0 < y.0 ? -1 : 1) : (x.1 == y.1 ? 0 : (x.1 < y.1 ? -1 : 1))
+    }
+
     static func versionOf(_ b: [UInt8], _ off: Int) -> String {
         String(format: "%d.%02d.%d.%d", b[off], b[off + 1], b[off + 2], b[off + 3])
     }

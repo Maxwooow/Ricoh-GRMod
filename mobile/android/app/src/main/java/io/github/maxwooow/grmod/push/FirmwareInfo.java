@@ -64,6 +64,20 @@ public final class FirmwareInfo {
         return p.length >= 2 ? p[0] + "." + p[1] : version;
     }
 
+    /** Compares two base versions ("1.11" < "1.21"): negative, 0 or positive; null when either is not "major.minor". */
+    public static Integer compareBases(String a, String b) {
+        int[] x = baseNumbers(a), y = baseNumbers(b);
+        if (x == null || y == null) return null;
+        return x[0] != y[0] ? Integer.compare(x[0], y[0]) : Integer.compare(x[1], y[1]);
+    }
+
+    private static int[] baseNumbers(String base) {
+        if (base == null) return null;
+        String[] p = base.split("\\.");
+        if (p.length != 2) return null;
+        try { return new int[] { Integer.parseInt(p[0]), Integer.parseInt(p[1]) }; } catch (NumberFormatException e) { return null; }
+    }
+
     static String versionOf(byte[] b, int off) {
         return String.format(Locale.ROOT, "%d.%02d.%d.%d", b[off] & 0xff, b[off + 1] & 0xff, b[off + 2] & 0xff, b[off + 3] & 0xff);
     }

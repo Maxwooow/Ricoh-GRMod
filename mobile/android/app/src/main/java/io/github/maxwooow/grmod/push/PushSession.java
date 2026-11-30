@@ -199,12 +199,16 @@ public final class PushSession implements Runnable {
 
             FirmwareInfo.Model rec = info.modelFor(p.optString("model"));
             if (rec == null) throw new Fail("model", L.f("此固件不适用于 {0}（文件中的机型：{1}）", "This firmware is not for the {0} (models in the file: {1})", p.optString("model"), info.describe()));
+            // The same base version, or a newer one (an update across versions, as GR WORLD sends the official
+            // firmware); never an older one, which the camera refuses too (err_fw_old).
             String camBase = FirmwareInfo.baseOf(p.optString("firmwareVersion"));
-            if (!rec.base().equals(camBase)) {
-                throw new Fail("version", L.f("照相机当前版本为 {0}，此固件对应版本为 {1}。目前仅支持推送同一基础版本的固件；跨版本时，请使用存储卡更新。",
-                        "The camera runs {0}; for it this firmware is {1}. Only a firmware of the same base version can be sent (across versions, update from a memory card)",
+            Integer order = FirmwareInfo.compareBases(rec.base(), camBase);
+            if (order == null || order < 0) {
+                throw new Fail("version", L.f("照相机当前版本为 {0}，此固件对应较旧的版本 {1}。无法通过无线推送退回旧版本；请使用存储卡更新。",
+                        "The camera runs {0}; this firmware is for {1}, an older version. A firmware cannot be sent to go back to an older version (update from a memory card)",
                         p.optString("firmwareVersion"), rec.version));
             }
+            if (order > 0) log.add(L.f("跨版本更新：{0} → {1}", "Update across versions: {0} → {1}", p.optString("firmwareVersion"), rec.version));
             int battery = p.optInt("battery", -1);
             if (battery >= 0 && battery < MIN_BATTERY) throw new Fail("battery", L.f("照相机电池电量为 {0}%。请充电至 {1}% 以上后再推送。", "The camera's battery is at {0}%: charge it above {1}% first", battery, MIN_BATTERY));
             if (p.optBoolean("hot", false)) throw new Fail("hot", L.s("照相机过热，请等待其冷却。", "The camera is too hot: let it cool down"));

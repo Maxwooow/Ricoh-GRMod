@@ -832,12 +832,12 @@
   "ko": "카메라가 업데이트 실패를 보고했습니다. 펌웨어는 바뀌지 않았을 것입니다. 다시 보내거나 메모리 카드로 업데이트하세요.",
   "zh-TW": "相機報告更新失敗。韌體可能未發生變更。請重新推送，或使用記憶卡更新。"
  },
- "The camera runs {0}; for it this firmware is {1}. Only a firmware of the same base version can be sent (across versions, update from a memory card)": {
-  "de": "Die Kamera hat {0}; für sie ist diese Firmware {1}. Nur eine Firmware derselben Basisversion kann gesendet werden (versionsübergreifend über eine Speicherkarte aktualisieren).",
-  "es": "La cámara tiene la versión {0}; para ella este firmware es {1}. Solo se puede enviar un firmware de la misma versión base (entre versiones, actualiza desde una tarjeta de memoria).",
-  "ja": "カメラの現在のバージョンは {0}、このファームウェアは {1} 用です。送信できるのは同じベースバージョンのファームウェアだけです（バージョンが違う場合はメモリーカードでアップデートしてください）。",
-  "ko": "카메라의 현재 버전은 {0}이고 이 펌웨어는 {1}용입니다. 같은 기본 버전의 펌웨어만 보낼 수 있습니다(버전이 다르면 메모리 카드로 업데이트하세요).",
-  "zh-TW": "相機目前版本為 {0}，此韌體對應版本為 {1}。目前僅支援推送同一基礎版本的韌體；跨版本時，請使用記憶卡更新。"
+ "The camera runs {0}; this firmware is for {1}, an older version. A firmware cannot be sent to go back to an older version (update from a memory card)": {
+  "de": "Die Kamera hat {0}; diese Firmware ist für {1}, eine ältere Version. Eine Firmware zum Zurückgehen auf eine ältere Version kann nicht gesendet werden (über eine Speicherkarte aktualisieren).",
+  "es": "La cámara tiene la versión {0}; este firmware es para {1}, una versión anterior. No se puede enviar un firmware para volver a una versión anterior (actualiza desde una tarjeta de memoria).",
+  "ja": "カメラの現在のバージョンは {0}、このファームウェアは古いバージョン {1} 用です。古いバージョンに戻すファームウェアは送信できません（メモリーカードでアップデートしてください）。",
+  "ko": "카메라의 현재 버전은 {0}이고 이 펌웨어는 이전 버전 {1}용입니다. 이전 버전으로 되돌리는 펌웨어는 보낼 수 없습니다(메모리 카드로 업데이트하세요).",
+  "zh-TW": "相機目前版本為 {0}，此韌體對應較舊的版本 {1}。無法透過無線推送退回舊版本；請使用記憶卡更新。"
  },
  "The camera updated successfully.": {
   "de": "Die Kamera wurde erfolgreich aktualisiert.",
@@ -880,6 +880,13 @@
   "ja": "ファームウェアとしては小さすぎるファイルです",
   "ko": "펌웨어 파일이라기에는 너무 작습니다",
   "zh-TW": "檔案過小，不是韌體"
+ },
+ "Update across versions: {0} → {1}": {
+  "de": "Versionsübergreifende Aktualisierung: {0} → {1}",
+  "es": "Actualización entre versiones: {0} → {1}",
+  "ja": "バージョンをまたぐアップデート：{0} → {1}",
+  "ko": "버전 간 업데이트: {0} → {1}",
+  "zh-TW": "跨版本更新：{0} → {1}"
  },
  "Updating the firmware: do not switch the camera off or take the battery out; it restarts by itself": {
   "de": "Firmware wird aktualisiert: die Kamera nicht ausschalten und den Akku nicht entnehmen; sie startet von selbst neu.",

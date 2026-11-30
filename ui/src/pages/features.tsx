@@ -157,9 +157,8 @@ function ExtrasList() {
       {wbLookOk && <FeatureCapsule icon={Ico.wb} title={t('navWbLook')} sub={t('wbLookSub')} on={wbLook} onChange={setWbPerLook} tour="ex-f-wblook" />}
       {lockOk && <FeatureCapsule icon={Ico.lock} title={t('navLockProtect')} sub={t('lockProtectSub')} on={lockP} onChange={setLockProtect} tour="ex-f-lock" />}
       {themeOk && (
-        <ChoiceCapsule icon={Ico.swatch} title={t('navTheme')} sub={t('themeSub')} on={theme === 'modern'} tour="ex-f-theme"
-          value={theme} onChange={(v) => setTheme(v === 'modern' ? 'modern' : 'original')}
-          options={[{ value: 'original', label: t('themeOriginal') }, { value: 'modern', label: t('themeModern') }]} />
+        <FeatureCapsule icon={Ico.swatch} title={t('navTheme')} sub={t('themeSub')} on={theme === 'modern'} tour="ex-f-theme"
+          onChange={(v) => setTheme(v ? 'modern' : 'original')} />
       )}
       {gridOk && <GridCapsule />}
       {adjMax > 5 && (
