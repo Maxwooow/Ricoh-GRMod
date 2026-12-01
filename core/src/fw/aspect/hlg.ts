@@ -14,7 +14,7 @@ import { srgbToLin } from '../../color/math';
 import { ICON_H, ICON_W, TILE_BG, TILE_BORDER } from '../icons';
 import { adr } from '../target';
 import { assembleWords, branchWord } from './arm';
-import { Patch, concat, expectWord } from './build';
+import { Patch, expectWord } from './build';
 import type { ExtraSlotSpec } from './slots';
 
 export const HLG_SLOT_NAME = 'HLG';
@@ -59,11 +59,19 @@ function asciiBytes(s: string): Uint8Array {
 
 export const HLG_ICC: Uint8Array = decodeBase64(HLG_ICC_B64);
 
-/** 14B ICC_PROFILE header + 532B HLG ICC + 2B zero pad = 548B (137 words). */
-export const HLG_APP2_DATA: Uint8Array = concat([
+function joinBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+/** 14B ICC_PROFILE header + 532B HLG ICC + 26B zero pad = 572B (143 words, total 0x240B with 4B APP2 marker). */
+export const HLG_APP2_DATA: Uint8Array = joinBytes([
   asciiBytes('ICC_PROFILE\0\x01\x01'),
   HLG_ICC,
-  new Uint8Array(2),
+  new Uint8Array(26),
 ]);
 
 /** Bytes appended inside `SetupAppNInfo` buffer (`FF E2 02 40` segment + trailing SOI overlap). */
