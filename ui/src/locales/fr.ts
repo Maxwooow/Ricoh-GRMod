@@ -316,4 +316,18 @@ export const fr: Dict = {
   libSortNew: 'Plus récents d’abord',
   libSortName: 'Par nom',
   libNoMatch: 'Aucun préréglage ne correspond',
+  // A failed save, the plain-language error hints (store/core.ts errorHint) and the summary before a folder export
+  saveFailed: 'Le projet n’a pas pu être enregistré ; les dernières modifications risquent d’être perdues à la fermeture. Vérifiez l’espace disque et les autorisations',
+  hintFirmware: 'Le fichier firmware est incorrect, endommagé ou non pris en charge. Utilisez le firmware officiel d’origine',
+  hintUnsupportedHere: 'Le firmware de cet appareil ne prend pas en charge cette fonction',
+  hintFwFull: 'Le firmware n’a pas assez de place pour toutes ces modifications. Utilisez moins d’images d’extinction ou de pellicules',
+  hintTooMany: 'Trop de formats ou d’images ajoutés. Retirez-en quelques-uns',
+  hintCardFull: 'La carte ou le disque est plein. Libérez de l’espace et réessayez',
+  hintRemoved: 'La carte ou le disque a été retiré ou n’est pas prêt. Réinsérez-le et réessayez',
+  hintNotFound: 'Fichier introuvable. Il a peut-être été déplacé, ou la carte a été retirée',
+  hintDenied: 'Accès refusé. Choisissez un autre dossier, ou vérifiez que la carte n’est pas protégée en écriture',
+  hintWriteProtected: 'La carte est peut-être protégée en écriture. Placez son verrou en position déverrouillée et réessayez',
+  hintOffline: 'Impossible de joindre le programme GR Mod. Fermez cette fenêtre et rouvrez-la',
+  exportConfirmTitle: 'Exporter le firmware',
+  exportConfirmOk: 'Exporter',
 };
