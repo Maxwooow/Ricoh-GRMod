@@ -32,7 +32,7 @@ public class LTest {
         assertEquals("zh-TW", L.norm("zh-Hant-HK"));
         assertEquals("zh-TW", L.norm("zh_TW"));
         assertEquals("zh", L.norm("zh-CN"));
-        assertEquals("en", L.norm("fr"));
+        assertEquals("en", L.norm("it"));
         L.set("zh-TW");
         assertEquals("已取消", L.s("已取消", "Cancelled"));
         assertEquals("沒翻譯", L.s("沒翻譯", "not in the table"));
