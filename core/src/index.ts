@@ -16,7 +16,7 @@ export type { BuiltRatio, RatioSpec } from './fw';
 export { FACTORY_LOOK_IDS, ORDER_COUNT, MAX_CUSTOM_RATIOS, MAX_NAME_LENGTH, validateLookLayout, validateRatioName, EXTRA_NAME_MAX, MAX_EXTRA_SLOTS, validateExtraSlotName, SHUTDOWN_MAX_PICTURES, SHUTDOWN_NAME_MAX, encodeShutdownPicture, validateShutdownName } from './fw';
 export type { ExtraSlotSpec, LookLayout, ShutdownPictureSpec } from './fw';
 export { HALATION, halateRgba, halationLight } from './fw';
-export { RATIO_ICON_H, RATIO_ICON_W } from './fw/aspect';
+export { HLG_SLOT_NAME, RATIO_ICON_H, RATIO_ICON_W, drawHlgIcon, hlgSlotSpec } from './fw/aspect';
 export { batteryIcons } from './fw/aspect/battery';
 export { CAMERA_GRID, GRID_LINE_COUNT, isCameraGrid } from './fw/aspect/grid';
 export type { CustomGrid, GridLines } from './fw/aspect/grid';

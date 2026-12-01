@@ -137,6 +137,8 @@ export interface FirmwareInfo {
     handheldNight?: boolean;
     /** The interface theme can be Modern (GR IV 1.20 / 1.21; see `gr4v120/aspect/uiskin/`). */
     modernTheme?: boolean;
+    /** BT.2100 HLG Photo can be added as a dedicated Image Control slot (GR IV 1.11 / 1.20 / 1.21; see `aspect/hlg.ts`). */
+    hlgPhoto?: boolean;
     /** GR III / IIIx: the most films a build can have (9; 20 on GR III 2.10, where
      * the number is chosen with BuildOptions.filmCount and Halation is set in the camera). */
     maxFilms?: number };
@@ -302,6 +304,8 @@ export interface FirmwareSummary {
   handheldNight?: boolean;
   /** 'modern' when the file has the Modern interface theme. */
   theme?: 'modern';
+  /** True when the file adds the dedicated BT.2100 HLG Photo Image Control slot. */
+  hlgPhoto?: boolean;
   /** ADJ lever slots (6..8) when the file has more than the camera's five. */
   adjSlots?: number;
   /** True when the file's battery icon shows the charge in steps of 10 %. */
@@ -516,6 +520,12 @@ export interface BuildOptions {
    * what every page does and where it is touched stay the camera's. Not with more than five ADJ lever slots yet.
    */
   theme?: 'original' | 'modern';
+  /**
+   * BT.2100 HLG Photo (experimental, GR IV 1.11, 1.20 and 1.21, `features.hlgPhoto`): adds a
+   * dedicated `'HLG'` Image Control slot (`aspect/hlg.ts`, counts toward the 20 added slots) while
+   * leaving factory HDR Tone untouched, skips HDR gain map on HLG frames. Off unless asked for.
+   */
+  hlgPhoto?: boolean;
   /** GR III 2.10: the number of films, 1..20 (`features.maxFilms`), each with a Halation
    * line in the camera. Absent: the nine-film T6 build. */
   filmCount?: number;
@@ -752,7 +762,7 @@ export class Engine {
       family: 'gr4', filename: 'fwdc248b.bin', models: ['STANDARD', 'HDF', 'MONO'],
       factoryRatios: ['3:2', '4:3', '16:9', '1:1'],
       capabilities: { build: true, presets: true, wallpaper: true, factoryEntry: true, menuPictures: true, lookLayout: true },
-      features: { softFocus: 'adj', dateStamp: true, monoUnlock: true, brightAuto: true, directFlash: true, maxAdjSlots: 8, hdrGainMap: true, batteryPercent: true, customGrid: true, ratioShade: true, ...(g4 !== Gr4Program111 ? { exposurePreview: true } : {}), ...(g4 !== Gr4Program111 ? { filmGrain: true } : {}), shadowLearn: true, ...(g4 !== Gr4Program111 ? { flashTtl: true, framing: true, shadeMenu: true, gridMenu: true } : {}), ...(g4 !== Gr4Program111 ? { videoAf: true } : {}), ...(g4 !== Gr4Program111 ? { awbLearn: true } : {}), ...(g4 !== Gr4Program111 ? { movieExposure: true } : {}), ...(g4 !== Gr4Program111 ? { constantLight: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, wbPerLook: true, halationAll: true, subjectAf: true, lockProtect: true, modernTheme: true, afDistance: true, handheldNight: true } : {}) },
+      features: { softFocus: 'adj', dateStamp: true, monoUnlock: true, brightAuto: true, directFlash: true, maxAdjSlots: 8, hdrGainMap: true, batteryPercent: true, customGrid: true, ratioShade: true, hlgPhoto: true, ...(g4 !== Gr4Program111 ? { exposurePreview: true } : {}), ...(g4 !== Gr4Program111 ? { filmGrain: true } : {}), shadowLearn: true, ...(g4 !== Gr4Program111 ? { flashTtl: true, framing: true, shadeMenu: true, gridMenu: true } : {}), ...(g4 !== Gr4Program111 ? { videoAf: true } : {}), ...(g4 !== Gr4Program111 ? { awbLearn: true } : {}), ...(g4 !== Gr4Program111 ? { movieExposure: true } : {}), ...(g4 !== Gr4Program111 ? { constantLight: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, wbPerLook: true, halationAll: true, subjectAf: true, lockProtect: true, modernTheme: true, afDistance: true, handheldNight: true } : {}) },
       version: g4.FIRMWARE_VERSION,
       looks: { factory: [...g4.aspect.FACTORY_LOOK_IDS], extraFirst: g4.aspect.EXTRA_FIRST_STYLE, monoOnly: g4.aspect.FACTORY_LOOK_IDS.filter((n) => n >= 25) },
       sha256: await sha256Hex(input),
@@ -936,9 +946,10 @@ export class Engine {
     const features = this.g4.readExtensionFeatures(dec.subarray(this.g4.RTOS_OFFSET, rtosEnd + rtosGrowth)) ?? {};
     // Added slots: their data is read back from the file and built again like everything else.
     const extraCount = this.g4.readExtraSlotCount(dec.subarray(this.g4.RTOS_OFFSET, rtosEnd + rtosGrowth)) ?? 0;
+    const totalExtraSlots = extraCount + (features.hlgPhoto ? 1 : 0);
     if (extraCount > 0) {
       const iconStart = this.g4.ICONBIN_OFFSET + rtosGrowth;
-      const slots = this.g4.aspect.readExtraSlots(dec.slice(this.g4.RTOS_OFFSET, rtosEnd + rtosGrowth), dec.subarray(iconStart, iconStart + this.g4.ICONBIN_LENGTH + iconGrowth), extraCount);
+      const slots = this.g4.aspect.readExtraSlots(dec.slice(this.g4.RTOS_OFFSET, rtosEnd + rtosGrowth), dec.subarray(iconStart, iconStart + this.g4.ICONBIN_LENGTH + iconGrowth), extraCount, totalExtraSlots);
       if (!slots) return { ...unknown, kind: 'modified' };
       features.extraSlots = slots;
     }
@@ -990,6 +1001,7 @@ export class Engine {
       ...(features.afDistance ? { afDistance: true } : {}),
       ...(features.handheldNight ? { handheldNight: true } : {}),
       ...(features.modernTheme ? { theme: 'modern' as const } : {}),
+      ...(features.hlgPhoto ? { hlgPhoto: true } : {}),
     });
     if (!specs) return modified(false, [], aligned);
     let ratios: BuiltRatio[] = [];
@@ -1356,14 +1368,20 @@ export class Engine {
     const movie4k = added('movie4k', '4K movie recording');
     const movieSr = added('movieSr', 'the sensor-shift shake reduction for movies');
     const distanceFeet = added('distanceFeet', 'distances in feet');
+    if (options && options.hlgPhoto !== undefined && typeof options.hlgPhoto !== 'boolean') throw new FirmwareError('bad-edit', 'hlgPhoto must be boolean');
+    const hlgPhoto = !!(options && options.hlgPhoto);
+    if (hlgPhoto && !this.info.features.hlgPhoto) throw new FirmwareError('bad-edit', 'HLG Photo needs GR IV firmware 1.11, 1.20 or 1.21');
+    if (hlgPhoto && clarity.length > 0) throw new FirmwareError('bad-clarity', 'HLG Photo cannot be combined with the clarity-table soft focus of 0.4.x');
+    const totalExtraSlots = extraSlots.length + (hlgPhoto ? 1 : 0);
+    if (totalExtraSlots > this.g4.aspect.MAX_EXTRA_SLOTS) throw new FirmwareError('too-many-slots', `at most ${this.g4.aspect.MAX_EXTRA_SLOTS} slots can be added (HLG Photo uses 1 slot)`);
     if (options && options.wbPerLook !== undefined && typeof options.wbPerLook !== 'boolean') throw new FirmwareError('bad-edit', 'wbPerLook must be boolean');
     const wbPerLook = !!(options && options.wbPerLook);
     if (wbPerLook && !this.info.features.wbPerLook) throw new FirmwareError('bad-edit', 'white balance per look needs GR IV firmware 1.20 or 1.21');
-    if (wbPerLook && extraSlots.length === 0) throw new FirmwareError('bad-edit', 'white balance per look needs at least one added Image Control slot');
+    if (wbPerLook && totalExtraSlots === 0) throw new FirmwareError('bad-edit', 'white balance per look needs at least one added Image Control slot');
     if (options && options.halationAll !== undefined && typeof options.halationAll !== 'boolean') throw new FirmwareError('bad-edit', 'halationAll must be boolean');
     const halationAll = !!(options && options.halationAll);
     if (halationAll && !this.info.features.halationAll) throw new FirmwareError('bad-edit', 'halation for every look needs GR IV firmware 1.20 or 1.21');
-    if (halationAll && extraSlots.length === 0) throw new FirmwareError('bad-edit', 'halation for every look needs at least one added Image Control slot');
+    if (halationAll && totalExtraSlots === 0) throw new FirmwareError('bad-edit', 'halation for every look needs at least one added Image Control slot');
     const subjectAf = added('subjectAf', 'subject recognition');
     const lockProtect = added('lockProtect', 'the lock button\'s Protect');
     const afDistance = added('afDistance', 'the focus distance display');
@@ -1379,9 +1397,9 @@ export class Engine {
     if (adjSoftFocus && clarity.length > 0) throw new FirmwareError('bad-clarity', 'soft focus on the ADJ lever and on the clarity table cannot be combined');
     if (dateStamp && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the date imprint cannot be combined with the clarity-table soft focus of 0.4.x');
     if (extraSlots.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'added slots cannot be combined with the clarity-table soft focus of 0.4.x');
-    if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !modernTheme && !afDistance && !handheldNight) throw new FirmwareError('bad-edit', 'nothing to change');
+    if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && !hlgPhoto && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !modernTheme && !afDistance && !handheldNight) throw new FirmwareError('bad-edit', 'nothing to change');
     if (Object.keys(cinemaHalation).length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'halation cannot be combined with the clarity-table soft focus of 0.4.x');
-    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
+    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
     const test = {
       ...(options && options.dateStampFixed ? { dateStampFixed: options.dateStampFixed, dateStampDiag: !!options.dateStampDiag } : {}),
       ...(options && options.halationDiag ? { halationDiag: true } : {}),
