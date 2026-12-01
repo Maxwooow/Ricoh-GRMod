@@ -40,6 +40,14 @@
  * After the resolution is changed the camera therefore takes it at the next start of the live
  * view (the shooting mode changed, or the camera switched on).
  *
+ * With the movie AF in the build as well (`phaseAf`), a live view started with 4K takes the latch 0x3F instead of 1 (bits 1 .. 5:
+ * the phase data, the restart rule, the position window, the repack, channel B alone; `movie4kaf.ts`), and in such a live view process
+ * type 3's recipe + 0xBC0 is 1, as type 2's (FHD) is: the frame routine 0x5365E9E4 hands the phase buffer to the AF (0x53674684,
+ * message 0x60C40806 SET_ZAF_DATA_BUFFER) only when it is 1, and the recipe's SRO set-up (0x53668418, run after the row is copied)
+ * turns on the front end's phase pixel output with it. Only this live view's recipe changes: the constant rows stay the official
+ * ones. (Setting the constant row's byte instead froze the camera within seconds in a 4K live view; with the buffers made larger,
+ * the position areas inside the 4K read-out and the repack, `movie4kaf.ts`, the camera ran 4K recordings in every round since.)
+ *
  * Going back to a firmware without this: the bit means nothing there.
  */
 import { FirmwareError } from '../../types';
@@ -47,7 +55,7 @@ import { assembleWords, branchWord } from './arm';
 import { LANGUAGES, Patch, expectWord, widenTextRows } from './build';
 import { LIST_CONTROLLER_ID, SUBMENU_CONTROLLER_ID, TOP_SET_TITLE, addListRecords, addSubmenuRecord, hookControllerFactory, installTexts, listTable, readTexts, submenuTemplate } from './datestamp-menu';
 import { menuItemWords } from './menuwide';
-import { adr } from '../target';
+import { adr, byRelease } from '../target';
 
 /** Byte 0x771 of the user settings (0x775 of the settings object): bit 0 the movie shake reduction by sensor shift (`moviesr.ts`), bit 1 4K. */
 export const MOVIE_BYTE = adr(0x550832a8) + 4 + 0x771;
@@ -57,6 +65,13 @@ export const MOVIE_4K_BIT = 2;
 export const MOVIE4K_TEXT_IDS = { title: 1044, resolution: 1045, fhd: 1046, uhd: 1047, uhd30: 1048, uhd24: 1049 } as const;
 export const FRAME_RATE_MENU_ID = 0x020001e0;
 export const RESOLUTION_LIST_ID = 0x020001e1;
+
+/** The 4K latch in a live view started with 4K when the movie AF is in the build (`movie4kaf.ts`, movie4kaf.c). */
+export const LATCH_4K_AF = 0x3f;
+/** The live view's process types' rows (8 bytes each, copied to the recipe at + 0xBBC by 0x53667A3C); 0x536680EC (the recipe's set-up by
+ * process type) calls it here, the type in r1. */
+const SET_RECIPE_MANAGE = byRelease({ '1.20': 0x53667a3c, '1.21': 0x5366837c });
+const RECIPE_ROW_CALL = byRelease({ '1.20': 0x53668118, '1.21': 0x53668a58 });
 
 const SWITCH = adr(0x538ad500); // the "debug 4K movie" switch
 const SWITCH_CALLS = [adr(0x53652dd8), adr(0x53656934), adr(0x53656a20), adr(0x538b3788)] as const;
@@ -115,7 +130,7 @@ export function movie4kTitles(patch: Patch): string[] {
  * addition that copies the submenu or the list table (it adds records the same way), and after the
  * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
  */
-export function installMovie4k(patch: Patch): void {
+export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): void {
   if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
   // --- The switch and its four callers.
   expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -161,7 +176,7 @@ export function installMovie4k(patch: Patch): void {
   // --- The switch: 4K chosen, as it was when this live view was started (the call there has only r0 for the function).
   const latch = patch.append((at) => assembleWords(
     `${BYTE}; ldrb r3, [r3]
-     ands r3, r3, #${MOVIE_4K_BIT}; movne r3, #1
+     ands r3, r3, #${MOVIE_4K_BIT}; movne r3, #${options.phaseAf ? LATCH_4K_AF : 1}
      movw ip, #${lo(MOVIE4K_LATCH)}; movt ip, #${hi(MOVIE4K_LATCH)}; strb r3, [ip]
      b #${MOVIE_SIZE}`, at), 16);
   patch.setWord(START_SIZE_CALL, branchWord(START_SIZE_CALL, latch, 14, true), '4K movies: the Resolution setting is taken when the live view is started');
@@ -274,4 +289,26 @@ export function installMovie4k(patch: Patch): void {
     patch.setWord(at.draw, line, '4K movies: Frame Rate / Resolution, line of a submenu');
     patch.setWord(at.id, FRAME_RATE_MENU_ID, '4K movies: Frame Rate / Resolution opens the submenu');
   }
+  if (options.phaseAf) installMovie4kPhase(patch);
+}
+
+/**
+ * The phase data in a 4K live view of the movie AF (latch bit 1): process type 3's row is copied to the recipe as officially and then
+ * its + 0xBC0 is set to 1, as type 2's (FHD) is. Other live views are as without it.
+ */
+function installMovie4kPhase(patch: Patch): void {
+  expectWord(patch, RECIPE_ROW_CALL, branchWord(RECIPE_ROW_CALL, SET_RECIPE_MANAGE, 14, true));
+  expectWord(patch, RECIPE_ROW_CALL - 4, 0xe1a06001); // mov r6, r1 (the type is in r1)
+  const stub = patch.append((at) => assembleWords(
+    `push {r4, r5, r6, lr}
+     mov r4, r0; mov r5, r1
+     bl #${SET_RECIPE_MANAGE}
+     mov r6, r0
+     cmp r5, #3; bne done
+     movw r3, #${lo(MOVIE4K_LATCH)}; movt r3, #${hi(MOVIE4K_LATCH)}; ldrb r3, [r3]
+     tst r3, #2; beq done
+     mov r3, #1; strb r3, [r4, #0xbc0]
+     done: mov r0, r6
+     pop {r4, r5, r6, pc}`, at), 16);
+  patch.setWord(RECIPE_ROW_CALL, branchWord(RECIPE_ROW_CALL, stub, 14, true), '4K movies: in a 4K live view with the movie AF, process type 3\'s recipe + 0xBC0 = 1');
 }

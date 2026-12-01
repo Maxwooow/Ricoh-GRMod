@@ -69,7 +69,8 @@ import { installExposurePreviewOff } from './lvpreview';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
-import { MOVIE_4K_BIT, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
+import { MOVIE_4K_BIT, MOVIE4K_LATCH, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
+import { VIDEOAF_FRESH, installMovie4kAf } from './movie4kaf';
 import { installMovieSr, installMovieSrAssets } from './moviesr';
 import { installDistanceFeet } from './units';
 import { installShiftAdj, installShiftAssets, installShiftCore, installShiftFn, shiftAdjFunction } from './shift';
@@ -208,7 +209,7 @@ export interface ExtensionFeatures {
   filmGrain?: boolean;
   /** Pre-flash (TTL) metering for a GF-2 class flash in the two red-eye flash modes (`flttl.ts`); 1.20 and 1.21. Off unless asked for. */
   flashTtl?: boolean;
-  /** Movie AF driven by the phase data (`videoaf.ts`); 1.20 and 1.21. Off unless asked for. */
+  /** Movie AF driven by the phase data (`videoaf.ts`); 1.20 and 1.21. Off unless asked for. With `movie4k` also in 4K (`movie4kaf.ts`). */
   videoAf?: boolean;
   /** A learned auto white balance for the three Auto modes (`awb2.ts`); 1.20 and 1.21. Off unless asked for. */
   awbLearn?: boolean;
@@ -1344,7 +1345,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (shift) installShiftFn(patch, shift);
   // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
   if (features.movieSr) installMovieSr(patch, shift);
-  if (features.movie4k) installMovie4k(patch);
+  if (features.movie4k) installMovie4k(patch, { phaseAf: !!features.videoAf });
   // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
   if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
   if (ep) installExposurePreviewLive(patch, ep);
@@ -1368,7 +1369,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     installTtlFlashNames(patch);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
-  if (features.videoAf) installVideoAf(patch);
+  // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
+  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : {});
   // The learned auto white balance: last of the additions (its tables are large), so that everything appended
   // before it stays where it is in builds without it.
   if (features.awbLearn) installAwbLearn(patch);
@@ -1399,6 +1401,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
     if (features.modernTheme) icons = installUiSkin(patch, icons);
   }
+  // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
+  if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
   if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
   if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
   return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
