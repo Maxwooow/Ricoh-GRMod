@@ -30,13 +30,14 @@ import { linkNative } from './native-link';
 import { installAdjSoftFocus } from './softfocus';
 import { installDirectFlash } from './directflash';
 import { installDirectFlashMenu } from './directflash-menu';
-import { DATESTAMP_BYTE, installDateStamp, lookNames } from './datestamp';
+import { DATESTAMP_BYTE, installDateStamp, installExposureOrientation, lookNames } from './datestamp';
 import { HDR_SWITCH_BYTE, installHdrGainMap } from './hdrgain';
 import { hdrTopDraw, installDateStampMenu, installHdrMenu, installHdrStillLine } from './datestamp-menu';
 import { installMonoUnlock } from './monounlock';
 import { installBrightAuto } from './brightauto';
 import { installShadowLearn } from './shadowml';
-import { CINEMA_STYLES, installExtraSlots, installHalation } from './slots';
+import { CINEMA_STYLES, EXTRA_FIRST_STYLE, MAX_EXTRA_SLOTS, installExtraSlots, installHalation } from './slots';
+import { hlgSlotSpec, installHlgHook } from './hlg';
 import { halationLight } from './halation';
 import type { HalationLook } from './halation';
 import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
@@ -206,6 +207,8 @@ export interface ExtensionFeatures {
   handheldNight?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/uiskin/`; the engine refuses it elsewhere): interface theme Modern. */
   modernTheme?: boolean;
+  /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
+  hlgPhoto?: boolean;
 }
 
 /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
@@ -1090,7 +1093,12 @@ export function installRatios(rtos: Uint8Array, iconbin: Uint8Array, ratios: rea
  * features this is `installRatios`, byte for byte. With features the revision is 3.
  */
 export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
-  const slots = features.extraSlots ?? [];
+  if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
+  const userSlots = features.extraSlots ?? [];
+  const hlg = !!features.hlgPhoto;
+  if (userSlots.length + (hlg ? 1 : 0) > MAX_EXTRA_SLOTS) fail('too-many-slots', `at most ${MAX_EXTRA_SLOTS} slots can be added (HLG Photo uses 1 slot)`);
+  const slots = hlg ? [...userSlots, hlgSlotSpec()] : userSlots;
+  const hlgStyle = hlg ? EXTRA_FIRST_STYLE + userSlots.length : undefined;
   const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
   const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
   const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
@@ -1156,15 +1164,22 @@ export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios:
     halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
   }
   // Last: the added slots compose with the monochrome looks' visibility check.
-  if (slots.length > 0) icons = installExtraSlots(patch, icons, slots, { stashLook: (!!features.dateStamp && !!features.guard) || halation.length > 0, layout: features.lookLayout });
+  if (slots.length > 0) icons = installExtraSlots(patch, icons, slots, {
+    stashLook: (!!features.dateStamp && !!features.guard) || halation.length > 0 || (hlg && !!features.hdrGainMap),
+    layout: features.lookLayout,
+    ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
+  });
   else if (features.lookLayout) {
     validateLookLayout(features.lookLayout, 0);
     installLookOrder(patch, features.lookLayout.order);
     installFactoryHidden(patch, features.lookLayout.hidden);
   }
   if (halation.length > 0) icons = installHalation(patch, icons, halation);
+  // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
+  if (features.hdrGainMap && hlg) installExposureOrientation(patch);
   // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-  if (features.hdrGainMap) installHdrGainMap(patch, !!test.hdrDiag);
+  if (features.hdrGainMap) installHdrGainMap(patch, !!test.hdrDiag, hlgStyle);
+  if (hlgStyle !== undefined) installHlgHook(patch, hlgStyle);
   if (shutdown) icons = installShutdownMenu(patch, icons, shutdown.pictures, shutdown.factory);
   // After every other addition that copies the submenu or list table.
   if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
@@ -1184,5 +1199,5 @@ export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios:
   if (features.batteryPercent) extendBatteryZeroFill(patch);
   if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
   if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
-  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(slots.length > 0 ? { extraSlots: [...slots] } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
+  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
 }

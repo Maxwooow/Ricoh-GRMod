@@ -10170,6 +10170,42 @@
     "core/src/fw/aspect/shade.ts",
     "tools/shade/draw_check.py"
    ]
+  },
+  "0x5380be88": {
+   "new": "0x53832a98",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (SetupAppNInfo)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
+  },
+  "0x5380bf50": {
+   "new": "0x53832b60",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (SetupAppNInfo epilogue hook site)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
+  },
+  "0x5380c040": {
+   "new": "0x53832c50",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (ExifJpegWriter::Write BL SetupAppNInfo)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
+  },
+  "0x5380c290": {
+   "new": "0x53832ea0",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (ExifJpegWriter::Rewrite BL SetupAppNInfo)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
   }
  }
 }

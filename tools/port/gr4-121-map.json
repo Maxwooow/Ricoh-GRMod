@@ -21320,6 +21320,42 @@
    "files": [
     "tools/gr4v120/slotparams/slot_params.c"
    ]
+  },
+  "0x53832a98": {
+   "new": "0x53833960",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (SetupAppNInfo)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
+  },
+  "0x53832b60": {
+   "new": "0x53833a28",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (SetupAppNInfo epilogue hook site)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
+  },
+  "0x53832c50": {
+   "new": "0x53833b18",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (ExifJpegWriter::Write BL SetupAppNInfo)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
+  },
+  "0x53832ea0": {
+   "new": "0x53833d68",
+   "how": "override",
+   "ok": true,
+   "why": "aligned (ExifJpegWriter::Rewrite BL SetupAppNInfo)",
+   "files": [
+    "core/src/fw/aspect/hlg.ts"
+   ]
   }
  }
 }

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { CAMERA_GRID, card, defaultFramingGuides, GR3X_FILM_IDS, GRID_LINE_COUNT, LANGS } from '@grmod/core';
+import { CAMERA_GRID, card, defaultFramingGuides, GR3X_FILM_IDS, GRID_LINE_COUNT, LANGS, MAX_EXTRA_SLOTS } from '@grmod/core';
 import type { CameraModel, CustomGrid, FirmwareInfo, FramingGuides, FirmwareSummary, LangCode, PresetResult, RatioPreview, ShadeTone, SlotId } from '@grmod/core';
 
 /** How dark the live-view shade is: black at 50 % or grey at 25 % (core's ShadeTone). */
@@ -88,6 +88,8 @@ export interface State {
   hdr: boolean;
   /** GR IV: .cube presets imported from now on also fit with real picture colours (core color/photo-fit.ts); on by default on the desktop, off on a phone (a fit takes several times as long). Presets already imported keep how they were fitted. */
   photoFit: boolean;
+  /** BT.2100 HLG JPEG via an added HLG Image Control slot (experimental, GR IV). */
+  hlgPhoto: boolean;
   /** GR IV 1.20: exposure preview as a camera setting (Shooting › Exposure Settings, ADJ lever). */
   exposurePreview: boolean;
   /** GR IV: live view of the added ratios shows the whole frame with the part outside darkened, instead of the photo area only. */
@@ -189,7 +191,7 @@ export const emptySlot = (): SlotState => ({ names: {}, icon: { mode: 'keep', te
 export const emptySlots = (): Record<SlotId, SlotState> => Object.fromEntries(SLOT_IDS.map(id => [id, emptySlot()])) as Record<SlotId, SlotState>;
 export let state: State = {
   ready: false, page: 'ic', extrasView: 'list', fwBusy: false, model: 'HDF', lang: cameraLang(), langAuto: uiLangPref() === '',
-  slots: emptySlots(), extras: [], lookOrder: [], lookHidden: [], lookOrder3: [], lookHidden3: [], wall: [], ratios: [], ratioBackdrop: 'photo', brightAuto: false, soft: false, dateStamp: false, monoUnlock: false, directFlash: false, hdr: false, photoFit: !isMobile, exposurePreview: false, filmGrain: false, shadowLearn: false, ratioShade: false, ratioShadeTone: 'dark', shadePreview: '75', battery: false, customGrid: false, gridLines: cameraGrid(), framing: defaultFramingGuides(), flashTtl: false, subjectAf: false, lockProtect: false, theme: 'original', afDistance: false, videoAf: false, dimLightAf: false, handheldNight: false, awbLearn: false, movieExposure: false, sensorShift: false, movie4k: false, movieSr: false, distanceFeet: false, wbPerLook: false, customsFirst: false, lookMenu: false, halationAll: false, haloPreview: 0, haloColour: 'red', constantLight: false, adjSlots: 5, filmCount: 0, previewMode: 'photo', photoRev: 0, activeSlot: 'CY', compareWith: 'orig', library: [], volumes: [],
+  slots: emptySlots(), extras: [], lookOrder: [], lookHidden: [], lookOrder3: [], lookHidden3: [], wall: [], ratios: [], ratioBackdrop: 'photo', brightAuto: false, soft: false, dateStamp: false, monoUnlock: false, directFlash: false, hdr: false, hlgPhoto: false, photoFit: !isMobile, exposurePreview: false, filmGrain: false, shadowLearn: false, ratioShade: false, ratioShadeTone: 'dark', shadePreview: '75', battery: false, customGrid: false, gridLines: cameraGrid(), framing: defaultFramingGuides(), flashTtl: false, subjectAf: false, lockProtect: false, theme: 'original', afDistance: false, videoAf: false, dimLightAf: false, handheldNight: false, awbLearn: false, movieExposure: false, sensorShift: false, movie4k: false, movieSr: false, distanceFeet: false, wbPerLook: false, customsFirst: false, lookMenu: false, halationAll: false, haloPreview: 0, haloColour: 'red', constantLight: false, adjSlots: 5, filmCount: 0, previewMode: 'photo', photoRev: 0, activeSlot: 'CY', compareWith: 'orig', library: [], volumes: [],
   copySource: 'card', parked: [], backups: [], copySel: [], copyInfo: {}, builds: [], showAll: false, toasts: [], onlineOpen: false, toursSeen: [],
 };
 const listeners = new Set<() => void>();
@@ -284,4 +286,16 @@ export function systemCameraLang(): LangCode {
  */
 export function halationAllOffered(s: State = state): boolean {
   return !!s.info?.features.halationAll && s.info.family !== 'gr3x' && s.model !== 'MONO';
+}
+/** Whether HLG Photo can be built (GR IV 1.11 / 1.20 / 1.21 colour cameras, never Monochrome or GR III / IIIx). */
+export function hlgPhotoOffered(s: State = state): boolean {
+  return !!s.info?.features.hlgPhoto && s.info.family !== 'gr3x' && s.model !== 'MONO';
+}
+/** Whether the HLG Photo added slot is active in the build and menu order. */
+export function hlgPhotoActive(s: State = state): boolean {
+  return !!s.hlgPhoto && hlgPhotoOffered(s) && s.extras.length < MAX_EXTRA_SLOTS;
+}
+/** User-creatable extra Image Control slot cap (19 when HLG Photo reserves 1 slot, else 20). */
+export function maxExtraSlots(s: State = state): number {
+  return MAX_EXTRA_SLOTS - (hlgPhotoActive(s) ? 1 : 0);
 }

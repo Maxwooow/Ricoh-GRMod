@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { EXTRA_NAME_MAX, MAX_EXTRA_SLOTS } from '@grmod/core';
+import { EXTRA_NAME_MAX } from '@grmod/core';
 import type { SlotId } from '@grmod/core';
 import { DropZone, FileButton, Ico, IconCanvas, Prop, Segmented, Select, Switch } from '../components';
 import { isMobile } from '../host';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
-import { loadIconImage, loadPresetFile, nameProblem, exportSlotCubeFile, removePreset, setActiveSlot, setIcon, setName, useStore, extraName, extraNameProblem, extraProblem, halationOf, removeExtraSlot, setExtraCount, setExtraName, setHalation, filmCountChoosable, removeFilm, setFilmCount, duplicateExtraProblem, duplicateExtraSlot, loadPresetFiles, halationAllOffered, setPhotoFit } from '../store';
+import { loadIconImage, loadPresetFile, nameProblem, exportSlotCubeFile, removePreset, setActiveSlot, setIcon, setName, useStore, extraName, extraNameProblem, extraProblem, halationOf, removeExtraSlot, setExtraCount, setExtraName, setHalation, filmCountChoosable, removeFilm, setFilmCount, duplicateExtraProblem, duplicateExtraSlot, loadPresetFiles, halationAllOffered, setPhotoFit, maxExtraSlots } from '../store';
 import type { ExtraSlot, SlotKey } from '../store';
 import { isPreset } from './files';
 
@@ -100,17 +100,18 @@ export function FilmCountHead() {
   );
 }
 
-/** How many slots are added (0 to MAX_EXTRA_SLOTS). */
+/** How many slots are added (0 to maxExtraSlots). */
 export function ExtrasHead() {
   const n = useStore((s) => s.extras.length);
-  const options = Array.from({ length: MAX_EXTRA_SLOTS + 1 }, (_, i) => ({ value: String(i), label: String(i) }));
+  const max = useStore((s) => maxExtraSlots(s));
+  const options = Array.from({ length: max + 1 }, (_, i) => ({ value: String(i), label: String(i) }));
   return (
     <div className="card extras-head" data-tour="ic-extra">
       <div className="extras-row">
         <span className="page-icon soft-ico">{Ico.plus}</span>
         <div className="soft-text">
           <b>{t('extraTitle')}</b>
-          <span className="muted small ellipsis">{t('extraSub', { n: MAX_EXTRA_SLOTS })}</span>
+          <span className="muted small ellipsis">{t('extraSub', { n: max })}</span>
         </div>
       </div>
       <div className="extras-count"><Select variant="box" value={String(n)} onChange={(v) => setExtraCount(Number(v))} options={options} label={t('extraTitle')} /></div>

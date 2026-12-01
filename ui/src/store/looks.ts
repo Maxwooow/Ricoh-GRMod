@@ -1,8 +1,8 @@
-import { FACTORY_LOOK_IDS, GR3X_FILM_IDS, validateExtraSlotName } from '@grmod/core';
+import { FACTORY_LOOK_IDS, GR3X_FILM_IDS, HLG_SLOT_NAME, validateExtraSlotName } from '@grmod/core';
 import type { ExtraSlotSpec, LookLayout } from '@grmod/core';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
-import { ExtraSlot, State, filmCountChoosable, halationAllOffered, isGr3, set, state, toast } from './core';
+import { ExtraSlot, State, filmCountChoosable, halationAllOffered, hlgPhotoActive, isGr3, set, state, toast } from './core';
 import { scheduleSave } from './families';
 
 // ------------------------------------------------------------------ Image Control menu order / hidden looks
@@ -58,6 +58,8 @@ const factoryLookKey = (id: number): string => `f${id}`;
 const gr3LookKey = (id: number): string => `g${id}`;
 /** Standard and the monochrome looks' Standard: what the camera falls back to for a hidden look that is selected (see guard.ts). */
 export const KEEP_VISIBLE = ['f11', 'f25', 'g11'];
+/** Menu order key for the added HLG Photo Image Control look. */
+export const HLG_LOOK_KEY = 'hlg';
 /** Added slots are not built on the Monochrome camera (it has no colour looks), so they are not in the order either. */
 function lookExtras(s: State): ExtraSlot[] { return s.model === 'MONO' ? [] : s.extras; }
 /** The order and hidden looks of the open camera family: GR III / IIIx keeps its own. */
@@ -71,7 +73,7 @@ export function lookOrderAvailable(s: State = state): boolean {
 /** Every key the order can contain, in the camera's order: GR IV's 20 looks and the added slots; GR III's twelve and its films. */
 export function lookKeys(s: State = state): string[] {
   if (gr3Order(s)) return [...GR3_LOOK_IDS.map(gr3LookKey), ...Array.from({ length: gr3Films(s) }, (_, k) => gr3LookKey(64 + k))];
-  return [...shownFactoryLooks(s).map(factoryLookKey), ...lookExtras(s).map((x) => x.key)];
+  return [...shownFactoryLooks(s).map(factoryLookKey), ...lookExtras(s).map((x) => x.key), ...(hlgPhotoActive(s) ? [HLG_LOOK_KEY] : [])];
 }
 /**
  * The black-and-white looks of the Monochrome (25..30) are in every GR IV's order table, but a colour camera shows them
@@ -109,6 +111,7 @@ function factoryLooks(s: State = state): readonly number[] { return s.info?.look
 export function lookStyleOf(key: string, s: State = state): number | null {
   if (key.startsWith('g')) { const n = Number(key.slice(1)); return gr3Order(s) && lookKeys(s).includes(key) ? n : null; }
   if (key.startsWith('f')) { const n = Number(key.slice(1)); return factoryLooks(s).includes(n) ? n : null; }
+  if (key === HLG_LOOK_KEY) return hlgPhotoActive(s) ? (s.info?.looks?.extraFirst ?? 34) + lookExtras(s).length : null;
   const i = lookExtras(s).findIndex((x) => x.key === key);
   return i < 0 ? null : (s.info?.looks?.extraFirst ?? 34) + i;
 }
@@ -136,6 +139,7 @@ export function lookName(key: string, s: State = state): string {
     if (own) return own;
     const x = FACTORY_LOOK_NAMES[n]; if (x) return lookNameIn(x, s.lang);
   }
+  if (key === HLG_LOOK_KEY) return HLG_SLOT_NAME;
   const x = lookExtras(s).find((e) => e.key === key);
   return x ? extraName(x, s) : key;
 }
@@ -152,11 +156,11 @@ function normalizeHidden(hidden: readonly string[], keys: readonly string[]): st
   return [...new Set(hidden.filter((k) => typeof k === 'string' && valid.has(k) && !KEEP_VISIBLE.includes(k)))];
 }
 /** GR IV's order for the current extras (projects keep it as saved; see `lookOrderNow`). */
-export function normalizeLookOrder(order: readonly string[], extras: readonly ExtraSlot[]): string[] {
-  return normalizeOrder(order, [...listedFactoryLooks().map(factoryLookKey), ...extras.map((x) => x.key)]);
+export function normalizeLookOrder(order: readonly string[], extras: readonly ExtraSlot[], hlgPhoto = false): string[] {
+  return normalizeOrder(order, [...listedFactoryLooks().map(factoryLookKey), ...extras.map((x) => x.key), ...(hlgPhoto ? [HLG_LOOK_KEY] : [])]);
 }
-export function normalizeLookHidden(hidden: readonly string[], extras: readonly ExtraSlot[]): string[] {
-  return normalizeHidden(hidden, [...listedFactoryLooks().map(factoryLookKey), ...extras.map((x) => x.key)]);
+export function normalizeLookHidden(hidden: readonly string[], extras: readonly ExtraSlot[], hlgPhoto = false): string[] {
+  return normalizeHidden(hidden, [...listedFactoryLooks().map(factoryLookKey), ...extras.map((x) => x.key), ...(hlgPhoto ? [HLG_LOOK_KEY] : [])]);
 }
 /** GR III's saved order and hidden keys (kept apart from GR IV's), checked like GR IV's when a project opens. */
 export function gr3SavedKeys(list: unknown): string[] {
@@ -179,7 +183,7 @@ export function hasLookLayout(s: State = state): boolean { return !!lookLayoutSp
 function orderPatch(s: State, patch: { order?: string[]; hidden?: string[] }): Partial<State> {
   if (!gr3Order(s)) {
     // The looks not listed now (the B&W looks without the unlock) keep their places and their hidden state.
-    const all = [...listedFactoryLooks(s).map(factoryLookKey), ...lookExtras(s).map((x) => x.key)];
+    const all = [...listedFactoryLooks(s).map(factoryLookKey), ...lookExtras(s).map((x) => x.key), ...(hlgPhotoActive(s) ? [HLG_LOOK_KEY] : [])];
     const shown = new Set(lookKeys(s));
     if (patch.order) {
       const full = normalizeOrder(s.lookOrder, all), next = [...patch.order];

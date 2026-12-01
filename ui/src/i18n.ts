@@ -226,6 +226,7 @@ const zh = {
   halationAllLine: '光晕  ·  所有风格（强度和颜色在照相机的参数中设定）', haloAllSub: '在影像控制的风格设置中加入光晕选项', haloAllNeedsExtra: '需要至少一个新增槽位',
   photoFitTitle: '按真实照片拟合 LUT', photoFitSub: '导入 .cube 时，多用真实照片里的颜色（天空、灰、肤色）来拟合，更接近原 LUT；只有更接近时才采用。每个 LUT 多花约 10 秒。只影响之后导入的 .cube。',
   navHdr: 'HDR 增益图', hdrSub: '在 JPEG 中写入 HDR 增益图，使支持 HDR 的显示屏呈现更亮的高光', hdrLine: 'HDR 增益图  ·  JPEG 带增益图（[拍摄菜单] › [HDR]开关）',
+  navHlg: 'HLG 照片（实验性）', hlgSub: '新增一个 HLG 影像控制风格，直出 BT.2100 HLG HDR JPEG（占用 1 个新增槽位）', hlgLine: 'HLG 照片  ·  新增 HLG 风格直出 BT.2100 HLG JPEG（占用 1 个新增槽位）', hlgNeedSlot: '新增槽位已达上限（{n} 个），开启 HLG 照片需要至少空出 1 个新增槽位',
   navFlash: '闪光灯功能增强', flashSub: '直闪模式：闪光灯以固定功率闪光时，照相机根据对焦距离和输入的闪光灯 GN 值设定曝光。',
   flashPlusSub: '直闪模式（固定功率闪光，根据对焦距离和 GN 值设定曝光）＋ 闪光 TTL（GF-2 在两种带[消减红眼]的闪光模式下使用预闪测光）。', flashLine: '直闪模式  ·  闪光模式第 5 项（固定功率，按对焦距离曝光）',
   navMono: '黑白预设', monoSub: '解锁 GR IV Monochrome 的影像控制风格', monoLine: '黑白预设  ·  解锁 GR IV Monochrome 的影像控制风格',
@@ -249,6 +250,7 @@ const zh = {
   tIcFBatteryB: '照相机以百分比测量电池电量，但仅显示电量格；电量降至约一半前，电量格一直保持满格。开启后，拍摄和重播画面中的电池图标以 10% 为一档显示电量（20% 为黄色，10% 为红色）；仅在电量明显变化时更新数字。电量低于 5% 或使用 USB 供电时，显示照相机原有图标。',
   tIcFGrainB: '设定影像控制的[颗粒效果]所使用的颗粒。原厂：使用照相机原有的颗粒。优化（照相机固件 1.20 / 1.21）：使用 GR Mod 的胶片颗粒，仅改变明暗，不改变颜色；叠加多种大小的柔和颗粒，中间调效果最明显，天空、肤色和深暗部效果较弱；每张照片的浓度自动设定。此时[颗粒效果]仅可开启或关闭，不再使用原厂强度和大小；[颗粒感单色]风格仍使用原厂颗粒。仅作用于 JPEG。',
   tIcFHdrB: '在 JPEG 中写入 HDR 增益图，在支持 HDR 的显示屏上查看时，高光部分更亮。可在[拍摄菜单] › [HDR]中开启或关闭。',
+  tIcFHlgB: '在 Cinema 之后新增一个名为 HLG 的影像控制风格（占用 20 个新增槽位中的 1 个，可在“菜单顺序”中调整位置或隐藏）。使用该风格拍摄时，照相机以 Rec.2020 色域和 BT.2100 HLG 曲线处理并写入 HLG ICC 配置文件，直出原生 HDR JPEG；在支持 HDR 的显示屏上查看可呈现高亮动态范围（相机屏幕及不支持色彩管理的软件上预览对比度会偏平，属 HLG 特性）。可与[HDR 增益图]同时开启：其他风格写入增益图，HLG 风格保持原生 HLG JPEG。实验性功能，支持 GR IV 1.11 / 1.20 / 1.21。',
   tIcFPreviewB: '照相机固件 1.20 及以上：在[拍摄菜单] › [曝光设定] › [曝光预览]或 ADJ 中，选择实时显示是否随曝光设定改变亮度（开启 / 直闪模式时关闭 / 始终关闭）。',
  
   tGridB: '自定义 3x3 和 4x4 网格中显示的线，每条线均可单独开启或关闭，3x3 网格还可添加中线和对角线。照相机固件 1.20 / 1.21：[网格线种类]中保留原厂的 9网格和 16网格，并增加[自定义9网格]和[自定义16网格]。固件 1.11：照相机的 3x3 和 4x4 直接使用自定义线。在任意长宽比（包括 1:1、4:3、16:9 和新增长宽比）下，网格线均显示在照片范围内。',
@@ -542,6 +544,7 @@ const en: typeof zh = {
   halationAllLine: 'Halation  ·  every look (strength and colour set in the camera\'s parameters)', haloAllSub: 'Adds a Halation option to the looks\' settings in Image Control', haloAllNeedsExtra: 'Needs at least one added slot',
   photoFitTitle: 'Fit LUTs to real photos', photoFitSub: 'Fits .cube presets with the colours of real photos as well (sky, greys, skin), for a closer match to the LUT; kept only when it comes out closer. About 10 s more per LUT. Applies to .cube presets imported from now on.',
   navHdr: 'HDR gain map', hdrSub: 'Writes an HDR gain map into the JPEGs, so the highlights show brighter on HDR screens', hdrLine: 'HDR gain map  ·  in the JPEGs (switched in Shooting › HDR)',
+  navHlg: 'HLG Photo (Experimental)', hlgSub: 'Adds an HLG Image Control look that shoots BT.2100 HLG HDR JPEGs straight out of camera (uses 1 added slot)', hlgLine: 'HLG Photo  ·  adds an HLG look for native BT.2100 HLG JPEGs (uses 1 added slot)', hlgNeedSlot: 'All {n} added slots are in use; free 1 slot before enabling HLG Photo',
   navFlash: 'Flash enhancements', flashSub: 'Direct Flash: when the flash fires at a fixed power, the camera sets the exposure from the focus distance and the flash\'s guide number you enter.',
   flashPlusSub: 'Direct Flash (fixed power, exposure from the focus distance and guide number) + flash TTL (pre-flash metering for a GF-2 in the two red-eye flash modes).', flashLine: 'Direct Flash  ·  a fifth Flash Mode (fixed power, exposure from the focus distance)',
   navMono: 'B&W presets', monoSub: 'Unlock the looks of the GR IV Monochrome', monoLine: 'B&W presets  ·  the looks of the GR IV Monochrome unlocked',
@@ -565,6 +568,7 @@ const en: typeof zh = {
   tIcFBatteryB: 'The camera measures the charge in percent but shows only bars, which stay full until the battery is about half empty. With this on, the battery icon on the shooting and playback screens shows the charge in steps of 10% (yellow at 20%, red at 10%); the number changes only when the charge clearly moves. Below 5% and on USB power the camera shows its own icons.',
   tIcFGrainB: 'Which grain Image Control\'s Grain Effect adds. Camera: the camera\'s own grain. Optimized (camera firmware 1.20 / 1.21): GR Mod\'s film grain, on the brightness only and never the colours, soft grain of a few sizes, strongest in the midtones and fading out in sky, skin and deep shadows; its strength is set for each photo. Grain Effect is then on / off only, the camera\'s Strength and Size are no longer used; the Grainy Monochrome look keeps the camera\'s grain. JPEG only.',
   tIcFHdrB: 'Writes an HDR gain map into the JPEGs, so the highlights show brighter on HDR screens. Switched on and off in the camera under Shooting › HDR.',
+  tIcFHlgB: 'Adds an Image Control look named HLG after the Cinema looks (counts as 1 of the 20 added slots, and can be reordered or hidden in Menu order). Photos shot with this look use Rec.2020 colour and a BT.2100 HLG tone curve with a BT.2100 HLG ICC profile embedded in the JPEG, so HDR displays render full HLG highlights (camera LCD playback and non-colour-managed viewers show a flatter SDR preview). Works together with HDR gain map: other looks get a gain map while HLG stays a native HLG JPEG. Experimental feature for GR IV 1.11 / 1.20 / 1.21.',
   tIcFPreviewB: 'Camera firmware 1.20 and later: choose under Shooting › Exposure Settings › Exposure Preview or on the ADJ lever whether the live view gets brighter and darker with the exposure set (On / Off in Direct Flash / Always Off).',
  
   tGridB: 'Design which lines a 3x3 and a 4x4 grid draw, each line on or off; the 3x3 grid can also have center lines and diagonals. Camera firmware 1.20 / 1.21: the camera\'s 3x3 and 4x4 stay in its Grid Style list, followed by Custom 3x3 Grid and Custom 4x4 Grid. Firmware 1.11: the camera\'s 3x3 and 4x4 draw your lines. In every aspect ratio (1:1, 4:3, 16:9 and added ones) the lines stay in the photo area.',
