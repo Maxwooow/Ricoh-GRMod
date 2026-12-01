@@ -37,3 +37,7 @@ export {
   ADJ_EXTRA_BYTE, ADJ_EXTRA_OBJECT_OFFSET, ADJ_FRAMES, ADJ_ICONS, ADJ_LIST_ID, ADJ_MENU_ID, ADJ_OBJECT, ADJ_PITCH, ADJ_SLOTS_MAX, ADJ_SLOTS_MIN, ADJ_STATE, ADJ_TEXT_ID,
   adjFrameX, adjLayoutStride, adjPitch, adjViewTable, installAdjSlots, settingName,
 } from './adjslots';
+export {
+  HLG_APP2_DATA, HLG_APP2_GROWTH, HLG_HOOK_SITE, HLG_ICC, HLG_MATRIX_Q13, HLG_REWRITE_CALL, HLG_SETUP_APPN_INFO, HLG_SLOT_NAME, HLG_WRITE_CALL,
+  buildHlgCurve, drawHlgIcon, hlgSlotSpec, installHlgHook,
+} from './hlg';

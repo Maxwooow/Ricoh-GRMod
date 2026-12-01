@@ -45,6 +45,7 @@ import { assembleWords, branchTarget } from './arm';
 import { Patch, expectWord, u16le, u32le } from './build';
 import { HDRGAIN_CODE, HDRGAIN_CODE_LENGTH } from './hdrgain-code';
 import { JPEG_EXECUTE } from './datestamp';
+import { FRAME_LOOK } from './lookstash';
 import { adr } from '../target';
 
 /** The look of the gain map. */
@@ -247,7 +248,7 @@ export const HDR_CTX_MAGIC = 0x31524448;
  * its entry, so it runs after them and after the encoder). `diag`: test builds, the APP15
  * diagnostics segment. Returns the module's address.
  */
-export function installHdrGainMap(patch: Patch, diag = false): number {
+export function installHdrGainMap(patch: Patch, diag = false, hlgStyle?: number): number {
   expectWord(patch, SLOT_INFO, GET_BLOCK_INFO);
   expectWord(patch, SLOT_COUNT, GET_BLOCK_COUNT);
   expectWord(patch, GET_BLOCK_COUNT, 0xe3a00002); // mov r0, #2
@@ -293,6 +294,34 @@ export function installHdrGainMap(patch: Patch, diag = false): number {
     ? `movw r4, #${lo(HDR_COUNTERS)}; movt r4, #${hi(HDR_COUNTERS)}
        ldr ${reg}, [r4, #${offset}]; add ${reg}, ${reg}, #${add}; str ${reg}, [r4, #${offset}]`
     : '';
+  const hlgSkipEncode = hlgStyle !== undefined
+    ? `movw r2, #${lo(FRAME_LOOK)}; movt r2, #${hi(FRAME_LOOK)}; ldr r2, [r2]
+       tst r2, #0x10000; beq hlg_go
+       uxtb r2, r2; cmp r2, #${hlgStyle}; beq off
+       hlg_go:`
+    : '';
+  const hlgCheckWriter = (hitAsm: string): string => hlgStyle !== undefined
+    ? `cmp r0, #0x40000000; blo hlg_miss
+       cmp r0, #0xc0000000; bhs hlg_miss
+       ldr r2, [r0, #0x58]
+       cmp r2, #0x40000000; blo hlg_miss
+       cmp r2, #0xc0000000; bhs hlg_miss
+       ldr r3, [r0, #0x5c]
+       cmp r3, #0x240; blo hlg_miss
+       cmp r3, #0x20000; bhi hlg_miss
+       add r2, r2, r3
+       sub r2, r2, #0x240
+       ldrb r3, [r2, #0]; cmp r3, #0xff; bne hlg_miss
+       ldrb r3, [r2, #1]; cmp r3, #0xe2; bne hlg_miss
+       ldrb r3, [r2, #2]; cmp r3, #0x02; bne hlg_miss
+       ldrb r3, [r2, #3]; cmp r3, #0x40; bne hlg_miss
+       ldrb r3, [r2, #4]; cmp r3, #0x49; bne hlg_miss
+       ldrb r3, [r2, #5]; cmp r3, #0x43; bne hlg_miss
+       ldrb r3, [r2, #6]; cmp r3, #0x43; bne hlg_miss
+       ldrb r3, [r2, #7]; cmp r3, #0x5f; bne hlg_miss
+       ${hitAsm}
+       hlg_miss:`
+    : '';
   const wrap = patch.append((a) => assembleWords(
     `push {r0, r1, r4, lr}
      ${cnt('ip', 0, 1)}
@@ -301,6 +330,7 @@ export function installHdrGainMap(patch: Patch, diag = false): number {
      str r0, [sp]
      movw r2, #${lo(HDR_SWITCH_BYTE)}; movt r2, #${hi(HDR_SWITCH_BYTE)}
      ldrb r2, [r2]; tst r2, #1; bne off
+     ${hlgSkipEncode}
      ldr r2, [sp, #4]
      ldr r2, [r2, #8]
      movw r0, #${lo(ctx)}; movt r0, #${hi(ctx)}
@@ -310,6 +340,7 @@ export function installHdrGainMap(patch: Patch, diag = false): number {
   const countStub = patch.append((a) => assembleWords(
     `push {r4, lr}
      ${cnt('r1', 4, 1)}
+     ${hlgCheckWriter('mov r0, #2; pop {r4, pc}')}
      mov r2, r0
      movw r0, #${lo(ctx)}; movt r0, #${hi(ctx)}
      mov r1, #${OP_COUNT}
@@ -318,6 +349,7 @@ export function installHdrGainMap(patch: Patch, diag = false): number {
   const infoStub = patch.append((a) => assembleWords(
     `push {r0, r1, r4, lr}
      ${cnt('ip', 4, 0x10000)}
+     ${hlgCheckWriter(`pop {r0, r1, r4, lr}; b #${GET_BLOCK_INFO}`)}
      mov r3, r1
      mov r2, r0
      movw r0, #${lo(ctx)}; movt r0, #${hi(ctx)}
