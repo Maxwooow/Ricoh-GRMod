@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { loadFirmwareFile, outputFirmware, setPage, useStore, filmCountChoosable, lookOrderAvailable } from '../store';
 import { isFirmware } from './files';
 import { PreviewPane } from './preview';
-import { ExtraSlotCard, ExtrasHead, FilmCountHead, SlotCard } from './slot-cards';
+import { ExtraSlotCard, ExtrasHead, FilmCountHead, PhotoFitHead, SlotCard } from './slot-cards';
 import { LookOrderView, reducedMotion } from './look-order';
 
 /** The slot cards on the left, the preview on the right (the additions have a page of their own). */
@@ -24,6 +24,7 @@ function IcBody() {
         : (
         <div className="cards">
         <SlotCard id="CY" /><SlotCard id="CG" />
+        <PhotoFitHead />
         <ExtrasHead />
         {extras.map((x, i) => <ExtraSlotCard key={x.key} x={x} index={i} />)}
       </div>

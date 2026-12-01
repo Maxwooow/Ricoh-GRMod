@@ -47,6 +47,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   store = await import('../src/store');
+  store.setPhotoFit(false); // the photo fit of .cube imports (PR #42) has its own tests (photo-fit-ui.test.mjs)
   await store.adoptFirmware('fwdc248b.bin', '1.11', new Uint8Array([1]));
 }, 60000);
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

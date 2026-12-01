@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { EXTRA_NAME_MAX, MAX_EXTRA_SLOTS } from '@grmod/core';
 import type { SlotId } from '@grmod/core';
-import { DropZone, FileButton, Ico, IconCanvas, Prop, Segmented, Select } from '../components';
+import { DropZone, FileButton, Ico, IconCanvas, Prop, Segmented, Select, Switch } from '../components';
 import { isMobile } from '../host';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
-import { loadIconImage, loadPresetFile, nameProblem, exportSlotCubeFile, removePreset, setActiveSlot, setIcon, setName, useStore, extraName, extraNameProblem, extraProblem, halationOf, removeExtraSlot, setExtraCount, setExtraName, setHalation, filmCountChoosable, removeFilm, setFilmCount, duplicateExtraProblem, duplicateExtraSlot, loadPresetFiles, halationAllOffered } from '../store';
+import { loadIconImage, loadPresetFile, nameProblem, exportSlotCubeFile, removePreset, setActiveSlot, setIcon, setName, useStore, extraName, extraNameProblem, extraProblem, halationOf, removeExtraSlot, setExtraCount, setExtraName, setHalation, filmCountChoosable, removeFilm, setFilmCount, duplicateExtraProblem, duplicateExtraSlot, loadPresetFiles, halationAllOffered, setPhotoFit } from '../store';
 import type { ExtraSlot, SlotKey } from '../store';
 import { isPreset } from './files';
 
@@ -114,6 +114,23 @@ export function ExtrasHead() {
         </div>
       </div>
       <div className="extras-count"><Select variant="box" value={String(n)} onChange={(v) => setExtraCount(Number(v))} options={options} label={t('extraTitle')} /></div>
+    </div>
+  );
+}
+
+/** GR IV: whether .cube presets imported from now on also fit with real photo colours (PR #42; on by default on the desktop). */
+export function PhotoFitHead() {
+  const on = useStore((s) => s.photoFit);
+  return (
+    <div className="card extras-head" data-tour="ic-photofit">
+      <div className="extras-row">
+        <span className="page-icon soft-ico">{Ico.image}</span>
+        <div className="soft-text">
+          <b>{t('photoFitTitle')}</b>
+          <span className="muted small">{t('photoFitSub')}</span>
+        </div>
+      </div>
+      <div className="extras-count"><Switch checked={on} onChange={setPhotoFit} label={t('photoFitTitle')} /></div>
     </div>
   );
 }

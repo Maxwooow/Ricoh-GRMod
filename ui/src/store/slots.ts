@@ -1,7 +1,8 @@
 import { MAX_EXTRA_SLOTS } from '@grmod/core';
 import type { FirmwareInfo, LangCode, SlotId } from '@grmod/core';
+import type { PresetResult } from '@grmod/core';
 import { engine, EngineError } from '../engine';
-import { host } from '../host';
+import { host, sha256Hex } from '../host';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
 import { ensureIconFont, imageIcon, loadBitmap, textIcon } from '../pixels';
@@ -23,25 +24,65 @@ let presetRun = 0;
 export function nextPresetRun(): number { return ++presetRun; }
 /**
  * The fitting options a slot's conversion runs with: GR IV added slots also try hue sectors (the
- * conversion keeps them only when they come out closer). Shared by runPreset and the preset library's
+ * conversion keeps them only when they come out closer), and a GR IV .cube imported with the photo fit
+ * (`photoFit`, PR #42) also fits with real picture colours. Shared by runPreset and the preset library's
  * compatibility check, so the two cannot disagree.
  */
-export function fitOptions(id: SlotKey): { hue?: boolean } {
-  return isExtra(id) && state.info?.family !== 'gr3x' ? { hue: true } : {};
+export function fitOptions(id: SlotKey, photoFit = false): { hue?: boolean; photoFit?: boolean } {
+  const gr4 = state.info?.family !== 'gr3x';
+  return { ...(isExtra(id) && gr4 ? { hue: true } : {}), ...(photoFit && state.info?.family === 'gr4' ? { photoFit: true } : {}) };
 }
-export async function runPreset(id: SlotKey, fileName: string, kind: 'xmp' | 'cube', text: string): Promise<void> {
-  patchSlot(id, { preset: { fileName, kind, text, busy: !!state.info?.capabilities.presets } });
+/** Whether a preset imported now gets the photo fit: a GR IV .cube with the switch on (`state.photoFit`). */
+export function photoFitWanted(kind: 'xmp' | 'cube', s: State = state): boolean {
+  return kind === 'cube' && s.info?.family === 'gr4' && s.photoFit;
+}
+/** GR IV: the photo fit for .cube presets imported from now on (those already imported keep how they were fitted). */
+export function setPhotoFit(photoFit: boolean): void {
+  set({ photoFit }); scheduleSave();
+}
+
+const TYPED: Record<string, new (a: number[]) => ArrayLike<number>> = { Int16Array, Uint16Array, Float64Array, Float32Array, Uint8Array } as never;
+/** A fit result as JSON; typed arrays are tagged `{ __ta, data }` so that reading it back gives the same arrays. */
+export function packFit(r: PresetResult): string {
+  return JSON.stringify(r, (_k, v) => (ArrayBuffer.isView(v) ? { __ta: v.constructor.name, data: Array.from(v as unknown as ArrayLike<number>) } : v));
+}
+export function unpackFit(text: string): PresetResult | undefined {
+  try {
+    const r = JSON.parse(text, (_k, v) => (v && typeof v === 'object' && typeof v.__ta === 'string' && TYPED[v.__ta] && Array.isArray(v.data) ? Reflect.construct(TYPED[v.__ta] as never, [v.data]) : v));
+    return r && Array.isArray(r.curves) && r.matrixQ13 && r.params ? r as PresetResult : undefined;
+  } catch { return undefined; }
+}
+/** Bumped when the photo fit changes, so that kept results of an older fit are not used. */
+const PHOTO_FIT_VERSION = 1;
+/**
+ * A photo fit takes several times as long as the default one (several fits), so its result is kept in the
+ * host store under the LUT, the options and the firmware (`fit-` and 60 hex digits: store keys are at most
+ * 64 characters) and reused when the project is opened again. Null without a store.
+ */
+async function photoFitKey(text: string, kind: 'xmp' | 'cube', options: object): Promise<string | null> {
+  if (!host.available || !state.info) return null;
+  try { return 'fit-' + (await sha256Hex(new TextEncoder().encode(JSON.stringify([PHOTO_FIT_VERSION, state.info.sha256, kind, options, text])))).slice(0, 60); } catch { return null; }
+}
+/** `photoFit`: fit a .cube with the photo fit (how the preset was imported; GR IV only). */
+export async function runPreset(id: SlotKey, fileName: string, kind: 'xmp' | 'cube', text: string, photoFit = false): Promise<void> {
+  const pf = photoFit && kind === 'cube';
+  const flag = pf ? { photoFit: true } : {};
+  patchSlot(id, { preset: { fileName, kind, text, busy: !!state.info?.capabilities.presets, ...flag } });
   if (!state.info?.capabilities.presets) return;
   const run = ++presetRun;
   presetRuns.set(id, run);
   try {
-    const result = await engine.convert(kind, text, fitOptions(id));
+    const options = fitOptions(id, pf);
+    const key = options.photoFit ? await photoFitKey(text, kind, options) : null;
+    const kept = key ? await host.storeGet(key).then((b) => (b ? unpackFit(new TextDecoder().decode(b)) : undefined), () => undefined) : undefined;
+    const result = kept ?? await engine.convert(kind, text, options);
+    if (key && !kept) void host.storeSet(key, packFit(result)).catch(() => undefined);
     if (presetRuns.get(id) !== run || slotOf(id)?.preset?.text !== text) return; // replaced, removed or converted again meanwhile
-    patchSlot(id, { preset: { fileName, kind, text, busy: false, result } });
+    patchSlot(id, { preset: { fileName, kind, text, busy: false, result, ...flag } });
   } catch (e) {
     if (presetRuns.get(id) !== run || slotOf(id)?.preset?.text !== text) return;
     const code = e instanceof EngineError ? e.code : '';
-    patchSlot(id, { preset: { fileName, kind, text, busy: false, error: PRESET_ERRORS[code] ? t(PRESET_ERRORS[code]) : t('errNotXmp') } });
+    patchSlot(id, { preset: { fileName, kind, text, busy: false, error: PRESET_ERRORS[code] ? t(PRESET_ERRORS[code]) : t('errNotXmp'), ...flag } });
   }
 }
 /** Text of a preset file whatever its encoding: UTF-8, UTF-16 (with or without BOM) or GB18030. */
@@ -62,7 +103,7 @@ export async function loadPresetFile(id: SlotKey, file: File): Promise<void> {
   const kind: 'xmp' | 'cube' = lower.endsWith('.cube') ? 'cube' : lower.endsWith('.xmp') ? 'xmp' : /LUT_(3D|1D)_SIZE/i.test(text) ? 'cube' : 'xmp';
   setActiveSlot(id);
   if (host.available) await host.storeSet(presetKey(id), text).catch(() => undefined);
-  await runPreset(id, file.name, kind, text);
+  await runPreset(id, file.name, kind, text, photoFitWanted(kind));
   scheduleSave();
 }
 export function removePreset(id: SlotKey): void {

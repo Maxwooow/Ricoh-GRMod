@@ -43,6 +43,7 @@ beforeEach(async () => {
   mocks.engine.open.mockResolvedValue(gr4());
   vi.stubGlobal('document', { hidden: true });
   store = await import('../src/store');
+  store.setPhotoFit(false); // the photo fit of .cube imports (PR #42) has its own tests (photo-fit-ui.test.mjs)
   await store.adoptFirmware('fwdc248b.bin', '1.11', new Uint8Array([1]));
   await store.loadPresetFile('CY', file('warm.cube', 'LUT_3D_SIZE 2 warm'));
   mocks.engine.convert.mockClear();
