@@ -220,7 +220,12 @@ describe('HLG Photo UI store & integration', () => {
     store.setHlgPhoto(true);
     store.setWbPerLook(true);
     store.set({ halationAll: true });
-    await store.outputFirmware({ kind: 'folder' });
+    // A folder export asks the build summary first (#70): answer it.
+    const out = store.outputFirmware({ kind: 'folder' });
+    await flush();
+    expect(store.getState().confirm).toBeTruthy();
+    store.answerConfirm(true);
+    await out;
     await flush();
 
     expect(mocks.engine.build).toHaveBeenCalledTimes(1);
