@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Français: the interface texts (i18n.ts), with the camera's menu names as its French texts give them.
+// Français: the interface texts (i18n.ts), with the camera's own menu names (its French texts).
 import type { Dict } from '../i18n';
 
 export const fr: Dict = {
@@ -240,7 +240,7 @@ export const fr: Dict = {
   tIcFAdjB: 'Porte le nombre d’éléments du levier ADJ au nombre choisi ; ce que fait chacun se règle dans l’appareil sous Réglages personnalisés › Réglage du mode ADJ.',
   tIcFBrightB: 'Avec le Réglage de la vue en extérieur de l’appareil sur Auto, l’écran est plus lumineux sous une lumière d’intérieur : Plus clair un peu, Le plus clair davantage ; la luminosité maximale reste inchangée.',
   // Android
-  pushCamera: 'Envoyer à l’appareil', saveToPhone: 'Enregistrer sur l’appareil mobile', pushStock: 'Envoyer le firmware d’origine à l’appareil', saveStock: 'Enregistrer le firmware d’origine sur l’appareil mobile', savedTo: 'Enregistré dans {p}',
+  pushCamera: 'Envoyer à l’appareil', saveToPhone: 'Enregistrer', pushStock: 'Envoyer le firmware d’origine à l’appareil', saveStock: 'Enregistrer le firmware d’origine sur l’appareil mobile', savedTo: 'Enregistré dans {p}',
   pushTitle: 'Envoyer à l’appareil', pushFind: 'Chercher des appareils', pushFinding: 'Recherche d’appareils…', pushRescan: 'Chercher de nouveau',
   pushNoCam: 'Aucun appareil trouvé. Est-il allumé ? Le Bluetooth est-il activé ? GR WORLD est-il fermé ?', pushPaired: 'Associé', pushUnpaired: 'Non associé : mettez l’appareil en mode d’association',
   pushFirstPair: 'La première fois avec cet appareil mobile, mettez l’appareil photo en mode d’association Bluetooth (comme pour associer GR WORLD).',
