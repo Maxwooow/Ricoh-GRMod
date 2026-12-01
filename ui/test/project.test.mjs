@@ -172,7 +172,7 @@ describe('every option the project saves is in the file', () => {
     const keys = Object.keys(store.projectDocuments().doc);
     for (const k of OPTIONS) expect(keys, k).toContain(k);
     const rest = keys.filter((k) => !OPTIONS.includes(k)).sort();
-    expect(rest).toEqual(['afDistance', 'compareWith', 'dimLightAf', 'extras', 'fwName', 'haloColour', 'haloPreview', 'halationAll', 'handheldNight', 'hlgPhoto', 'lockProtect', 'lookMenu', 'customsFirst', 'photoFit', 'subjectAf', 'theme', 'wbPerLook', 'lang', 'langAuto', 'lookHidden', 'lookHidden3', 'lookOrder', 'lookOrder3', 'model', 'page', 'previewMode', 'ratioBackdrop', 'ratios', 'showAll', 'slots', 'toursV', 'tours', 'uiLang', 'v', 'wall'].sort());
+    expect(rest).toEqual(['afDistance', 'appearance', 'compareWith', 'dimLightAf', 'extras', 'fwName', 'haloColour', 'haloPreview', 'halationAll', 'handheldNight', 'hlgPhoto', 'lockProtect', 'lookMenu', 'customsFirst', 'photoFit', 'subjectAf', 'theme', 'wbPerLook', 'lang', 'langAuto', 'lookHidden', 'lookHidden3', 'lookOrder', 'lookOrder3', 'model', 'page', 'previewMode', 'ratioBackdrop', 'ratios', 'showAll', 'slots', 'toursV', 'tours', 'uiLang', 'v', 'wall'].sort());
   });
   it('a project with every option set survives export, import into an empty store and a save, key for key', async () => {
     const doc = await nonDefaultDoc();
