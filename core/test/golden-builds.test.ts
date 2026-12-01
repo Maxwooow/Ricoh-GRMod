@@ -77,6 +77,8 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
     ['custom grid', () => [[], [], [], { customGrid: grid }]],
     ['live-view shade', () => [[], testRatios(eng), [], { ratioShade: true }]],
     ['live-view shade (light), custom grid, battery percentage, everything', () => [[], testRatios(eng), [], { ...all, ratioShade: true, ratioShadeTone: 'light', customGrid: grid, batteryPercent: true }]],
+    ['HLG photo', () => [[], [], [], { hlgPhoto: true }]],
+    ['HLG photo with HDR gain map and added slot', () => [[], [], [], { hlgPhoto: true, hdrGainMap: true, extraSlots: [slot('A1')] }]],
     ...(eng.info.features.modernTheme ? themeRecipes() : []),
   ];
 

@@ -1,7 +1,7 @@
 {
  "gr4-1.11": {
   "version": "1.11",
-  "info": "aca97b9928bf6764b15743449309ebf21c7b40625807faf6722e9e29a1995892",
+  "info": "498dd85f571a7db6deae25b489a064875bec01d7e6ce1ce75e5de41b4f9ef87e",
   "ratios": "6e8de8e2edd17955e2a1dfdf7645ecc51b2ae5f3ed7e84c820bbbbadee407668",
   "ratios / inspect": "35389f97b141f15c28bd27d0b228136222b544d1bbff0a87cd77dab798b0f208",
   "ratios, no guard": "e5bbb0ffd5850dfff04a65e0599e4e747c7e533320043ddec50a073a5e351bc6",
@@ -52,11 +52,15 @@
   "live-view shade": "b059178ed51ca4ac9105c65a5d45bb92214419e28947299fb9c42ee8a26039bb",
   "live-view shade / inspect": "e7be4344716942644864f5fd58f362bb9e7d4c0c59d3414b8073bb682bc14313",
   "live-view shade (light), custom grid, battery percentage, everything": "44b4133524f367b4c1334a6eda2492fd38831960171654364c01d3f279a70f77",
-  "live-view shade (light), custom grid, battery percentage, everything / inspect": "67f4dd828a9a916266790ec40fe6f8ace6447c2a02d2f16528c9c34d8a528d14"
+  "live-view shade (light), custom grid, battery percentage, everything / inspect": "67f4dd828a9a916266790ec40fe6f8ace6447c2a02d2f16528c9c34d8a528d14",
+  "HLG photo": "386200527a7c47953d16f1ca9586cb2700d4b98bc19e240fbc2fbeacbef74125",
+  "HLG photo / inspect": "95a312e3027d25ed6b46c6779502ed85d040c9b48d07815951716a9c689fea59",
+  "HLG photo with HDR gain map and added slot": "af14b4f4b3012a0a85b277e499e342d3baabc7b0e33d002f74aa0ec49e38fb48",
+  "HLG photo with HDR gain map and added slot / inspect": "0f5391bc06e91c8443de8d761a6276b5d8a0c6beccbe1d401d33a0b70bd8cb90"
  },
  "gr4-1.20": {
   "version": "1.20",
-  "info": "7a49edfa1e9c5a3232650ddde7ef87183da0fd1a78a87f34947cf00529c08043",
+  "info": "b4f1bd4db3d510e5b4b5b2a5945ab5810b9ecd43fefdd98e9798c248102b032b",
   "ratios": "0fa42ac943f23dba78dde02aff2bbd5d559f84663daa6dc7bd774a3e89ab1a6c",
   "ratios / inspect": "8841640a4e7d9d6e496b87416e82e387822f10c6af9a11c981baad6dfc619000",
   "ratios, no guard": "ddf4d9acf7f3ef258055f33f9ac984979bf6ed102d52a749209dd8829f5fba63",
@@ -110,6 +114,10 @@
   "live-view shade / inspect": "8841640a4e7d9d6e496b87416e82e387822f10c6af9a11c981baad6dfc619000",
   "live-view shade (light), custom grid, battery percentage, everything": "c34d91d1421f4750a9650be34c5a896f829db3d103220654c206013eea0751c3",
   "live-view shade (light), custom grid, battery percentage, everything / inspect": "33f6af49d142621f30d6a8af2ef7702b848ebd761c3d2c7f41a24fc79b7df252",
+  "HLG photo": "93a7db6c2c38f117b36c6b34976bcd48fc584d4f9ae4747001f5f284f34534e2",
+  "HLG photo / inspect": "031a8a41a7ebbb371a39ea2a5534635db70a7b6d2edc09d2ad31f86e06eda232",
+  "HLG photo with HDR gain map and added slot": "39a26599d38b61ab29f77323b8b65b3e72922eae7e2e51bfebe596800252e14b",
+  "HLG photo with HDR gain map and added slot / inspect": "2493989e50035cd23ba8624a43de34520a1de567651f87fa433e6c966c32566b",
   "Modern theme": "ca556533a6e76980ed179204a5ea9e7d489b97ff90bd2d0e339eedb3dc57124c",
   "Modern theme / inspect": "1768e443b87ff386530d7e3587dbfe552d1da4f277c90aa43b8263724e2ef484",
   "Modern theme with every addition but ADJ slots 6-8": "c088a54e29a4f812ebc1009f72505318d8934575fe2c46f8e98e69fd643316dc",
@@ -117,7 +125,7 @@
  },
  "gr4-1.21": {
   "version": "1.21",
-  "info": "52b697b0d1cff2eacfe671cfc2f675543b011868874f398f4a95e7a367780052",
+  "info": "4199c4a37c30cbbdc9f8c6bf000013c6527321db7121dbc7c2f014c0a1fd2f49",
   "ratios": "f0acb0a531b5f2c02613f7bfe149d941ef61e8963965be63eaef44a5105d9788",
   "ratios / inspect": "7687063cb661e13fc9094e5c75bff79dd54e01bad7952a04dc23fd85d44727e3",
   "ratios, no guard": "124557659cc82458dd7da34311c596cdbb85797f33a2595521d395c4d5b8168b",
@@ -171,6 +179,10 @@
   "live-view shade / inspect": "7687063cb661e13fc9094e5c75bff79dd54e01bad7952a04dc23fd85d44727e3",
   "live-view shade (light), custom grid, battery percentage, everything": "91ff0478efd5df362847b4bd075110cd9ee4a7dc0a040991f64670021a567e35",
   "live-view shade (light), custom grid, battery percentage, everything / inspect": "40a084b5fb7813ae15d200e51704aedefed0bff873c317a879c6312b1215bd08",
+  "HLG photo": "f9fad148e6eb1edf58e638ee46c0f512f30b6d2b800ad8a038cb44f7bd6623d1",
+  "HLG photo / inspect": "c226e87731bb1f9bcf5f196871b0bee14918d7f6f008570697224550bdf92ac1",
+  "HLG photo with HDR gain map and added slot": "b2a2e975596ac8d8df6401993c32c5212889f43cba52deff962908adb2090e4d",
+  "HLG photo with HDR gain map and added slot / inspect": "2de59103431e7114fc22c0f3bd56da8c20003e05eb2855c99920d353884578e0",
   "Modern theme": "dea05631e243c56c729f1495f15b2248714a6de40aeb8e1203bc6cacf89013af",
   "Modern theme / inspect": "4b732f3bd39b57a36d197c9881b4bc59dd3e1ec1157bf26f3fddf48c53a0dd0d",
   "Modern theme with every addition but ADJ slots 6-8": "2daf637f239debcea2e90a4d11fe7c93575b9fdd5bee0638a13f9f62b780615f",
