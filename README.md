@@ -42,6 +42,7 @@ Use only firmware intended for your camera model and a base version listed above
 ## Features
 
 - **Image Control presets:** add your own looks from `.cube` LUTs or `.xmp` profiles, adjust their parameters, and reorder or hide looks in the camera menu.
+  On the GR IV, a `.cube` is fitted with real photo colours as well (skies, greys, skin) whenever that comes out closer to the LUT; in the phone app this is a switch, off by default.
 - **Aspect ratios:** add custom ratios alongside the camera's factory options; on the GR IV (firmware 1.11, 1.20 and 1.21) the live view can also show the whole frame with the outside darkened (on 1.20 / 1.21 how bright is chosen in the camera menu Matte Brightness: black, 75 %, 50 %, 25 % or none; movie mode shows the plain picture).
 - **Power-off images:** add your own End Screen pictures and choose between them in the camera.
 - **Soft focus and halation:** create softer images and red or white highlight effects; on GR IV 1.20 / 1.21 halation can be set for every look, the camera's own included (with at least one added slot).
@@ -49,6 +50,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Monochrome looks:** use supported GR IV Monochrome looks on colour GR IV models.
 - **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes.
 - **HDR gain maps:** create JPEGs with brighter highlights on compatible HDR displays.
+- **HLG photo (experimental):** an added Image Control look named HLG writes BT.2100 HLG JPEGs (Rec.2020 and the HLG curve, with its ICC profile) for HDR displays, on the GR IV (firmware 1.11, 1.20 and 1.21); it takes one added slot, and the picture looks flat on the camera's screen. Contributed by cqkking, with ZephrFish's port.
 - **More ADJ options:** add ADJ lever slots on supported GR IV firmware.
 - **Battery percentage:** show the charge as a number in steps of 10 % instead of bars, on the GR IV (firmware 1.11, 1.20 and 1.21).
 - **Exposure preview and display options:** access additional preview and automatic screen-brightness settings on supported GR IV firmware.
@@ -79,7 +81,7 @@ Features vary by camera model and firmware version. The app only offers options 
 
 - **Preset library:** keep your own `.xmp` / `.cube` looks outside the project, then search, rename and put them on any slot; import several presets at once, duplicate an added slot, or export a slot's look as a 33-point `.cube` for Lightroom, Resolve or Photoshop.
 - **Preview:** see a look on a sample or your own photo, and compare two slots side by side.
-- **Safety checks:** a summary of what a build contains before it goes to a card, the camera or a phone, a check that the card has room before anything is moved, undo for deleted slots, ratios and power-off pictures, and inspecting a firmware file or comparing two.
+- **Safety checks:** a summary of what a build contains before it goes to a card, the camera, a phone or a folder, plain-language hints when something fails, a check that the card has room before anything is moved, undo for deleted slots, ratios and power-off pictures, and inspecting a firmware file or comparing two.
 - **Languages and appearance:** English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, German and French; light, dark or following the system.
 
 ## Quick start
