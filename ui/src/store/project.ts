@@ -12,7 +12,11 @@
  *   order but lose every preset and picture, so the export lists the store and takes those prefixes.
  *   All files are base64 (presets are text, pictures binary; one encoding keeps the reader simple).
  *   The official firmware (`firmware-*.bin`), the build history and the update settings are left
- *   out: the first is Ricoh's and large, the rest belong to this computer.
+ *   out: the first is Ricoh's and large, the rest belong to this computer. Also out on purpose: `fit-*`
+ *   (the photo-fit cache, regenerated from the preset and the firmware the next time it is wanted) and
+ *   `library.json` / `library-*` (the preset library, shared by every project and kept in the data folder).
+ *   PROJECT_FILE_RE matches every key presetKey() makes (`preset-<id>`, `gr3-preset-<id>`, with the added
+ *   slots' `x-<id>`), the `wall-*` pictures and `preview.jpg`; project.test.mjs checks both lists.
  *   The two documents come from families.ts projectDocuments(), the same builder saveProject() writes
  *   with, so an option added to the saved work (the movie switches of 0.9, whatever comes next) is
  *   exported without anyone touching this file. Import writes new files first, the docs next and
@@ -54,7 +58,7 @@ import type { FamilyDoc } from './families';
 export const PROJECT_FORMAT = 'grmod-project';
 export const PROJECT_FORMAT_VERSION = 1;
 /** The store keys that are part of a project: the presets, the power-off pictures and the preview photo. */
-const PROJECT_FILE_RE = /^(preset-|gr3-preset-|wall-)[a-z0-9._-]{1,56}$|^preview\.jpg$/;
+export const PROJECT_FILE_RE = /^(preset-|gr3-preset-|wall-)[a-z0-9._-]{1,56}$|^preview\.jpg$/;
 const PROJECT_MAX_FILES = 600;
 export interface ProjectExport {
   format: typeof PROJECT_FORMAT; formatVersion: number; appVersion: string; exported: string;

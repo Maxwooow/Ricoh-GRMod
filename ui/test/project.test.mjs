@@ -155,45 +155,87 @@ describe('project export and import', () => {
   });
 });
 
-describe('every option the project saves is in the file', () => {
-  // The options 0.9.2's familyData() saves, set away from their defaults. When upstream adds one, the
-  // "saved keys" test below fails until it is listed here, and the round trip then covers it.
-  const OPTIONS = ['brightAuto', 'soft', 'dateStamp', 'monoUnlock', 'directFlash', 'hdr', 'exposurePreview', 'flashTtl', 'videoAf', 'awbLearn', 'movieExposure', 'sensorShift', 'movie4k', 'movieSr', 'distanceFeet', 'constantLight', 'filmGrain', 'shadowLearn', 'ratioShade', 'ratioShadeTone', 'battery', 'customGrid', 'gridLines', 'framing', 'adjSlots', 'filmCount'];
-  const nonDefaultDoc = async () => {
-    await store.init();
-    const g = store.getState().gridLines;
-    return { v: 1, model: 'HDF', lang: 'en', brightAuto: 'balanced', soft: true, dateStamp: true, monoUnlock: true, directFlash: true, hdr: true, exposurePreview: true, flashTtl: true, videoAf: true, awbLearn: true,
-      movieExposure: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, constantLight: true, filmGrain: true, shadowLearn: true, ratioShade: true, ratioShadeTone: 'light', battery: true, customGrid: true,
-      gridLines: { g3: g.g3.map((b) => !b), g4: g.g4.map((b) => !b) }, framing: store.templateGuides(store.FRAMING_TEMPLATES.find((x) => x.id === 'cinema')), adjSlots: 7, filmCount: 4,
-      ratios: [{ id: 'r1', ratio: '4:3', name: 'Four three' }], lookHidden: ['CY'], page: 'extras', showAll: true, previewMode: 'swatch', ratioBackdrop: 'gray', fwName: 'fwdc248b.bin' };
-  };
-  it('the saved documents carry exactly the options listed here', async () => {
-    await store.init();
-    const keys = Object.keys(store.projectDocuments().doc);
-    for (const k of OPTIONS) expect(keys, k).toContain(k);
-    const rest = keys.filter((k) => !OPTIONS.includes(k)).sort();
-    expect(rest).toEqual(['afDistance', 'appearance', 'compareWith', 'dimLightAf', 'extras', 'fwName', 'haloColour', 'haloPreview', 'halationAll', 'handheldNight', 'hlgPhoto', 'lockProtect', 'lookMenu', 'customsFirst', 'photoFit', 'subjectAf', 'theme', 'wbPerLook', 'lang', 'langAuto', 'lookHidden', 'lookHidden3', 'lookOrder', 'lookOrder3', 'model', 'page', 'previewMode', 'ratioBackdrop', 'ratios', 'showAll', 'slots', 'toursV', 'tours', 'uiLang', 'v', 'wall'].sort());
+describe('every field the project saves round-trips', () => {
+  // A project with EVERY field of the saved work set away from its default, for both cameras' docs. The list of
+  // fields is not kept here: it is read from what familyData() saves (projectDocuments()), so an option added to
+  // the saved work without a value below fails "has a non-default value for every field" instead of going
+  // unexercised. `fit-*` (the photo-fit cache, regenerated from the preset) and library.json / `library-*` (the
+  // preset library, shared by every project) are not part of a project on purpose (DEC-PROJECT-IO-001).
+  const APP_KEYS = ['v', 'page', 'model', 'lang', 'langAuto', 'uiLang', 'appearance', 'fwName', 'showAll', 'previewMode', 'compareWith', 'ratioBackdrop', 'tours', 'toursV'];
+  const preset = (fileName, photoFit) => ({ fileName, kind: 'cube', ...(photoFit ? { photoFit: true } : {}) });
+  const icon = { mode: 'text', text: 'Z', style: 'plain' };
+  const fullDoc = (g, extra = {}) => ({
+    v: 1,
+    slots: { CY: { preset: preset('a.cube', true), names: { en: 'Mine' }, icon, halation: { on: true, preview: 2, colour: 'white' } },
+      CG: { preset: preset('b.cube', false), names: {}, icon: { mode: 'keep', text: '', style: 'film' } } },
+    extras: [{ key: 'x-abc', name: 'Extra', preset: preset('c.cube', true), icon: { mode: 'text', text: 'E', style: 'plain' }, halation: { on: true, preview: 3 } },
+      { key: 'x-def', name: 'Second', preset: preset('d.cube', false), icon: { mode: 'text', text: 'F', style: 'film' } }],
+    lookOrder: ['hlg', 'x-def', 'x-abc', ...Array.from({ length: 20 }, (_, i) => `f${30 - i}`)], lookHidden: ['x-abc', 'f12'], lookOrder3: ['g12', 'g11', 'g13'], lookHidden3: ['g13'],
+    wall: [{ id: 'w1', name: 'pic.jpg', kind: 'image', width: 640, height: 480, crop: { x: 10, y: 20, w: 300, h: 200 }, menuName: 'Pic', menuId: 123456 }], ratios: [{ id: 'r1', ratio: '4:3', name: 'Four three' }],
+    brightAuto: 'balanced', soft: true, dateStamp: true, monoUnlock: true, directFlash: true, hdr: true, hlgPhoto: true, photoFit: true, exposurePreview: true, flashTtl: true, subjectAf: true, lockProtect: true,
+    theme: 'modern', afDistance: true, videoAf: true, dimLightAf: true, handheldNight: true, awbLearn: true, wbPerLook: true, customsFirst: true, lookMenu: true, halationAll: true, haloPreview: 2, haloColour: 'white',
+    movieExposure: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, constantLight: true, filmGrain: true, shadowLearn: true, ratioShade: true, ratioShadeTone: 'light', battery: true, customGrid: true,
+    gridLines: { g3: g.g3.map((b) => !b), g4: g.g4.map((b) => !b) }, framing: store.templateGuides(store.FRAMING_TEMPLATES.find((x) => x.id === 'cinema')), adjSlots: 7, filmCount: 4,
+    ...extra,
   });
-  it('a project with every option set survives export, import into an empty store and a save, key for key', async () => {
-    const doc = await nonDefaultDoc();
-    mocks.files.set('project.json', enc(JSON.stringify(doc)));
-    vi.resetModules(); store = await import('../src/store'); await store.init();
-    const s = store.getState();
-    for (const k of OPTIONS.filter((x) => x !== 'filmCount')) expect(s[k], k).toEqual(doc[k]);
-    const exported = await store.buildProjectExport();
-    for (const k of OPTIONS) expect(exported.project[k], k).toEqual(doc[k]);
-    const text = JSON.stringify(exported);
+  const appSettings = { page: 'extras', showAll: true, previewMode: 'swatch', compareWith: 'CY', ratioBackdrop: 'gray', fwName: 'fwdc248b.bin', lang: 'en' };
+  const presetFiles = (prefix) => { for (const k of ['cy', 'cg', 'x-abc', 'x-def']) mocks.files.set(prefix + k, enc(`LUT_3D_SIZE 2\n# ${prefix}${k}\n0 0 0\n`)); };
+  const familyKeys = (doc) => Object.keys(doc).filter((k) => !APP_KEYS.includes(k)).sort();
 
-    mocks.files.clear(); local.clear();
+  it('familyData saves the fields listed here and no others: a new option must be added to this test', async () => {
+    await store.init();
+    const saved = store.projectDocuments();
+    const full = fullDoc(store.getState().gridLines);
+    expect(familyKeys(saved.doc)).toEqual(Object.keys(full).filter((k) => k !== 'v').sort());
+    expect(Object.keys(saved.doc).filter((k) => APP_KEYS.includes(k)).sort()).toEqual([...APP_KEYS].sort());
+  });
+  it('has a non-default value for every field', async () => {
+    await store.init();
+    const empty = store.projectDocuments().doc, full = fullDoc(store.getState().gridLines);
+    for (const k of familyKeys(empty)) expect(JSON.stringify(full[k]), `${k} is still at its default in the test project`).not.toBe(JSON.stringify(empty[k]));
+    for (const k of ['page', 'showAll', 'previewMode', 'compareWith', 'ratioBackdrop']) expect(appSettings[k], k).not.toEqual(empty[k]);
+  });
+  it.each([['GR IV', 'HDF'], ['GR III / IIIx', 'GR3X_HDF']])('%s open: every field survives start-up, export, import into an empty store and the next export', async (_n, model) => {
+    await store.init();
+    const full = fullDoc(store.getState().gridLines);
+    const gr4 = { ...full, ...appSettings, model, tours: [], toursV: 2 };
+    const gr3 = { ...fullDoc(store.getState().gridLines, { lookOrder3: ['g14', 'g12', 'g11'], lookHidden3: ['g12'], theme: 'original', adjSlots: 6, filmCount: 2 }) };
+    local.set('grmod.theme', 'dark');
+    mocks.files.set('project.json', enc(JSON.stringify(gr4)));
+    mocks.files.set('project-gr3.json', enc(JSON.stringify(gr3)));
+    presetFiles('preset-'); presetFiles('gr3-preset-'); mocks.files.set('wall-w1', new Uint8Array([0xff, 0xd8, 9, 9]));
+    vi.resetModules(); store = await import('../src/store'); await store.init(); await flush();
+
+    const first = await store.buildProjectExport();
+    const open = model === 'HDF' ? gr4 : gr3, other = model === 'HDF' ? gr3 : gr4;
+    // the open family is read into the state and saved from it, the other is kept as it was read: both must come out as they went in
+    // (JSON like the file: an undefined icon image is not written; `slots` lists every slot, so only the ones set here are compared)
+    const plain = (k, v) => { const j = JSON.parse(JSON.stringify(v)); return k === 'slots' ? Object.fromEntries(Object.keys(open.slots).map((id) => [id, j[id]])) : j; };
+    const gr4Want = model === 'HDF' ? open : other, gr3Want = model === 'HDF' ? other : open;
+    for (const k of familyKeys(first.project)) expect(plain(k, first.project[k]), `GR IV doc: ${k}`).toEqual(plain(k, gr4Want[k]));
+    for (const k of familyKeys(first.projectGr3)) expect(plain(k, first.projectGr3[k]), `GR III doc: ${k}`).toEqual(plain(k, gr3Want[k]));
+    for (const k of ['page', 'showAll', 'previewMode', 'compareWith', 'ratioBackdrop', 'fwName']) expect(first.project[k], `app setting: ${k}`).toEqual(appSettings[k]);
+    expect(first.project.appearance).toBe('dark');
+    if (model === 'HDF') expect(first.project.theme).toBe('modern'); // Modern UI is not the appearance
+    expect(Object.keys(first.files).sort()).toEqual(['gr3-preset-cg', 'gr3-preset-cy', 'gr3-preset-x-abc', 'gr3-preset-x-def', 'preset-cg', 'preset-cy', 'preset-x-abc', 'preset-x-def', 'wall-w1']);
+
+    mocks.files.clear(); local.clear(); local.set('grmod.theme', 'dark'); // an import keeps this computer's appearance, as it keeps its language
     vi.resetModules(); store = await import('../src/store'); await store.init();
-    await doImport(store, text);
-    const after = store.getState();
-    for (const k of OPTIONS.filter((x) => x !== 'filmCount')) expect(after[k], `after import: ${k}`).toEqual(doc[k]);
+    await doImport(store, JSON.stringify(first)); await flush();
     const again = await store.buildProjectExport();
-    expect(again.project).toEqual(exported.project);
+    expect(again.project).toEqual(first.project);
+    expect(again.projectGr3).toEqual(first.projectGr3);
+    expect(again.files).toEqual(first.files);
     // and what the import wrote to disk is what the next start reads
-    const onDisk = JSON.parse(dec(mocks.files.get('project.json')));
-    for (const k of OPTIONS) expect(onDisk[k], `on disk: ${k}`).toEqual(doc[k]);
+    const onDisk = JSON.parse(dec(mocks.files.get('project.json'))), onDiskGr3 = JSON.parse(dec(mocks.files.get('project-gr3.json')));
+    for (const k of familyKeys(first.project)) expect(onDisk[k], `on disk GR IV: ${k}`).toEqual(first.project[k]);
+    for (const k of familyKeys(first.projectGr3)) expect(onDiskGr3[k], `on disk GR III: ${k}`).toEqual(first.projectGr3[k]);
+  });
+  it('every store key of a preset, in both families, is one the export takes; the caches and the library are not', () => {
+    const exported = (k) => store.PROJECT_FILE_RE.test(k);
+    for (const id of ['cy', 'cg', 'x-abc', 'x-0123456789ab']) { expect(exported(store.presetKey(id, 'gr4')), id).toBe(true); expect(exported(store.presetKey(id, 'gr3')), id).toBe(true); }
+    for (const k of ['wall-abc', 'preview.jpg']) expect(exported(k), k).toBe(true);
+    for (const k of ['fit-0123abcd', 'library.json', 'library-abc', 'firmware-gr4.bin', 'builds.json', 'snapshots.json', 'snapshot-1.json', 'project.json', 'project-gr3.json']) expect(exported(k), k).toBe(false);
   });
 });
 
