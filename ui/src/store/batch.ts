@@ -1,6 +1,5 @@
-import { MAX_EXTRA_SLOTS } from '@grmod/core';
 import { t } from '../i18n';
-import { SlotKey, State, set, slotOf, state, toast } from './core';
+import { SlotKey, State, maxExtraSlots, set, slotOf, state, toast } from './core';
 import { setActiveSlot } from './photo';
 import { addExtraSlot, allSlotKeys, loadPresetFile } from './slots';
 
@@ -42,7 +41,8 @@ export async function loadPresetFiles(files: File[], from?: SlotKey): Promise<vo
   // Room check before anything changes: the whole drop goes in, or none of it.
   if (toAdd > 0) {
     if (!takesExtras()) { toast(t('batchNoSlots', { n: files.length }), 'error'); return; }
-    if (state.extras.length + toAdd > MAX_EXTRA_SLOTS) { toast(t('batchNoRoom', { n: files.length, max: MAX_EXTRA_SLOTS }), 'error'); return; }
+    const max = maxExtraSlots();
+    if (state.extras.length + toAdd > max) { toast(t('batchNoRoom', { n: files.length, max }), 'error'); return; }
   }
   const before = new Set(state.extras.map((x) => x.key));
   for (let i = 0; i < toAdd; i++) addExtraSlot();

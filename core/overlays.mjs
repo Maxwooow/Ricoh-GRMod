@@ -20,7 +20,7 @@ const FW = join(dirname(fileURLToPath(import.meta.url)), 'src', 'fw');
 export const OVERLAYS = { gr4v121: 'gr4v120', gr3x170: 'gr3x', gr3x171: 'gr3x' };
 
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
-const clean = (id) => id.replace(/[?#].*$/, '');
+const clean = (id) => { const p = id.replace(/[?#].*$/, ''); return sep === '/' ? p : p.replace(/\//g, sep); };
 
 /** For a path inside a release's directory that has no file: the program's file it stands for, or null. */
 function programFile(path) {

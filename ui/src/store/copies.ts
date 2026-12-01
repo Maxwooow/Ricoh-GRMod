@@ -163,6 +163,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.monoUnlock) lines.push(t(state.info?.family === 'gr3x' ? 'gr3xReplicaLine' : 'monoLine'));
   if (summary.directFlash) lines.push(t('flashLine'));
   if (summary.hdrGainMap) lines.push(t('hdrLine'));
+  if (summary.hlgPhoto) lines.push(t('hlgLine'));
   if (summary.exposurePreview) lines.push(t(summary.directFlash ? 'previewLine' : 'previewLineNoFlash'));
   if (summary.shadowLearn) lines.push(t('shadowLine'));
   if (summary.filmGrain) lines.push(t('grainLine'));

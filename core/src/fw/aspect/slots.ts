@@ -284,7 +284,7 @@ function swap(p: Patch, at: number, before: string, after: string, reason: strin
  * Install `slots` (1..MAX_EXTRA_SLOTS) into an RTOS image that already has the scaffold of
  * `build.ts` (extended catalogs), appending their icons to `iconbin`. Returns the new ICONBIN data.
  */
-export function installExtraSlots(p: Patch, iconbin: Uint8Array, slots: readonly ExtraSlotSpec[], options: { stashLook?: boolean; layout?: LookLayout } = {}): Uint8Array {
+export function installExtraSlots(p: Patch, iconbin: Uint8Array, slots: readonly ExtraSlotSpec[], options: { stashLook?: boolean; layout?: LookLayout; neutralMaSlots?: ReadonlySet<number> } = {}): Uint8Array {
   const count = slots.length;
   if (!(count >= 1 && count <= MAX_EXTRA_SLOTS)) fail('too-many-slots', `1 to ${MAX_EXTRA_SLOTS} slots can be added`);
   if (p.textBoundSites.length === 0) fail('internal', 'the catalog scaffold is not installed');
@@ -292,6 +292,10 @@ export function installExtraSlots(p: Patch, iconbin: Uint8Array, slots: readonly
   for (const [table] of TABLES) {
     const cy = tableWord(table, 0, CY);
     for (let v = 1; v < VARIANTS; v++) if (tableWord(table, v, CY) !== cy) fail('unexpected-layout', 'Cinema Yellow differs between camera variants');
+  }
+  const neutralMa = options.neutralMaSlots && options.neutralMaSlots.size > 0 ? tableWord(MA_TABLE, 0, 0) : 0;
+  if (neutralMa) {
+    for (let v = 1; v < VARIANTS; v++) if (tableWord(MA_TABLE, v, 0) !== neutralMa) fail('unexpected-layout', 'Neutral multi-axis differs between camera variants');
   }
   const rec = tableWord(TONE_TABLE, 0, CY);
   const ma = tableWord(MA_TABLE, 0, CY);
@@ -339,11 +343,17 @@ export function installExtraSlots(p: Patch, iconbin: Uint8Array, slots: readonly
     new DataView(r.buffer).setUint32(4, matrix, true);
     new DataView(r.buffer).setUint32(POST_WORD, post, true);
     const recNew = p.append(r, 4);
-    const block = hueData ? p.append(hueData, 4) : stdBlock;
-    const maArray = p.append(u32le(new Array(MA_POINTERS).fill(block)), 4);
-    const m = maTemplate.slice();
-    new DataView(m.buffer).setUint32(8, maArray, true);
-    const maNew = p.append(m, 4);
+    let maNew: number;
+    if (options.neutralMaSlots?.has(k)) {
+      if (hueData) fail('bad-color', `added slot ${k + 1}: neutral multi-axis slot cannot have hue sectors`);
+      maNew = neutralMa;
+    } else {
+      const block = hueData ? p.append(hueData, 4) : stdBlock;
+      const maArray = p.append(u32le(new Array(MA_POINTERS).fill(block)), 4);
+      const m = maTemplate.slice();
+      new DataView(m.buffer).setUint32(8, maArray, true);
+      maNew = p.append(m, 4);
+    }
     records.push([recNew, maNew, ycc, gammaNew]);
     prints.push(fingerprint([mBytes, ...cBytes, s.postQ9 !== undefined ? u32le(Array.from(s.postQ9, (v) => v >>> 0)) : new Uint8Array(0), ...(hueData ? [hueData] : [])]));
 
@@ -917,11 +927,11 @@ function isLookStashed(p: Patch): boolean {
  * The added slots of a grown RTOS image (and its ICONBIN data) as they were built, so that a
  * file can be re-created and compared. Null when the image does not hold `count` added slots.
  */
-export function readExtraSlots(rtos: Uint8Array, iconbin: Uint8Array, count: number): ExtraSlotSpec[] | null {
+export function readExtraSlots(rtos: Uint8Array, iconbin: Uint8Array, count: number, totalSlots = count): ExtraSlotSpec[] | null {
   try {
-    if (!(count >= 1 && count <= MAX_EXTRA_SLOTS)) return null;
+    if (!(count >= 0 && count <= totalSlots && totalSlots >= 1 && totalSlots <= MAX_EXTRA_SLOTS)) return null;
     const p = new Patch(rtos);
-    const rows = TONES + count;
+    const rows = TONES + totalSlots;
     if (p.word(adr(0x53925f98)) !== movRow(rows)) return null;
     const table = (lo: number, hi: number): number => (movImmediate(p.word(lo)) | (movImmediate(p.word(hi)) << 16)) >>> 0;
     const tone = table(adr(0x53925f9c), adr(0x53925fa4));
