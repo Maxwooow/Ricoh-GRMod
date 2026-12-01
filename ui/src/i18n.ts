@@ -1,5 +1,6 @@
 import { de } from './locales/de';
 import { es } from './locales/es';
+import { fr } from './locales/fr';
 import { ja } from './locales/ja';
 import { ko } from './locales/ko';
 import { zhTW } from './locales/zh-TW';
@@ -617,12 +618,12 @@ export type Key = keyof typeof zh;
 /** One language's texts: every entry of the Chinese ones. */
 export type Dict = typeof zh;
 /** The interface languages; the order of the language menu. */
-export const UI_LANGS = ['zh', 'zh-TW', 'en', 'ja', 'ko', 'es', 'de'] as const;
+export const UI_LANGS = ['zh', 'zh-TW', 'en', 'ja', 'ko', 'es', 'de', 'fr'] as const;
 export type UiLang = (typeof UI_LANGS)[number];
 /** Each language's own name, for the language menu. */
-export const UI_LANG_NAMES: Record<UiLang, string> = { zh: '简体中文', 'zh-TW': '繁體中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español', de: 'Deutsch' };
+export const UI_LANG_NAMES: Record<UiLang, string> = { zh: '简体中文', 'zh-TW': '繁體中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español', de: 'Deutsch', fr: 'Français' };
 /** Every dictionary (tests compare them). */
-export const DICTS: Record<UiLang, Dict> = { zh, 'zh-TW': zhTW, en, ja, ko, es, de };
+export const DICTS: Record<UiLang, Dict> = { zh, 'zh-TW': zhTW, en, ja, ko, es, de, fr };
 export const isUiLang = (v: unknown): v is UiLang => typeof v === 'string' && (UI_LANGS as readonly string[]).includes(v);
 /** The interface language the user picked in the phone app ('' = as the system), kept in the web view's storage. */
 const UI_LANG_KEY = 'grmod.uiLang';
