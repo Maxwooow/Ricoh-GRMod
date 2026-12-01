@@ -18,7 +18,7 @@ const JAVA_DIR = join(MOBILE, 'android/app/src/main/java/io/github/maxwooow/grmo
 const SWIFT_DIR = join(MOBILE, 'ios-plugin/ios/Sources/GrCamera');
 const JSON_FILE = join(MOBILE, 'native-texts.json');
 /** The languages of native-texts.json, in the order of the generated tables. */
-export const LANGS = ['zh-TW', 'ja', 'ko', 'es', 'de'];
+export const LANGS = ['zh-TW', 'ja', 'ko', 'es', 'de', 'fr'];
 
 /** The string literal starting at s[i] ('"'): [its text (escapes as written), the index after it]. */
 function literal(s, i) {

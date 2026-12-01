@@ -1,0 +1,3 @@
+/* The permission prompts in fr (Info.plist has the English ones). */
+"NSBluetoothAlwaysUsageDescription" = "GR Mod utilise le Bluetooth pour trouver votre appareil photo, activer son Wi-Fi et lancer la mise à jour une fois le firmware envoyé.";
+"NSLocalNetworkUsageDescription" = "GR Mod envoie le firmware à votre appareil photo par le Wi-Fi propre à l’appareil.";
