@@ -44,7 +44,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Image Control presets:** add your own looks from `.cube` LUTs or `.xmp` profiles, adjust their parameters, and reorder or hide looks in the camera menu.
 - **Aspect ratios:** add custom ratios alongside the camera's factory options; on the GR IV (firmware 1.11, 1.20 and 1.21) the live view can also show the whole frame with the outside darkened (on 1.20 / 1.21 how bright is chosen in the camera menu Matte Brightness: black, 75 %, 50 %, 25 % or none; movie mode shows the plain picture).
 - **Power-off images:** add your own End Screen pictures and choose between them in the camera.
-- **Soft focus and halation:** create softer images and red or white highlight effects.
+- **Soft focus and halation:** create softer images and red or white highlight effects; on GR IV 1.20 / 1.21 halation can be set for every look, the camera's own included (with at least one added slot).
 - **Date imprint:** add a shooting date, date and time, and optionally the Image Control name to JPEGs.
 - **Monochrome looks:** use supported GR IV Monochrome looks on colour GR IV models.
 - **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes.
@@ -59,6 +59,11 @@ Use only firmware intended for your camera model and a base version listed above
 - **4K Video:** the movie menu's Framerate becomes Framerate / Resolution; 4K (3840×2160) at 30p and 24p, on GR IV 1.20 / 1.21.
 - **Sensor-Shift SR in Video Mode:** Movie SR offers Off, Mechanical (sensor shift) and Electronic; Off and Mechanical record the whole picture without the electronic shake reduction's crop, on GR IV 1.20 / 1.21.
 - **Learned auto white balance:** Auto, Warmth Priority and White Priority estimate the light with a learned model, on GR IV 1.20 / 1.21.
+- **Subject Recognition:** at a half-press a small neural network finds people or pets in the frame and puts the AF area on the subject, on GR IV 1.20 / 1.21.
+- **Focus Distance Display:** while autofocusing, the distance scale and the focus distance (for example 1.8M or INF) appear under the focus frame, on GR IV 1.20 / 1.21.
+- **Handheld Night:** a switch in the shooting menu; in the dark one press takes 4 frames that the camera aligns and merges into one DNG and JPEG with less noise, on GR IV 1.20 / 1.21.
+- **Protect Shortcut:** in single-picture playback the lock button in the middle of the mode dial protects or unprotects the picture shown, on GR IV 1.20 / 1.21.
+- **Modern UI (experimental):** remakes part of the camera's interface (live view, playback, ADJ, the direct-setting pages and the menus) in a modern style, on GR IV 1.20 / 1.21; icons or layout may show problems on some pages, and it cannot be combined with more ADJ lever items yet. Contributed by orbitsail.
 - **Constant Light:** keeps the AF assist lamp lit, switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21.
 - **Sensor Shift:** shift and turn the sensor by hand with the shake reduction unit to fine-tune the framing, from ADJ mode, the Fn button or the held Movie button, on GR IV 1.20 / 1.21.
 - **Distance unit:** Snap Focus Distance and the manual focus scale in feet (and inches) instead of metres, on GR IV 1.20 / 1.21.
@@ -70,6 +75,13 @@ Use only firmware intended for your camera model and a base version listed above
 
 Features vary by camera model and firmware version. The app only offers options supported by the selected firmware.
 
+### In the app
+
+- **Preset library:** keep your own `.xmp` / `.cube` looks outside the project, then search, rename and put them on any slot; import several presets at once, duplicate an added slot, or export a slot's look as a 33-point `.cube` for Lightroom, Resolve or Photoshop.
+- **Preview:** see a look on a sample or your own photo, and compare two slots side by side.
+- **Safety checks:** a summary of what a build contains before it goes to a card, the camera or a phone, a check that the card has room before anything is moved, undo for deleted slots, ratios and power-off pictures, and inspecting a firmware file or comparing two.
+- **Languages and appearance:** English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, German and French; light, dark or following the system.
+
 ## Quick start
 
 ### Windows and macOS
@@ -80,7 +92,7 @@ Features vary by camera model and firmware version. The app only offers options 
 4. Choose the features and presets you want, then follow the app's instructions to write the modified firmware to a memory card.
 5. Install the firmware on the camera using its normal firmware-update process.
 
-**macOS first launch:** unzip `GRMod-mac.zip` and move `GR Mod.app` to Applications. The app is signed ad hoc rather than with an Apple Developer ID. If macOS blocks it, open **System Settings › Privacy & Security** and select **Open Anyway**. Allow access to removable volumes when macOS asks; otherwise, GR Mod cannot write to the memory card.
+**macOS first launch:** open `GRMod-<version>-mac.dmg` (or unzip `GRMod-<version>-mac.zip`) and move `GR Mod.app` to Applications. It runs on Intel Macs with macOS 10.13 or later and on Apple silicon with macOS 11 or later. The app is signed ad hoc rather than with an Apple Developer ID. If macOS blocks it, open **System Settings › Privacy & Security** and select **Open Anyway**. Allow access to removable volumes when macOS asks; otherwise, GR Mod cannot write to the memory card.
 
 ### Android, iPhone, and iPad
 
@@ -88,7 +100,7 @@ Features vary by camera model and firmware version. The app only offers options 
 2. Choose your customizations.
 3. Save the finished firmware to your device, or send it directly to a supported GR IV over Bluetooth and Wi-Fi.
 
-Wireless transfer requires the firmware's base version to match the version currently installed on the camera. See the [mobile guide](mobile/README.md) for platform requirements and transfer details.
+Wireless transfer needs a firmware for the camera's current base version or a newer one (for example 1.11 → 1.21); an older one is refused, as the camera itself does. See the [mobile guide](mobile/README.md) for platform requirements and transfer details.
 
 ## Restore factory firmware
 
