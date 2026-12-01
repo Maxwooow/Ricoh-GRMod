@@ -42,15 +42,18 @@
  * these options keeps the added slots' values.
  *
  * White balance per look (OPT_WB, PR #57): the still white balance is remembered per look. The 33 bytes
- * from StillWhiteBalance (0x11d) to StillWhiteBalanceColorTemp (0x13c, a half-word) of the settings
- * object: the WB mode, the G-M and B-A shift of each of the 14 modes, the colour temperature. The three
- * custom WB captures (0x13e..0x151) stay shared. One entry per style: the 38 factory styles and the 20
- * added ones. (PR #57's own builds kept them in record 12, version 5: still read, once.)
+ * from StillWhiteBalance (0x119) on of the settings object: the WB mode, the G-M (0x11a..0x127) and B-A
+ * (0x128..0x135) shift of each of the 14 modes, the colour temperature (StillWhiteBalanceColorTemp,
+ * 0x136, a half-word); the last two bytes (custom WB 1) are kept but never given back. The three custom
+ * WB captures (0x138..0x151) stay shared. One entry per style: the 38 factory styles and the 20 added
+ * ones. (0.9.8: until then the block started at 0x11d, the Daylight G-M shift, so the mode itself was
+ * never kept; the white balances of those builds, record 13 'GRX1' and PR #57's record 12 version 5,
+ * are dropped, their halation table kept.)
  *
  * Halation for every look (OPT_HAL): parameter 8 (Cinema's Toning, the Halation row) of a factory look
  * other than Cinema Yellow and Green, which have fields of their own in the settings, is kept here per
  * photo set (0..3): the getter and setter of parameter 8 come here for those looks. */
-#define WB_FIRST 0x11du
+#define WB_FIRST 0x119u
 #define WB_BYTES 33u
 #define WB_LOOKS 58u
 #define WB_N 30u
@@ -64,7 +67,8 @@
 #define OPT_WB 1u
 #define OPT_HAL 2u
 #define EXT_REC_ID 13u
-#define EXT_MAGIC 0x31585247u     /* 'GRX1' */
+#define EXT_MAGIC 0x32585247u     /* 'GRX2' (0.9.8: the WB block from 0x119) */
+#define EXT_MAGIC_V1 0x31585247u  /* 'GRX1': its WB block began at 0x11d, only the halation table is taken */
 #define EXT_BYTES (WB_TBYTES + HAL_TBYTES)
 _Static_assert(EXT_BYTES % 4u == 0u, "the extended record is whole words");
 /* magic, the byte count, the white balances (have, values), the halation table, checksum */
@@ -165,6 +169,7 @@ typedef struct {
     uint8_t wb[WB_LOOKS][WB_BYTES];
     uint8_t hal[HAL_LOOKS][HAL_SETS];
     uint32_t ext[EXT_WORDS];
+    uint32_t busy, away, home;
 #endif
     uint32_t rec[REC_BUF];
     Raw raw;
@@ -329,17 +334,26 @@ static void move_owner(State *s, int c, int from, int to) {
 #ifdef SP_EXT
 /* ---- white balance per look (OPT_WB) ------------------------------------------------------------ */
 /* Offset of each WB field and its notifying setter (the "set and tell the listeners" entry, as the
- * firmware's own menus use). Fields 25 (Tungsten B-A, 0x136) and 29 (colour temperature, 0x13c)
- * are half-words. */
+ * firmware's own menus use): StillWhiteBalance (the property's setter, the one the property names
+ * reach), the G-M shifts of AutoStandard .. ColorTemp1, their B-A shifts, StillWhiteBalanceColorTemp
+ * (field 29, a half-word). */
 static const uint16_t WB_OFF[WB_N] = {
-    0x11d, 0x11e, 0x11f, 0x120, 0x121, 0x122, 0x123, 0x124, 0x125, 0x126, 0x127, 0x128, 0x129, 0x12a, 0x12b,
-    0x12c, 0x12d, 0x12e, 0x12f, 0x130, 0x131, 0x132, 0x133, 0x134, 0x135, 0x136, 0x138, 0x139, 0x13a, 0x13c};
-#define WB_WIDE ((1u << 25) | (1u << 29))
+    0x119, 0x11a, 0x11b, 0x11c, 0x11d, 0x11e, 0x11f, 0x120, 0x121, 0x122, 0x123, 0x124, 0x125, 0x126, 0x127,
+    0x128, 0x129, 0x12a, 0x12b, 0x12c, 0x12d, 0x12e, 0x12f, 0x130, 0x131, 0x132, 0x133, 0x134, 0x135, 0x136};
+#define WB_WIDE (1u << 29)
 static const uint32_t wb_setters[WB_N] = {
-    0x532b8848, 0x532b89d4, 0x532b8b60, 0x532b8cec, 0x532b8e78, 0x532b9004, 0x532b9190, 0x532b931c,
-    0x532b94a8, 0x532b9634, 0x532b97c0, 0x532b994c, 0x532b9ad8, 0x532b9c64, 0x532b9df0,
-    0x532b9f7c, 0x532ba108, 0x532ba294, 0x532ba420, 0x532ba5ac, 0x532ba738, 0x532ba8c4, 0x532baa50,
-    0x532babdc, 0x532bad68, 0x532baf00, 0x532bb08c, 0x532bb218, 0x532bb3a4, 0x532bb538};
+    0x532b8218, 0x532b83a4, 0x532b8530, 0x532b86bc, 0x532b8848, 0x532b89d4, 0x532b8b60, 0x532b8cec,
+    0x532b8e78, 0x532b9004, 0x532b9190, 0x532b931c, 0x532b94a8, 0x532b9634, 0x532b97c0,
+    0x532b994c, 0x532b9ad8, 0x532b9c64, 0x532b9df0, 0x532b9f7c, 0x532ba108, 0x532ba294, 0x532ba420,
+    0x532ba5ac, 0x532ba738, 0x532ba8c4, 0x532baa50, 0x532babdc, 0x532bad68, 0x532baf00};
+/* The firmware's "style of photo set k" step (0x53388f2c..0x53389080): it makes set k the set in use,
+ * sets its style and makes the set that was in use before it the set in use again. Another set made the
+ * set in use here only for a moment is not a change of look: no WB moves for it, nor for its style. */
+#define SET_STYLE_STEP 0x53388f2cu
+#define SET_STYLE_STEP_END 0x53389080u
+static int from_set_style_step(uint32_t ret) {
+    return ret - SET_STYLE_STEP < SET_STYLE_STEP_END - SET_STYLE_STEP;
+}
 typedef uint32_t (*wb_setter_fn)(void *obj, uint32_t value);
 
 static uint32_t wb_field(const volatile uint8_t *b, uint32_t k) {
@@ -374,18 +388,36 @@ static void wb_give(State *s, uint32_t look) {
     }
 }
 
+/* `busy`: the firmware's WB setters, called from here, tell their listeners; a look change they might
+ * cause meanwhile is left alone. */
 static void wb_switch(State *s, void *obj, uint32_t from, uint32_t to) {
-    if (!(options() & OPT_WB) || obj != (void *)settings_object || from == to) return;
+    if (!(options() & OPT_WB) || obj != (void *)settings_object || from == to || s->busy) return;
+    s->busy = 1;
     wb_take(s, from);
     wb_give(s, to);
+    s->busy = 0;
 }
 
-/* Hook of the firmware's StillActiveImageControlSet setter (the photo set in use changes). */
+/* Hook of the firmware's StillActiveImageControlSet setter (the photo set in use changes). Inside the
+ * "style of photo set k" step the set in use changes only for a moment: `away` notes whether it is
+ * another set than the one in use before the step, and no WB moves. */
 uint32_t sp_active_set(void *obj, uint32_t value, uint32_t entry) {
+    uint32_t ret = (uint32_t)__builtin_return_address(0);
+    uint32_t was = settings_object[ACTIVE_SET];
     uint32_t before = active_look();
     uint32_t r = native_wrapper(obj, value, entry);
     State *s = state();
-    if (s && s->loaded) wb_switch(s, obj, before, active_look());
+    if (s && s->loaded) {
+        if (from_set_style_step(ret)) {
+            if (obj == (void *)settings_object) {
+                if (!s->away) { if (settings_object[ACTIVE_SET] != was) { s->away = 1; s->home = was; } }
+                else if (settings_object[ACTIVE_SET] == s->home) s->away = 0;
+            }
+        } else {
+            s->away = 0;
+            wb_switch(s, obj, before, active_look());
+        }
+    }
     return r;
 }
 
@@ -412,6 +444,7 @@ uint32_t sp_style_set(void *obj, uint32_t style, uint32_t c, uint32_t entry) {
     uint32_t before = style_of((int)c);
 #ifdef SP_EXT
     uint32_t active = settings_object[ACTIVE_SET];
+    uint32_t ret = (uint32_t)__builtin_return_address(0);
 #endif
     uint32_t r = native_wrapper(obj, style, entry);
     State *s = state();
@@ -420,7 +453,8 @@ uint32_t sp_style_set(void *obj, uint32_t style, uint32_t c, uint32_t entry) {
         if (from < 0) from = 0;
         if (from != to) move_owner(s, (int)c, from, to);
 #ifdef SP_EXT
-        if (c == active) wb_switch(s, obj, before, style_of((int)c));
+        /* A style change of the set in use; not one of another set made in use for a moment. */
+        if (c == active && !(s->away && from_set_style_step(ret))) wb_switch(s, obj, before, style_of((int)c));
 #endif
     }
     return r;
@@ -531,8 +565,7 @@ static int read_record(State *s) {
         if (s->rec[REC_WORDS_V5 - 1] != checksum(s->rec, REC_WORDS_V5 - 1)) return 0;
         for (uint32_t o = 0; o < OWNERS; o++) s->fp[o] = s->rec[3 + o];
         copy_bytes(&s->t[0][0][0], (const uint8_t *)&s->rec[3 + OWNERS], TBYTES);
-        copy_bytes(s->wb_have, (const uint8_t *)&s->rec[3 + OWNERS + TBYTES / 4u], WB_LOOKS);
-        copy_bytes(&s->wb[0][0], (const uint8_t *)&s->rec[3 + OWNERS + TBYTES / 4u] + WB_LOOKS, WB_LOOKS * WB_BYTES);
+        /* Its white balances began at 0x11d (not the WB mode): not taken. */
         s->dirty = 1; s->xdirty = 1;
         return 1;
     }
@@ -554,9 +587,11 @@ static void read_ext(State *s) {
     uint32_t *x = s->ext;
     if (!st || store_size(st, EXT_REC_ID) != EXT_WORDS * 4) return;
     if (!store_read(st, EXT_REC_ID, EXT_WORDS * 4, x)) return;
-    if (x[0] != EXT_MAGIC || x[1] != EXT_BYTES || x[EXT_WORDS - 1] != checksum(x, EXT_WORDS - 1)) return;
-    copy_bytes(s->wb_have, (const uint8_t *)&x[2], WB_LOOKS);
-    copy_bytes(&s->wb[0][0], (const uint8_t *)&x[2] + WB_LOOKS, WB_LOOKS * WB_BYTES);
+    if ((x[0] != EXT_MAGIC && x[0] != EXT_MAGIC_V1) || x[1] != EXT_BYTES || x[EXT_WORDS - 1] != checksum(x, EXT_WORDS - 1)) return;
+    if (x[0] == EXT_MAGIC) {
+        copy_bytes(s->wb_have, (const uint8_t *)&x[2], WB_LOOKS);
+        copy_bytes(&s->wb[0][0], (const uint8_t *)&x[2] + WB_LOOKS, WB_LOOKS * WB_BYTES);
+    } else s->xdirty = 1;   /* 'GRX1': its white balances are dropped, written again as 'GRX2' */
     copy_bytes(&s->hal[0][0], (const uint8_t *)&x[2] + WB_TBYTES, HAL_TBYTES);
 }
 

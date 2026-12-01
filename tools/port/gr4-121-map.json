@@ -21266,6 +21266,60 @@
     "core/src/fw/gr4v120/aspect/uiskin/bottom.ts",
     "core/src/fw/gr4v120/aspect/uiskin/vtable.ts"
    ]
+  },
+  "0x532b79c8": {
+   "new": "0x532b8218",
+   "how": "override",
+   "ok": true,
+   "why": "StillWhiteBalance's notifying setter (settings +0x119): the wrapper before the AutoStandard G-M one, same layout, its raw setter's ldrb/strb #0x119; the property name 'StillWhiteBalance' reaches it in both",
+   "files": [
+    "tools/gr4v120/slotparams/slot_params.c"
+   ]
+  },
+  "0x532b7b54": {
+   "new": "0x532b83a4",
+   "how": "override",
+   "ok": true,
+   "why": "StillWhiteBalanceAutoStandardAdjustGM's notifying setter (settings +0x11a): same layout, raw setter's ldrb/strb #0x11a",
+   "files": [
+    "tools/gr4v120/slotparams/slot_params.c"
+   ]
+  },
+  "0x532b7ce0": {
+   "new": "0x532b8530",
+   "how": "override",
+   "ok": true,
+   "why": "StillWhiteBalanceAutoWarmAdjustGM's notifying setter (settings +0x11b): same layout, raw setter's ldrb/strb #0x11b",
+   "files": [
+    "tools/gr4v120/slotparams/slot_params.c"
+   ]
+  },
+  "0x532b7e6c": {
+   "new": "0x532b86bc",
+   "how": "override",
+   "ok": true,
+   "why": "StillWhiteBalanceAutoWhiteAdjustGM's notifying setter (settings +0x11c): same layout, raw setter's ldrb/strb #0x11c",
+   "files": [
+    "tools/gr4v120/slotparams/slot_params.c"
+   ]
+  },
+  "0x5338867c": {
+   "new": "0x53388f2c",
+   "how": "override",
+   "ok": true,
+   "why": "the 'style of photo set k' step (makes set k the set in use, sets its style, restores the set in use): same code, the same four style setters and StillActiveImageControlSet calls",
+   "files": [
+    "tools/gr4v120/slotparams/slot_params.c"
+   ]
+  },
+  "0x533887d0": {
+   "new": "0x53389080",
+   "how": "override",
+   "ok": true,
+   "why": "end of the 'style of photo set k' step (the next function's mov ip, sp)",
+   "files": [
+    "tools/gr4v120/slotparams/slot_params.c"
+   ]
   }
  }
 }
