@@ -1,9 +1,10 @@
 # Fit LUTs to real photos (`photoFit`)
 
-A GR IV `.cube` import switch (PR #42, from 0.9.9), **on by default in the desktop program and off in the
-phone app** (a fit takes several times as long, and longer still on a phone). Presets already in a project
-keep how they were fitted, so nobody's existing looks change until they import a `.cube` again. With the
-switch off, every import is byte-for-byte what GR Mod makes without it.
+Part of every GR IV `.cube` import in the desktop program from 0.9.9 (PR #42), with no switch: the photo
+fit keeps the default fit whenever no candidate comes out closer, so it is simply the best of them. In the
+phone app it is a switch, **off by default** (a fit takes several times as long, and longer still on a
+phone). Presets already in a project keep how they were fitted, so nobody's existing looks change until
+they import a `.cube` again. Without it, every import is byte-for-byte what GR Mod makes without it.
 
 ## Why
 
@@ -30,11 +31,9 @@ greys, faces.
    there by at least 0.02 CIEDE2000 and greys, skin and sky get no worse (+0.05 / +0.1 / +0.05).
    Otherwise the default fit stands. Hue sectors follow as before.
 
-The switch is a card on the Image Control page, above the added slots ("Fit LUTs to real photos"), and
-applies to `.cube` presets imported from then on, from a file, several files or the preset library. Each preset remembers in the project whether it was imported with it.
-A photo-weighted fit takes seconds, so its result is saved (`fit-` and the first 60 hex digits of a
-SHA-256 in the app's storage, keyed by the LUT text, the firmware and the options) and reused when the project is opened again, instead
-of fitting again on every start.
+In the phone app the switch is a card on the Image Control page, above the added slots ("Fit LUTs to real
+photos"), and applies to `.cube` presets imported from then on, from a file, several files or the preset
+library; the desktop program does the same for every `.cube` it imports.
 
 ## Results
 

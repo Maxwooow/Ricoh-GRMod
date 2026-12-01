@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('../src/engine', () => ({ engine: mocks.engine, EngineError: class extends Error {} }));
-vi.mock('../src/host', () => ({ host: mocks.host, HostError: class extends Error {}, sha256Hex: async (b) => (await import('node:crypto')).createHash('sha256').update(b).digest('hex'), isAndroid: false, isMobile: false }));
+vi.mock('../src/host', () => ({ host: mocks.host, HostError: class extends Error {}, sha256Hex: async (b) => (await import('node:crypto')).createHash('sha256').update(b).digest('hex'), isAndroid: false, isMobile: true })); // as the phone app, where the photo fit of .cube imports can be switched off (photo-fit-ui.test.mjs covers it)
 vi.mock('../src/pixels', () => ({ ensureIconFont: vi.fn(), textIcon: vi.fn(() => new Uint8Array(1)), imageIcon: vi.fn(() => new Uint8Array(1)) }));
 vi.mock('../src/preview', () => ({ decodePreview: vi.fn() }));
 
@@ -47,7 +47,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   store = await import('../src/store');
-  store.setPhotoFit(false); // the photo fit of .cube imports (PR #42) has its own tests (photo-fit-ui.test.mjs)
+  store.setPhotoFit(false); // off, as by default in the phone app (the photo fit has its own tests: photo-fit-ui.test.mjs)
   await store.adoptFirmware('fwdc248b.bin', '1.11', new Uint8Array([1]));
 }, 60000);
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

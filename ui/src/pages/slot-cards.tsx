@@ -119,9 +119,10 @@ export function ExtrasHead() {
   );
 }
 
-/** GR IV: whether .cube presets imported from now on also fit with real photo colours (PR #42; on by default on the desktop). */
+/** Phone app, GR IV: whether .cube presets imported from now on also fit with real photo colours (PR #42; off by default). The desktop program always does and shows no switch. */
 export function PhotoFitHead() {
   const on = useStore((s) => s.photoFit);
+  if (!isMobile) return null;
   return (
     <div className="card extras-head" data-tour="ic-photofit">
       <div className="extras-row">

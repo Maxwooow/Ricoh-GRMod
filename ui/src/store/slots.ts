@@ -1,7 +1,7 @@
 import type { FirmwareInfo, LangCode, SlotId } from '@grmod/core';
 import type { PresetResult } from '@grmod/core';
 import { engine, EngineError } from '../engine';
-import { host, sha256Hex } from '../host';
+import { host, isMobile, sha256Hex } from '../host';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
 import { ensureIconFont, imageIcon, loadBitmap, textIcon } from '../pixels';
@@ -31,11 +31,15 @@ export function fitOptions(id: SlotKey, photoFit = false): { hue?: boolean; phot
   const gr4 = state.info?.family !== 'gr3x';
   return { ...(isExtra(id) && gr4 ? { hue: true } : {}), ...(photoFit && state.info?.family === 'gr4' ? { photoFit: true } : {}) };
 }
-/** Whether a preset imported now gets the photo fit: a GR IV .cube with the switch on (`state.photoFit`). */
+/**
+ * Whether a preset imported now gets the photo fit: every GR IV .cube in the desktop program (no switch: the
+ * photo fit keeps the default fit whenever it does not come out closer, so it is simply the best of them); in
+ * the phone app only with the switch on (`state.photoFit`, off by default: a fit takes several times as long).
+ */
 export function photoFitWanted(kind: 'xmp' | 'cube', s: State = state): boolean {
-  return kind === 'cube' && s.info?.family === 'gr4' && s.photoFit;
+  return kind === 'cube' && s.info?.family === 'gr4' && (!isMobile || s.photoFit);
 }
-/** GR IV: the photo fit for .cube presets imported from now on (those already imported keep how they were fitted). */
+/** Phone app, GR IV: the photo fit for .cube presets imported from now on (those already imported keep how they were fitted). */
 export function setPhotoFit(photoFit: boolean): void {
   set({ photoFit }); scheduleSave();
 }

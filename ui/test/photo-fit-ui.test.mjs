@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // @mock-exempt: the engine worker, the host bridge, pixels and preview are external boundaries (same pattern as library.test.mjs); the store under test is real
 // The photo fit of GR IV .cube imports (PR #42) on the real UI store with an in-memory host: on by default on the
-// desktop, off on a phone, kept per preset with the project, its slow result kept and reused.
+// desktop program without a switch, off by default in the phone app, kept per preset with the project, its slow
+// result kept and reused.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -54,8 +55,7 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals()
 
 describe('photo fit of .cube imports (desktop)', () => {
   beforeEach(() => start(false));
-  it('is on by default and fits a new .cube with real photo colours', async () => {
-    expect(store.getState().photoFit).toBe(true);
+  it('fits every new .cube with real photo colours, without a switch', async () => {
     await store.loadPresetFile('CY', file('warm.cube', 'LUT_3D_SIZE 2 warm'));
     expect(mocks.engine.convert).toHaveBeenCalledWith('cube', 'LUT_3D_SIZE 2 warm', { photoFit: true });
     const p = store.getState().slots.CY.preset;
@@ -78,13 +78,10 @@ describe('photo fit of .cube imports (desktop)', () => {
     expect(store.getState().slots.CG.preset.result.title).toBe('photo LUT_3D_SIZE 2 warm');
     expect(store.getState().slots.CG.preset.result.matrixQ13).toBeInstanceOf(Int16Array);
   });
-  it('switched off, later imports fit as before and earlier ones keep their photo fit', async () => {
-    await store.loadPresetFile('CY', file('warm.cube', 'LUT_3D_SIZE 2 warm'));
+  it('ignores the phone app\'s switch: a project saved with it off still gets the photo fit', async () => {
     store.setPhotoFit(false);
     await store.loadPresetFile('CG', file('cool.cube', 'LUT_3D_SIZE 2 cool'));
-    expect(mocks.engine.convert).toHaveBeenLastCalledWith('cube', 'LUT_3D_SIZE 2 cool', {});
-    expect(store.getState().slots.CG.preset.photoFit).toBeUndefined();
-    expect(store.getState().slots.CY.preset.photoFit).toBe(true);
+    expect(mocks.engine.convert).toHaveBeenLastCalledWith('cube', 'LUT_3D_SIZE 2 cool', { photoFit: true });
   });
 });
 
@@ -95,5 +92,15 @@ describe('photo fit of .cube imports (phone)', () => {
     await store.loadPresetFile('CY', file('warm.cube', 'LUT_3D_SIZE 2 warm'));
     expect(mocks.engine.convert).toHaveBeenCalledWith('cube', 'LUT_3D_SIZE 2 warm', {});
     expect(store.getState().slots.CY.preset.photoFit).toBeUndefined();
+  });
+  it('switched on, later imports fit with photo colours; switched off again, earlier ones keep their photo fit', async () => {
+    store.setPhotoFit(true);
+    await store.loadPresetFile('CY', file('warm.cube', 'LUT_3D_SIZE 2 warm'));
+    expect(mocks.engine.convert).toHaveBeenLastCalledWith('cube', 'LUT_3D_SIZE 2 warm', { photoFit: true });
+    store.setPhotoFit(false);
+    await store.loadPresetFile('CG', file('cool.cube', 'LUT_3D_SIZE 2 cool'));
+    expect(mocks.engine.convert).toHaveBeenLastCalledWith('cube', 'LUT_3D_SIZE 2 cool', {});
+    expect(store.getState().slots.CG.preset.photoFit).toBeUndefined();
+    expect(store.getState().slots.CY.preset.photoFit).toBe(true);
   });
 });
