@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""White balance per look (option wbPerLook, slot_params.c built with SP_EXT) in a built GR IV 1.21 RTOS.
+"""White balance per look (option wbPerLook, slot_params.c built with SP_EXT) in a built GR IV 1.20 RTOS.
 
 Runs the patched RTOS in this release's emulator (../aspect/boot_checks.py, Machine): the hooked "style of
 set" and "photo set in use" setters, the slot-parameters module, the firmware's WB setters and their own
