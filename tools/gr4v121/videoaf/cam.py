@@ -5,7 +5,7 @@ Real camera code is executed wherever the tests are about it: the wobbling modul
 move 0x53630DFC, the lens interface 0x5360E2E8 -> 0x539526D4, the lens control's dispatcher 0x539544DC and relative
 move 0x539530CC, and everything appended by the build.  What surrounds it is replaced: operator new, the timer, the
 file service, the per-area contrast evaluation, the vote (when a test wants to choose its result), the lens itself."""
-import struct
+import os, struct
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED
 from unicorn.arm_const import *
 
@@ -23,11 +23,22 @@ DECISION, KEEP_PHASE, ASK_CALL = 0x53614ec4, 0x536229cc, 0x53615130
 LENS_TAKE, LENS_GIVE_BACK, LENS_QUERY = 0x5360e2c0, 0x5360e758, 0x539533f8
 
 
+ZAF_FLAG = O + 0x1fff0                 # version 23: where the harness keeps the 4K probe's ZAF flag byte (in the object's mapping)
+
 class Cam:
     def __init__(self, image):
         self.image = image
         mu = self.mu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         mu.mem_map(BASE, (len(image) + 0xfff) & ~0xfff); mu.mem_write(BASE, image)
+        try:                                    # version 22: the ends of the travel (context words 16, 17) out of the way: the harness's lens has none (VAFQUICK_ENDS="far,near" to give them)
+            from layout import layout as _layout
+            _ctx = _layout(image)['ctx']
+            _ends = [int(x) for x in os.environ.get('VAFQUICK_ENDS', '-1000000,1000000').split(',')]
+            if struct.unpack_from('<I', image, _ctx - BASE)[0] == 0x51414656:
+                mu.mem_write(_ctx + 64, struct.pack('<2i', *_ends))
+                _z = os.environ.get('VAFQUICK_ZAF', 'new')        # version 23: "new" / "old": the ZAF flag byte at ZAF_FLAG (context words 18, 19), changed by the harness;
+                if _z in ('new', 'old'): self._zaf = 1 if _z == 'new' else 0; mu.mem_write(_ctx + 72, struct.pack('<2I', ZAF_FLAG, 1))   # (24: "new" unless said; the byte once O is mapped)
+        except Exception: pass
         self.tramp = BASE + ((len(image) + 0xfff) & ~0xfff) + 0x1000; mu.mem_map(self.tramp, 0x1000)   # within reach of a bl from and to the image
         mu.mem_map(0x55000000, 0x1000000); mu.mem_map(O, 0x400000); mu.mem_map(STACK - 0x100000, 0x100000); mu.mem_map(SENTINEL, 0x1000)
         mu.reg_write(UC_ARM_REG_C1_C0_2, mu.reg_read(UC_ARM_REG_C1_C0_2) | (0xf << 20)); mu.reg_write(UC_ARM_REG_FPEXC, 0x40000000)   # VFP on
@@ -47,7 +58,8 @@ class Cam:
         self.w32(O + 0x15c8, W); self.w32(O + 0x60, ZAF); self.w32(ZAF + 4, INFO); self.w32(O + 0x4c, LENS); self.w32(LENS + 0xc, LCO); self.w32(LENS + 0x14, 2)
         self.w32(W + 0xf8c, LENS)
         self.w32(O + 0x48, PARENT); self.w32(O + 0x50, LENS_OBJECT); self.w8(O + 0x6548, 1); self.w8(O + 0x85ca, 1)   # recording; the standby monitor is watching
-        mu.mem_write(O + 0x651c, struct.pack('<f', 59.96))
+        mu.mem_write(O + 0x651c, struct.pack('<f', float(os.environ.get('VAFQUICK_FPS', '59.96'))))
+        if getattr(self, '_zaf', None) is not None: mu.mem_write(ZAF_FLAG, bytes([self._zaf]))   # the camera's frame rate (VAFQUICK_FPS: another one, for the closed loops)
         for i, v in enumerate((2500, 60, 120, 60, 120)): self.w16(O + 0x6576 + 2 * i, v)
         self.w16(W + 0x3c, 110); mu.mem_write(W + 0x30, struct.pack('<f', 2.83))
         for o in (0xec, 0xf0, 0xf4): self.w32(W + o, BUF)
@@ -75,9 +87,19 @@ class Cam:
     def real(self, address):
         if address in self.hooks: self.mu.hook_del(self.hooks.pop(address)[0])
     def _tick(self, c): c.tick += 17; return c.tick
-    def _open(self, c): c.opened = bytes(c.mu.mem_read(c.r(1), 16)).split(b'\0')[0].decode(); c.w32(c.r(3), 7); return 1
-    def _write(self, c): c.written = bytes(c.mu.mem_read(c.r(2), c.r(3))); return 1
-    def _close(self, c): c.closed += 1; return 1
+    # In a full build other additions write their own files when a recording stops (VK: the 4K snapshot, BT: the battery probe);
+    # only the movie AF's file (C:\\VQ......BIN) is kept here.
+    def _open(self, c):
+        name = bytes(c.mu.mem_read(c.r(1), 16)).split(b'\0')[0].decode(); c.current = name
+        if name.startswith('C:\\VQ') or c.opened is None: c.opened = name
+        c.w32(c.r(3), 7); return 1
+    def _mine(self, c): return getattr(c, 'current', '').startswith('C:\\VQ') or not getattr(c, 'current', '').startswith(('C:\\VK', 'C:\\BT'))
+    def _write(self, c):
+        if self._mine(c): c.written = bytes(c.mu.mem_read(c.r(2), c.r(3)))
+        return 1
+    def _close(self, c):
+        if self._mine(c): c.closed += 1
+        return 1
 
     def call(self, address, *args, stack=()):
         self.bad.clear()
@@ -89,9 +111,11 @@ class Cam:
         assert self.mu.reg_read(UC_ARM_REG_PC) == SENTINEL and not self.bad, (hex(self.mu.reg_read(UC_ARM_REG_PC)), self.bad)
         return self.mu.reg_read(UC_ARM_REG_R0)
 
-    def phase(self, values, reliabilities, direction=1, valid=1, running=1):
+    def phase(self, values, reliabilities, direction=1, valid=1, running=1, dirs=None):
+        """dirs: the areas' own direction bits (+ 0x162 + i, bit i; 1 far); None: every area the total direction's (version 32 reads them in the repacked rows)"""
         self.w8(B + 0x1560, running); self.w16(B + 4, len(values)); self.w8(B + 0x10, valid); self.w8(B + 0x11, direction)
-        for i, (v, q) in enumerate(zip(values, reliabilities)): self.w16(B + 0x18 + 2 * i, v); self.w8(B + 0x209 + 9 * i, q)
+        if dirs is None: dirs = 31 if direction == 1 else 0
+        for i, (v, q) in enumerate(zip(values, reliabilities)): self.w16(B + 0x18 + 2 * i, v); self.w8(B + 0x209 + 9 * i, q); self.w8(B + 0x162 + i, dirs >> i & 1)
 
     def zaf_extras(self, position, mids, dirs=0, good=31, margin=20):
         """what else the phase result block holds (0x53638c90, 0x53638B5C): the lens position of the block's lens sample, a direction per area,
