@@ -14,9 +14,9 @@ const lookNameIn = (x: LookNames, lang: string): string => (lang === 'zh-CN' ? x
 const FACTORY_LOOK_NAMES: Record<number, LookNames> = {
   11: { zh: '标准', en: 'Standard', 'zh-TW': '標準', ja: 'スタンダード', ko: '표준', es: 'Estándar', de: 'Standard', fr: 'Standard' },
   12: { zh: '鲜艳', en: 'Vivid', 'zh-TW': '鮮艷', ja: 'ビビッド', ko: '비비드', es: 'Intenso', de: 'Klar', fr: 'Vif' },
-  13: { zh: '单色', en: 'Monotone', 'zh-TW': '單色', ja: 'モノトーン', ko: '모노톤', es: 'Monótono', de: 'Monoton', fr: 'Monochrome' },
-  14: { zh: '软单色', en: 'Soft Monotone', 'zh-TW': '軟單色', ja: 'ソフトモノトーン', ko: '소프트 모노톤', es: 'Monótono suave', de: 'Weich monoton', fr: 'Monochrome doux' },
-  15: { zh: '硬单色', en: 'Hard Monotone', 'zh-TW': '硬單色', ja: 'ハードモノトーン', ko: '하드 모노톤', es: 'Monótono fuerte', de: 'Hart monoton', fr: 'Monochrome dur' },
+  13: { zh: '单色', en: 'Monotone', 'zh-TW': '單色', ja: 'モノトーン', ko: '모노톤', es: 'Monótono', de: 'Monoton', fr: 'Monotone' },
+  14: { zh: '软单色', en: 'Soft Monotone', 'zh-TW': '軟單色', ja: 'ソフトモノトーン', ko: '소프트 모노톤', es: 'Monótono suave', de: 'Weich monoton', fr: 'Monotone doux' },
+  15: { zh: '硬单色', en: 'Hard Monotone', 'zh-TW': '硬單色', ja: 'ハードモノトーン', ko: '하드 모노톤', es: 'Monótono fuerte', de: 'Hart monoton', fr: 'Monotone dur' },
   16: { zh: '高对比度黑白', en: 'Hi-Contrast B&W', 'zh-TW': '高對比度黑白', ja: 'ハイコントラスト白黒', ko: '하이 콘트라스트 흑백', es: 'B&N alto contraste', de: 'Hochkontr. S/W', fr: 'Contraste élevé N&B' },
   17: { zh: '正片', en: 'Positive Film', 'zh-TW': '正片', ja: 'ポジフィルム調', ko: '포지티브 필름', es: 'Película positiva', de: 'Positivfilm', fr: 'Film positif' },
   18: { zh: '电影（黄色）', en: 'Cinema (Yellow)', 'zh-TW': '電影(黃色)', ja: 'シネマ調(イエロー)', ko: '시네마톤 (옐로)', es: 'Cine (amarillo)', de: 'Kino (gelb)', fr: 'Cinéma (jaune)' },
@@ -33,7 +33,7 @@ const FACTORY_LOOK_NAMES: Record<number, LookNames> = {
   29: { zh: '无颗粒感（单色）', en: 'Solid (mono)', 'zh-TW': '無顆粒感（單色）', ja: 'ソリッド(モノクロ)', ko: '솔리드 (흑백)', es: 'Liso (mono)', de: 'Einfarbig (mono)', fr: 'Uni (mono)' },
   30: { zh: 'HDR 色调（单色）', en: 'HDR Tone (mono)', 'zh-TW': 'HDR色調（單色）', ja: 'HDR調(モノクロ)', ko: 'HDR톤 (흑백)', es: 'Tono HDR (mono)', de: 'HDR-Farbton (mono)', fr: 'Tonalité HDR (mono)' },
   31: { zh: '画意摄影效果', en: 'Pictorialist Effect', 'zh-TW': '畫意攝影效果', ja: 'ピクトリアリズム調', ko: '픽토리얼리즘톤', es: 'Efecto ilustración', de: 'Malereffekt', fr: 'Effet pictorialiste' },
-  32: { zh: '中途曝光效果', en: 'Solarized Effect', 'zh-TW': '中途曝光效果', ja: 'ソラリゼーション調', ko: '솔라리제이션톤', es: 'Efecto solarizado', de: 'Solarisationseffekt', fr: 'Effet solarisation' },
+  32: { zh: '中途曝光效果', en: 'Solarized Effect', 'zh-TW': '中途曝光效果', ja: 'ソラリゼーション調', ko: '솔라리제이션톤', es: 'Efecto solarizado', de: 'Solarisationseffekt', fr: 'Effet solarisé' },
   // Firmware 1.20 (the camera's texts): Pictorialist is offered on no model (not listed, see
   // UNRELEASED_LOOKS), Solarized on the Monochrome (and with the B&W looks unlocked).
 };
