@@ -4,7 +4,8 @@ The GR Mod app on the phone: the same UI as the desktop app (`../ui`, built with
 ways out instead of a memory card:
 
 - **Push to camera** (GR IV family only: GR IV, HDF, Monochrome): over Bluetooth and Wi-Fi, the way GR WORLD does.
-  The camera has to be on the same base version as the file (1.20 → 1.20).
+  The file has to be for the camera's base version or a newer one (1.20 → 1.20, 1.11 → 1.21); an older one is refused,
+  as the camera itself refuses it.
 - **Save to phone**: `Download/GR Mod/fwdc248b.bin` (MediaStore), to copy to a card by other means. Every model.
 
 The official firmware is downloaded on the phone (Ricoh's site, SHA-256 checked; the list of releases in
