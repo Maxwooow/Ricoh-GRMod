@@ -1,7 +1,7 @@
-import { CAMERA_GRID, GRID_LINE_COUNT, isCameraGrid } from '@grmod/core';
+import { CAMERA_GRID, GRID_LINE_COUNT, MAX_EXTRA_SLOTS, isCameraGrid } from '@grmod/core';
 import type { ClarityChange, CustomGrid, SoftFocusRequest, SoftFocusStrength } from '@grmod/core';
 import { t } from '../i18n';
-import { State, set, state } from './core';
+import { State, hlgPhotoActive, hlgPhotoOffered, set, state, toast } from './core';
 import { scheduleSave } from './families';
 import { hasLookLayout } from './looks';
 import { framingProblem, framingValues } from '@grmod/core';
@@ -48,6 +48,12 @@ export function setHdr(hdr: boolean): void {
   set({ hdr }); scheduleSave();
 }
 export function hdrOn(s: State = state): boolean { return !!s.hdr && !!s.info?.features.hdrGainMap; }
+export function setHlgPhoto(hlgPhoto: boolean): void {
+  if (hlgPhoto && !hlgPhotoOffered()) return;
+  if (hlgPhoto && state.extras.length >= MAX_EXTRA_SLOTS) { toast(t('hlgNeedSlot', { n: MAX_EXTRA_SLOTS }), 'info'); return; }
+  set({ hlgPhoto }); scheduleSave();
+}
+export function hlgPhotoOn(s: State = state): boolean { return hlgPhotoActive(s); }
 export function setExposurePreview(exposurePreview: boolean): void {
   if (exposurePreview && !state.info?.features.exposurePreview) return;
   set({ exposurePreview }); scheduleSave();
@@ -194,7 +200,7 @@ export function setAdjSlots(adjSlots: number): void {
 /** The ADJ lever slots the build gets (5: none added). */
 export function adjSlotsOf(s: State = state): number { const max = s.info?.features.maxAdjSlots ?? 5; return s.adjSlots > 5 && s.adjSlots <= max ? s.adjSlots : 5; }
 /** Any addition that is not a slot or a ratio. */
-export function extrasOn(s: State = state): boolean { return !!brightAutoOf(s) || exposurePreviewOn(s) || filmGrainOn(s) || flashTtlOn(s) || handheldNightOn(s) || subjectAfOn(s) || lockProtectOn(s) || modernThemeOn(s) || afDistanceOn(s) || videoAfOn(s) || dimLightAfOn(s) || awbLearnOn(s) || wbPerLookOn(s) || movieExposureOn(s) || sensorShiftOn(s) || movie4kOn(s) || movieSrOn(s) || distanceFeetOn(s) || constantLightOn(s) || softOn(s) || !!s.dateStamp || monoUnlockOn(s) || hasLookLayout(s) || directFlashOn(s) || adjSlotsOf(s) > 5 || hdrOn(s) || batteryOn(s) || (!!customGridOf(s) || (!!s.customGrid && !!s.info?.features.framing && framingValuesOn(s))) || shadowLearnOn(s); }
+export function extrasOn(s: State = state): boolean { return !!brightAutoOf(s) || exposurePreviewOn(s) || filmGrainOn(s) || flashTtlOn(s) || handheldNightOn(s) || subjectAfOn(s) || lockProtectOn(s) || modernThemeOn(s) || afDistanceOn(s) || videoAfOn(s) || dimLightAfOn(s) || awbLearnOn(s) || wbPerLookOn(s) || movieExposureOn(s) || sensorShiftOn(s) || movie4kOn(s) || movieSrOn(s) || distanceFeetOn(s) || constantLightOn(s) || softOn(s) || !!s.dateStamp || monoUnlockOn(s) || hasLookLayout(s) || directFlashOn(s) || adjSlotsOf(s) > 5 || hdrOn(s) || hlgPhotoOn(s) || batteryOn(s) || (!!customGridOf(s) || (!!s.customGrid && !!s.info?.features.framing && framingValuesOn(s))) || shadowLearnOn(s); }
 const MINUS = '\u2212';
 const strengthLabel = (st: SoftFocusStrength | 'custom'): string => t(st === 'weak' ? 'softWeak' : st === 'medium' ? 'softMedium' : st === 'strong' ? 'softStrong' : 'softCustom');
 /** "−2 weak / −3 medium" (−1 first), for confirmations and the copies page. */

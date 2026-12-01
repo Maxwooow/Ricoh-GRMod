@@ -4,7 +4,7 @@ import { DropZone, Ico, Segmented, Switch } from '../components';
 import { FirmwareHero } from '../firmware';
 import { t } from '../i18n';
 import {
-  useStore, loadFirmwareFile, gridOffered, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setExposurePreview, setFilmGrain,
+  useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
   setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoAf, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setConstantLight, setSensorShift, setMovie4k, setMovieSr, setDistanceFeet, setBrightAuto, setCustomGrid,
 } from '../store';
 import { isFirmware } from './files';
@@ -79,6 +79,8 @@ function ExtrasList() {
   const brightAuto = useStore((s) => s.brightAuto);
   const brightAutoOk = useStore((s) => !!s.info?.features.brightAuto);
   const hdrOk = useStore((s) => !!s.info?.features.hdrGainMap);
+  const hlg = useStore((s) => hlgPhotoOn(s));
+  const hlgOk = useStore((s) => hlgPhotoOffered(s));
   const preview = useStore((s) => s.exposurePreview);
   const previewOk = useStore((s) => !!s.info?.features.exposurePreview);
   const shadow = useStore((s) => s.shadowLearn);
@@ -130,6 +132,7 @@ function ExtrasList() {
       {!mono && !gr3x && <FeatureCapsule icon={Ico.mono} title={t('navMono')} sub={t('monoSub')} on={looks} onChange={setMonoUnlock} tour="ex-f-mono" />}
       {flashOk && <FeatureCapsule icon={Ico.flash} title={t('navFlash')} sub={t(ttlOk ? 'flashPlusSub' : 'flashSub')} on={flash} onChange={setFlashPlus} tour="ex-f-flash" />}
       {hdrOk && <FeatureCapsule icon={Ico.hdr} title={t('navHdr')} sub={t('hdrSub')} on={hdr} onChange={setHdr} tour="ex-f-hdr" />}
+      {hlgOk && <FeatureCapsule icon={Ico.hdr} title={t('navHlg')} sub={t('hlgSub')} on={hlg} onChange={setHlgPhoto} tour="ex-f-hlg" />}
       {previewOk && <FeatureCapsule icon={Ico.preview} title={t('navPreview')} sub={t('previewSub')} on={preview} onChange={setExposurePreview} tour="ex-f-preview" />}
       {shadowOk && <FeatureCapsule icon={Ico.shadow} title={t('navShadow')} sub={t('shadowSub')} on={shadow} onChange={setShadowLearn} tour="ex-f-shadow" />}
       {batteryOk && <FeatureCapsule icon={Ico.battery} title={t('navBattery')} sub={t('batterySub')} on={battery} onChange={setBattery} tour="ex-f-battery" />}

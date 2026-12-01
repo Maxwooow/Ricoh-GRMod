@@ -1,11 +1,10 @@
-import { MAX_EXTRA_SLOTS } from '@grmod/core';
 import type { FirmwareInfo, LangCode, SlotId } from '@grmod/core';
 import { engine, EngineError } from '../engine';
 import { host } from '../host';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
 import { ensureIconFont, imageIcon, loadBitmap, textIcon } from '../pixels';
-import { HalationState, IconState, SlotKey, State, availableSlots, halationAllOffered, fail, isExtra, isGr3, patchSlot, set, setSlot, slotOf, state, toast } from './core';
+import { HalationState, IconState, SlotKey, State, availableSlots, halationAllOffered, fail, isExtra, isGr3, maxExtraSlots, patchSlot, set, setSlot, slotOf, state, toast } from './core';
 import { presetKey, scheduleSave } from './families';
 import { normalizeLookOrder } from './looks';
 import { setActiveSlot } from './photo';
@@ -106,7 +105,8 @@ export function setHalation(key: SlotKey, patch: Partial<HalationState>): void {
   scheduleSave();
 }
 export function addExtraSlot(): void {
-  if (state.extras.length >= MAX_EXTRA_SLOTS) { toast(t('extraMax', { n: MAX_EXTRA_SLOTS }), 'info'); return; }
+  const max = maxExtraSlots();
+  if (state.extras.length >= max) { toast(t('extraMax', { n: max }), 'info'); return; }
   const key = 'x-' + Math.random().toString(36).slice(2, 10);
   const n = state.extras.length + 1;
   set((s) => ({ extras: [...s.extras, { key, name: '', icon: { mode: 'text', text: `GR${n}`, style: 'film' } }], lookOrder: [...normalizeLookOrder(s.lookOrder, s.extras), key] }));
@@ -123,7 +123,7 @@ export function removeExtraSlot(key: string, undoable = true): void {
   scheduleSave();
   if (!undoable || !item) { del(); return; }
   recordDeleted(t('undoExtra'), () => {
-    if (state.extras.length >= MAX_EXTRA_SLOTS) return false;
+    if (state.extras.length >= maxExtraSlots()) return false;
     set((s) => {
       const extras = s.extras.slice(); extras.splice(Math.min(index, extras.length), 0, item);
       const order = normalizeLookOrder(s.lookOrder, extras).filter((k) => k !== key); order.splice(orderAt < 0 ? order.length : Math.min(orderAt, order.length), 0, key);
@@ -134,7 +134,7 @@ export function removeExtraSlot(key: string, undoable = true): void {
 }
 /** Set how many slots are added: the last ones are taken away, new empty ones appended. */
 export function setExtraCount(n: number): void {
-  const want = Math.max(0, Math.min(MAX_EXTRA_SLOTS, Math.round(n)));
+  const want = Math.max(0, Math.min(maxExtraSlots(), Math.round(n)));
   while (state.extras.length < want) addExtraSlot();
   while (state.extras.length > want) removeExtraSlot(state.extras[state.extras.length - 1].key, false);
 }

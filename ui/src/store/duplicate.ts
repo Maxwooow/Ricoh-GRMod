@@ -1,7 +1,7 @@
-import { EXTRA_NAME_MAX, MAX_EXTRA_SLOTS } from '@grmod/core';
+import { EXTRA_NAME_MAX } from '@grmod/core';
 import { host } from '../host';
 import { t } from '../i18n';
-import { ExtraSlot, State, set, state, toast } from './core';
+import { ExtraSlot, State, maxExtraSlots, set, state, toast } from './core';
 import { presetKey, scheduleSave } from './families';
 import { extraName, normalizeLookOrder } from './looks';
 import { renderIcon, runPreset } from './slots';
@@ -25,7 +25,8 @@ import { renderIcon, runPreset } from './slots';
  */
 /** Why an added slot cannot be duplicated now (the limit), or null. */
 export function duplicateExtraProblem(s: State = state): string | null {
-  return s.extras.length >= MAX_EXTRA_SLOTS ? t('extraDuplicateFull', { n: MAX_EXTRA_SLOTS }) : null;
+  const max = maxExtraSlots(s);
+  return s.extras.length >= max ? t('extraDuplicateFull', { n: max }) : null;
 }
 /** The name for a copy of `name`: a number suffix not used by another added slot, within EXTRA_NAME_MAX. */
 export function duplicateName(name: string, taken: readonly string[]): string {
