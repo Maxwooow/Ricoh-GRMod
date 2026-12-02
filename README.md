@@ -75,7 +75,53 @@ Use only firmware intended for your camera model and a base version listed above
 - **Custom grid lines:** choose which lines a 3x3 and a 4x4 grid draw, on the GR IV (firmware 1.11, 1.20 and 1.21; on 1.20 / 1.21 they are extra values of the camera's Grid Style list, next to its own).
 - **Faster AF in low light:** faster contrast AF in low light (a milder peak detector, and 49 instead of 29 frames per second while it searches), on the GR IIIx (firmware 1.60, 1.70, 1.71), where it was tuned and tested, and the GR III (2.10, 2.20, 2.21), which runs the same AF program (not yet tried on a GR III).
 
-Features vary by camera model and firmware version. The app only offers options supported by the selected firmware.
+### Which camera has what
+
+<!-- BEGIN features (written by core/test/readme-features.test.ts from what the engine reports for each official file) -->
+
+✓: every supported firmware of that camera; otherwise the firmware versions that have it. The app only offers what the chosen firmware supports. The GR IV Monochrome builds on the GR IV 1.20 / 1.21 files and has no added looks; its column is what the app offers it.
+
+| Feature | GR IV / GR IV HDF | GR IV Monochrome | GR III / GR III HDF | GR IIIx / GR IIIx HDF |
+| --- | :---: | :---: | :---: | :---: |
+| Image Control presets (`.cube` / `.xmp` looks) | ✓ |  | ✓ | ✓ |
+| Aspect ratios | ✓ | ✓ | ✓ | ✓ |
+| Matte outside an added ratio | ✓ | ✓ |  |  |
+| Power-off images | ✓ | ✓ | ✓ | ✓ |
+| Soft focus | ✓ | ✓ | ✓ | ✓ |
+| Halation | ✓ |  | ✓ | ✓ |
+| Halation for every look | 1.20, 1.21 |  |  |  |
+| Date imprint | ✓ | ✓ | ✓ | ✓ |
+| Monochrome looks on colour models | ✓ |  |  |  |
+| Direct Flash | ✓ | ✓ |  |  |
+| Pre-flash (TTL) metering for a GF-2 | 1.20, 1.21 | ✓ |  |  |
+| HDR gain maps | ✓ | ✓ |  |  |
+| HLG photo (experimental) | ✓ |  |  |  |
+| More ADJ options | ✓ | ✓ |  |  |
+| Battery percentage | ✓ | ✓ |  |  |
+| Exposure preview | 1.20, 1.21 | ✓ |  |  |
+| Auto screen brightness | ✓ | ✓ |  |  |
+| Shadow Correction, learned Auto | ✓ | ✓ |  |  |
+| Film grain | 1.20, 1.21 | ✓ |  |  |
+| Phase Detect AF for Video | 1.20, 1.21 | ✓ |  |  |
+| Exposure Control in Video Mode | 1.20, 1.21 | ✓ |  |  |
+| 4K Video | 1.20, 1.21 | ✓ |  |  |
+| Sensor-Shift SR in Video Mode | 1.20, 1.21 | ✓ |  |  |
+| Learned auto white balance | 1.20, 1.21 | ✓ |  |  |
+| Subject Recognition | 1.20, 1.21 | ✓ |  |  |
+| Focus Distance Display | 1.20, 1.21 | ✓ |  |  |
+| Handheld Night | 1.20, 1.21 | ✓ |  |  |
+| Protect Shortcut | 1.20, 1.21 | ✓ |  |  |
+| Modern UI (experimental) | 1.20, 1.21 | ✓ |  |  |
+| Constant Light | 1.20, 1.21 | ✓ |  |  |
+| Sensor Shift | 1.20, 1.21 | ✓ |  |  |
+| Distance unit (feet) | 1.20, 1.21 | ✓ |  |  |
+| White balance per look | 1.20, 1.21 |  | 2.10 | 1.60 |
+| Custom 1 / 2 first |  |  | 2.10 | 1.60 |
+| Look order on the camera |  |  | 2.10 | 1.60 |
+| Custom grid lines | ✓ | ✓ |  |  |
+| Faster AF in low light |  |  | ✓ | ✓ |
+
+<!-- END features -->
 
 ### In the app
 
