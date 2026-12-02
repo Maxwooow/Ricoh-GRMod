@@ -19,8 +19,9 @@ const file111 = P + 'official.bin';
 
 // Per release: the "photo set in use" setter the option hooks, and the first and last of the 30 WB setters the module calls.
 const releases = [
-  { version: '1.20', path: file120, ACTIVE: 0x532bbcf4, WB_FIRST: 0x532b7ff8, WB_LAST: 0x532bace8 },
-  { version: '1.21', path: file121, ACTIVE: 0x532bc544, WB_FIRST: 0x532b8848, WB_LAST: 0x532bb538 },
+  // The WB setter table: StillWhiteBalance (settings +0x119) .. StillWhiteBalanceColorTemp (+0x136), since 0.9.8.
+  { version: '1.20', path: file120, ACTIVE: 0x532bbcf4, WB_FIRST: 0x532b79c8, WB_LAST: 0x532ba6b0 },
+  { version: '1.21', path: file121, ACTIVE: 0x532bc544, WB_FIRST: 0x532b8218, WB_LAST: 0x532baf00 },
 ];
 
 function rtos(file: Uint8Array): Uint8Array {
