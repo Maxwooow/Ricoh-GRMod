@@ -210,6 +210,7 @@ export const fr: Dict = {
   unitsLine: 'Unité de distance  ·  pieds (Distance de mise au point snap, échelle de mise au point manuelle)',
   wbLookSub3: 'Chaque rendu du Contrôle de l’image, ainsi que Personnalisé 1 / 2, se souvient de sa propre balance des blancs. Nécessite au moins une pellicule ajoutée.',
   navCustomsFirst: 'Personnalisé 1 / 2 en premier',
+  lookOrderCustoms: 'Personnalisé 1 / 2', lookOrderKeepCustoms: 'Personnalisé 1 / 2 ne peuvent pas être masqués (mais déplacés)',
   customsFirstSub: 'Personnalisé 1 et 2 passent avant les pellicules dans les listes de Contrôle de l’image. Nécessite au moins une pellicule ajoutée.',
   tIcFCustomsFirstB: 'L’appareil place Personnalisé 1 et Personnalisé 2 après tous les rendus : avec des pellicules ajoutées, ils se retrouvent en bas de la liste. Activé, ils viennent juste après les rendus de l’appareil, avant la première pellicule : dans le menu, sur le levier ADJ, dans l’écran Contrôle de l’image et dans le développement RAW. GR III 2.10 / GR IIIx 1.60 avec au moins une pellicule ajoutée ; testé sur un GR III 2.10.',
   customsFirstLine: 'Personnalisé 1 / 2 en premier  ·  Personnalisé 1 et 2 avant les pellicules',

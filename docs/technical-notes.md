@@ -161,7 +161,7 @@ Image Control screen's strip (this + 0x174: entry reads 0x531ab764 / 0x531ab9ac,
 draws 0x531ab854 / 884 / 8ac) and RAW development's list (films-r10.ts). The ADJ lever's Image Control list
 (ADJ mode settings) is drawn by the menu row's icon function, which sets the icon on item r1 of this + 0x1f0 itself
 (0x531a06f0): that item goes through `inverse` too, or the icons stay in the camera's order while the names follow.
-`tools/gr3x/custom_position_probe.py` runs these functions natively.
+`tools/gr3x/custom_position_probe.py` runs these functions natively. From 0.10 the place is the app's: the order (`lookLayout.order`) may hold 0x7e (`GR3X_CUSTOMS_ENTRY`) once, never hidden; the engine takes it out and builds the two entries right before the look that follows it (`customsBefore`, recorded in the build recipe; P is the number of shown looks before that one), or leaves them at the end. Before the first film is the same code as `customsBeforeFilms`, which stays for older builds and inspection. The probe takes either (`customsBefore` in the manifest).
 
 Look order on the camera (`look-menu.ts`, options `liveLayout` and `lookMenu`; the app's one switch sets both): the
 order and hidden looks (Custom 1 / 2 included, 0x7e / 0x7f, bit 0x80 hidden) are HTData record 15 ('GR3L', version 1,

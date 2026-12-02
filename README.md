@@ -70,7 +70,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Sensor Shift:** shift and turn the sensor by hand with the shake reduction unit to fine-tune the framing, from ADJ mode, the Fn button or the held Movie button, on GR IV 1.20 / 1.21.
 - **Distance unit:** Snap Focus Distance and the manual focus scale in feet (and inches) instead of metres, on GR IV 1.20 / 1.21.
 - **White balance per look:** each Image Control look, the camera's own and the added ones, remembers its own still white balance and gets it back when chosen again, on GR IV 1.20 / 1.21 with added slots, and on GR III 2.10 / GR IIIx 1.60 with at least one film (there Custom 1 and Custom 2 keep their own too).
-- **Custom 1 / 2 first:** Custom 1 and Custom 2 come before the added films in every Image Control list (menu, ADJ lever, RAW development) instead of at the bottom, on GR III 2.10 / GR IIIx 1.60 with at least one film.
+- **Custom 1 / 2 in the menu order:** the app's menu order has a Custom 1 / 2 row; where it is put, Custom 1 and Custom 2 appear in every still Image Control list (menu, ADJ lever, RAW development) instead of at the bottom, on GR III 2.10 / GR IIIx 1.60 with at least one film.
 - **Look order on the camera:** an Image Control Order line in the shooting menu reorders and hides the looks on the camera itself, in the camera's 21 languages, on GR III 2.10 / GR IIIx 1.60 with at least one film.
 - **Custom grid lines:** choose which lines a 3x3 and a 4x4 grid draw, on the GR IV (firmware 1.11, 1.20 and 1.21; on 1.20 / 1.21 they are extra values of the camera's Grid Style list, next to its own).
 - **Faster AF in low light:** faster contrast AF in low light (a milder peak detector, and 49 instead of 29 frames per second while it searches), on the GR IIIx (firmware 1.60, 1.70, 1.71), where it was tuned and tested, and the GR III (2.10, 2.20, 2.21), which runs the same AF program (not yet tried on a GR III).
@@ -116,7 +116,7 @@ Use only firmware intended for your camera model and a base version listed above
 | Sensor Shift | 1.20, 1.21 | ✓ |  |  |
 | Distance unit (feet) | 1.20, 1.21 | ✓ |  |  |
 | White balance per look | 1.20, 1.21 |  | 2.10 | 1.60 |
-| Custom 1 / 2 first |  |  | 2.10 | 1.60 |
+| Custom 1 / 2 in the menu order |  |  | 2.10 | 1.60 |
 | Look order on the camera |  |  | 2.10 | 1.60 |
 | Custom grid lines | ✓ | ✓ |  |  |
 | Faster AF in low light |  |  | ✓ | ✓ |

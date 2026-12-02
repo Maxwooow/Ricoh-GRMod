@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Ico } from '../components';
 import { t } from '../i18n';
 import { uiScale } from '../fit';
-import { useStore, hasLookLayout, isGr3, KEEP_VISIBLE, lookHiddenNow, lookMonoOnly, lookName, lookOrderNow, moveLook, moveLookTo, resetLookLayout, setLookHidden } from '../store';
+import { useStore, hasLookLayout, isGr3, GR3_CUSTOMS_KEY, KEEP_VISIBLE, lookHiddenNow, lookMonoOnly, lookName, lookOrderNow, moveLook, moveLookTo, resetLookLayout, setLookHidden } from '../store';
 
 /** The easing of everything that moves on this page: fast at first, then a long soft landing (no overshoot). */
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -245,7 +245,7 @@ export function LookOrderView() {
                     <button className="btn ghost icon-only" title={t('lookOrderUp')} aria-label={`${t('lookOrderUp')} · ${nameOf(k)}`} disabled={i === 0} onClick={() => step(k, i, -1)}>{Ico.up}</button>
                     <button className="btn ghost icon-only" title={t('lookOrderDown')} aria-label={`${t('lookOrderDown')} · ${nameOf(k)}`} disabled={i === order.length - 1} onClick={() => step(k, i, 1)}>{Ico.down}</button>
                     <button
-                      className={`btn ghost icon-only look-eye ${isHidden ? 'on' : ''}`} title={keep ? t(gr3 ? 'lookOrderKeepStandardGr3' : 'lookOrderKeepStandard') : isHidden ? t('lookOrderShow') : t('lookOrderHide')}
+                      className={`btn ghost icon-only look-eye ${isHidden ? 'on' : ''}`} title={keep ? t(k === GR3_CUSTOMS_KEY ? 'lookOrderKeepCustoms' : gr3 ? 'lookOrderKeepStandardGr3' : 'lookOrderKeepStandard') : isHidden ? t('lookOrderShow') : t('lookOrderHide')}
                       aria-label={`${isHidden ? t('lookOrderShow') : t('lookOrderHide')} · ${nameOf(k)}`} aria-pressed={isHidden} disabled={keep} onClick={() => setLookHidden(k, !isHidden)}
                     >{isHidden ? Ico.eyeOff : Ico.eye}</button>
                   </span>

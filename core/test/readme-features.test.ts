@@ -68,7 +68,7 @@ const ROWS: [string, Has][] = [
   ['Sensor Shift', f('sensorShift')],
   ['Distance unit (feet)', f('distanceFeet')],
   ['White balance per look', colourOnly('wbPerLook')],
-  ['Custom 1 / 2 first', f('customsBeforeFilms')],
+  ['Custom 1 / 2 in the menu order', f('customsBeforeFilms')],
   ['Look order on the camera', f('lookMenu')],
   ['Custom grid lines', f('customGrid')],
   ['Faster AF in low light', f('dimLightAf')],

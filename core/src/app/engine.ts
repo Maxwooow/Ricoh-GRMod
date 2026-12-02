@@ -34,7 +34,7 @@ import { planGr3xRatio } from '../fw/gr3x/geometry';
 import { GR3X_MAX_CUSTOM_RATIOS, GR3X_T4_MENU, gr3xCustoms, planGr3xMenu } from '../fw/gr3x/geometry';
 import type { Gr3xMenuRatio } from '../fw/gr3x/geometry';
 import { readGr3xBuildRecipe } from '../fw/gr3x/ratio-recipe';
-import { isGr3xFactoryLayout, validateGr3xLookLayout } from '../fw/gr3x/look-layout';
+import { gr3xFactoryLookOrder, isGr3xFactoryLayout, joinGr3xCustoms, splitGr3xCustoms, validateGr3xLookLayout } from '../fw/gr3x/look-layout';
 import type { Gr3xLookLayout } from '../fw/gr3x/look-layout';
 import { encodeGr3xPicture } from '../fw/gr3x/shutdown';
 import type { Gr3xPictureSpec } from '../fw/gr3x/shutdown';
@@ -669,20 +669,21 @@ export class Engine {
   private readonly g4: Gr4Program;
 
   private fixedGr3x(softFocus: readonly SoftFocusRequest[] = [], looks?: Gr3xLookOptions, menu: readonly Gr3xMenuRatio[] = GR3X_T4_MENU, adjSoftFocus = false, dateImprint = false, pictures: readonly Gr3xPictureSpec[] = [], dateMenu: 'list' | 'submenu' = 'submenu', pictureMenu: 'list' | 'submenu' = 'submenu',
-    round: { round7?: boolean; round8?: boolean; round9?: boolean; round10?: boolean; lookLayout?: Gr3xLookLayout; dimLightAf?: boolean; wbPerLook?: boolean; customsBeforeFilms?: boolean; liveLayout?: boolean; lookMenu?: boolean } = {}): Promise<FirmwareBuild> {
+    round: { round7?: boolean; round8?: boolean; round9?: boolean; round10?: boolean; lookLayout?: Gr3xLookLayout; dimLightAf?: boolean; wbPerLook?: boolean; customsBeforeFilms?: boolean; customsBefore?: number; liveLayout?: boolean; lookMenu?: boolean } = {}): Promise<FirmwareBuild> {
     const requests = [...softFocus].sort((a, b) => a.level - b.level);
     const round7 = round.round7 === true, round8 = round7 && round.round8 === true, round9 = round8 && round.round9 === true, round10 = round9 && round.round10 === true, lookLayout = round8 ? round.lookLayout : undefined;
     const dimLightAf = round.dimLightAf === true, wbPerLook = round.wbPerLook === true, customsBeforeFilms = round.customsBeforeFilms === true, liveLayout = round.liveLayout === true, lookMenu = round.lookMenu === true;
-    const key = JSON.stringify({ requests, looks, menu, adjSoftFocus, dateImprint, dateMenu, pictureMenu, round7, round8, round9, round10, lookLayout, dimLightAf, wbPerLook, customsBeforeFilms, liveLayout, lookMenu, pictures: pictures.map(p => ({ id: p.id, name: p.name, jpeg: Array.from(p.jpeg) })) });
+    const customsBefore = round10 ? round.customsBefore : undefined;
+    const key = JSON.stringify({ requests, looks, menu, adjSoftFocus, dateImprint, dateMenu, pictureMenu, round7, round8, round9, round10, lookLayout, dimLightAf, wbPerLook, customsBeforeFilms, customsBefore, liveLayout, lookMenu, pictures: pictures.map(p => ({ id: p.id, name: p.name, jpeg: Array.from(p.jpeg) })) });
     let candidate = this.gr3xCandidates.get(key);
     if (candidate) return candidate;
     candidate = this.gr3!.buildGr3xTestFirmware(this.raw, requests, looks, menu, { adjSoftFocus, ...(dateImprint ? { dateImprint, dateMenu } : {}), ...(pictures.length ? { pictures, pictureMenu } : {}), ...(round7 ? { round7 } : {}),
-      ...(round8 ? { round8 } : {}), ...(round9 ? { round9 } : {}), ...(round10 ? { round10 } : {}), ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}) }).then(r => { const built: FirmwareBuild = {
+      ...(round8 ? { round8 } : {}), ...(round9 ? { round9 } : {}), ...(round10 ? { round10 } : {}), ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(customsBefore !== undefined ? { customsBefore } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}) }).then(r => { const built: FirmwareBuild = {
       file: r.bytes, sha256: r.report.outputSha256, decodedSha256: r.decodedSha256,
       changedFrames: r.changedFrames, changedBytes: r.changedBytes,
       ranges: r.report.ranges, checks: r.report.checks, features: { ...(looks?.monoReplicas ? { monoUnlock: true } : {}), ...(adjSoftFocus ? { adjSoftFocus: true } : {}), ...(dateImprint ? { dateStamp: true } : {}),
         ...(pictures.length ? { shutdown: { pictures: pictures.map((p, k) => ({ id: p.id ?? k + 1, name: p.name, jpeg: p.jpeg })), factory: [] } } : {}),
-        ...(lookLayout ? { lookLayout: { order: [...lookLayout.order], hidden: [...lookLayout.hidden] } } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(liveLayout ? { liveLayout: true } : {}), ...(lookMenu ? { lookMenu: true } : {}) },
+        ...(lookLayout || customsBefore !== undefined ? { lookLayout: joinGr3xCustoms(lookLayout ?? { order: gr3xFactoryLookOrder(looks?.filmCount ?? 0), hidden: [] }, customsBefore) } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(liveLayout ? { liveLayout: true } : {}), ...(lookMenu ? { lookMenu: true } : {}) },
       ratios: gr3xCustoms(r.manifest.menu).map(x => {
         const plan = planGr3xRatio(x.ratio);
         return { id: x.id, name: x.name, ratio: x.ratio, actual: plan.actual, sizes: plan.sizes };
@@ -841,6 +842,7 @@ export class Engine {
       let round7 = false, round8 = false, round9 = false, round10 = false;
       let lookLayout: Gr3xLookLayout | undefined;
       let dimLightAf = false, wbPerLook = false, customsBeforeFilms = false, liveLayout = false, lookMenu = false;
+      let customsBefore: number | undefined;
       if (!official) try {
         // Read only recognized negative gain rows, rebuild from the verified
         // original, and compare the entire file. A valid container or metadata
@@ -855,7 +857,7 @@ export class Engine {
           const build = this.gr3!.readGr3xBuildRecipe(appended);
           if (build) {
             menu = planGr3xMenu(build.ratios); adjSoftFocus = build.adjSoftFocus; dateImprint = build.dateImprint; dateMenu = build.dateMenu; pictureMenu = build.pictureMenu; round7 = build.round7;
-            round8 = build.round8; round9 = build.round9; round10 = build.round10; lookLayout = build.lookLayout; dimLightAf = build.dimLightAf; wbPerLook = build.wbPerLook; customsBeforeFilms = build.customsBeforeFilms; liveLayout = build.liveLayout; lookMenu = build.lookMenu;
+            round8 = build.round8; round9 = build.round9; round10 = build.round10; lookLayout = build.lookLayout; dimLightAf = build.dimLightAf; wbPerLook = build.wbPerLook; customsBeforeFilms = build.customsBeforeFilms; customsBefore = build.customsBefore; liveLayout = build.liveLayout; lookMenu = build.lookMenu;
             // Power-off pictures: the names from the recipe, the JPEGs from the file's own RES section.
             if (build.pictures.length) {
               if (build.pictures.length > this.gr3!.GR3X_MAX_PICTURES) throw new FirmwareError('bad-edit', 'IIIx picture recipe');
@@ -871,7 +873,7 @@ export class Engine {
         const changes = this.g4.clarityChanges(decoded, this.gr3!.GR3X_CLARITY_OFFSET);
 
         if (changes.every(c => this.g4.SOFT_FOCUS_LEVELS.includes(c.level as SoftFocusLevel) && c.strength !== 'custom')) {
-          candidate = await this.fixedGr3x(changes as SoftFocusRequest[], looks ?? undefined, menu, adjSoftFocus, dateImprint, pictures, dateMenu, pictureMenu, { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}) });
+          candidate = await this.fixedGr3x(changes as SoftFocusRequest[], looks ?? undefined, menu, adjSoftFocus, dateImprint, pictures, dateMenu, pictureMenu, { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(customsBefore !== undefined ? { customsBefore } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}) });
           softFocus = changes;
         }
       } catch { /* unrecognized input remains non-writable */ }
@@ -886,7 +888,7 @@ export class Engine {
         })) : [], ratios: matched ? candidate!.ratios : [], softFocus: matched ? softFocus : [],
         adjSoftFocus: matched && adjSoftFocus, dateStamp: matched && dateImprint, monoUnlock: matched && looks?.monoReplicas === true, extraSlots: [],
         ...(matched && pictures.length ? { shutdownPictures: pictures.map((p, k) => ({ id: p.id ?? k + 1, name: p.name, jpeg: p.jpeg })) } : {}),
-        ...(matched && lookLayout ? { lookLayout: { order: [...lookLayout.order], hidden: [...lookLayout.hidden] } } : {}),
+        ...(matched && (lookLayout || customsBefore !== undefined) ? { lookLayout: candidate!.features.lookLayout! } : {}),
         ...(matched && dimLightAf ? { dimLightAf: true } : {}), ...(matched && wbPerLook ? { wbPerLook: true } : {}), ...(matched && customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(matched && liveLayout ? { liveLayout: true } : {}), ...(matched && lookMenu ? { lookMenu: true } : {}) };
     }
     const describe = (d: Uint8Array): FirmwareSummary['slots'] =>
@@ -1289,7 +1291,13 @@ export class Engine {
       // own, ...); `gr3Round: 9` builds round 9's files.
       const round10 = round9 && options.gr3Round !== 9;
       if (options.lookLayout && !round8) throw new FirmwareError('bad-look-layout', 'the Image Control order needs a round 8 build');
-      const lookLayout = options.lookLayout && !isGr3xFactoryLayout(options.lookLayout, filmCount ?? 0) ? options.lookLayout : undefined;
+      // The Custom entries in the order (gr3x/look-layout.ts GR3X_CUSTOMS_ENTRY): where the two go, the rest is the looks' layout.
+      const split = options.lookLayout ? splitGr3xCustoms(options.lookLayout) : undefined;
+      const customsBefore = split?.before;
+      if (customsBefore !== undefined && !this.info.features.customsBeforeFilms) throw new FirmwareError('bad-look-layout', 'moving the Custom entries needs GR III 2.10 or GR IIIx 1.60 firmware');
+      if (customsBefore !== undefined && (!round10 || !looks || looks.filmCount === undefined)) throw new FirmwareError('bad-look-layout', 'moving the Custom entries needs at least one added film (round 10)');
+      if (customsBefore !== undefined && options.customsBeforeFilms) throw new FirmwareError('bad-look-layout', 'the Custom entries are placed by the order or by customsBeforeFilms, not both');
+      const lookLayout = split && !isGr3xFactoryLayout(split.layout, filmCount ?? 0) ? split.layout : undefined;
       // White balance per look (gr3x/wbperlook.ts): in the films' module of round 10, so with at least one film.
       if (options.wbPerLook !== undefined && typeof options.wbPerLook !== 'boolean') throw new FirmwareError('bad-edit', 'wbPerLook must be boolean');
       if (options.wbPerLook && !this.info.features.wbPerLook) throw new FirmwareError('bad-edit', 'white balance per look needs GR III 2.10 or GR IIIx 1.60 firmware');
@@ -1307,10 +1315,10 @@ export class Engine {
       if (options.lookMenu && !this.info.features.lookMenu) throw new FirmwareError('bad-edit', 'the look menu needs GR III 2.10 or GR IIIx 1.60 firmware');
       if (options.lookMenu && !options.liveLayout) throw new FirmwareError('bad-edit', 'the look menu needs the layout kept in the camera (liveLayout)');
       if (options.lookMenu && (options.dateStamp || options.shutdownPictures?.length)) throw new FirmwareError('bad-edit', 'the look menu cannot be combined with the date imprint or End Screen pictures yet');
-      if (options.lookLayout) validateGr3xLookLayout(options.lookLayout, filmCount ?? 0);
+      if (split) validateGr3xLookLayout(split.layout, filmCount ?? 0);
       const r = await this.fixedGr3x(softFocus, looks, menu, !!options.adjSoftFocus, !!options.dateStamp,
         (options.shutdownPictures ?? []).map(p => ({ id: p.id, name: p.name, jpeg: p.jpeg })), 'submenu', 'submenu',
-        { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(options.dimLightAf ? { dimLightAf: true } : {}), ...(options.wbPerLook ? { wbPerLook: true } : {}), ...(options.customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(options.liveLayout ? { liveLayout: true } : {}), ...(options.lookMenu ? { lookMenu: true } : {}) });
+        { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(options.dimLightAf ? { dimLightAf: true } : {}), ...(options.wbPerLook ? { wbPerLook: true } : {}), ...(options.customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(customsBefore !== undefined ? { customsBefore } : {}), ...(options.liveLayout ? { liveLayout: true } : {}), ...(options.lookMenu ? { lookMenu: true } : {}) });
       return { ...r, file: r.file.slice() };
     }
     if (this.layout === null || !this.info.capabilities.build) requireGr3xPort('custom firmware');

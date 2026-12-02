@@ -298,6 +298,7 @@ export const zhTW: Dict = {
   wbLookLine: '按風格記憶白平衡  ·  每個風格保留自己的拍照白平衡',
   wbLookSub3: '每個影像控制風格以及自訂 1 / 2 記住自己的白平衡。需要至少一個新增膠片。',
   navCustomsFirst: '自訂 1 / 2 置前',
+  lookOrderCustoms: '自訂 1 / 2', lookOrderKeepCustoms: '自訂 1 / 2 無法隱藏（可以移動）',
   customsFirstSub: '在影像控制列表中，自訂 1 和 2 排在新增膠片之前。需要至少一個新增膠片。',
   tIcFCustomsFirstB: '相機把自訂 1 和自訂 2 排在所有風格之後，新增膠片後它們會落到列表底部。開啟後，它們緊跟在相機原有風格之後、第一個膠片之前：選單、ADJ 撥桿、影像控制畫面和 RAW 顯像中都是如此。適用於 GR III 2.10 / GR IIIx 1.60，需要至少一個新增膠片；已在 GR III 2.10 上實測。',
   customsFirstLine: '自訂 1 / 2 置前  ·  自訂 1 和 2 排在膠片之前',

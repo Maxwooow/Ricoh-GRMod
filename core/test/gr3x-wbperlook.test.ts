@@ -68,6 +68,43 @@ describe.skipIf(!have(F210))('white balance per look, GR III 2.10', () => {
     expect(rtosWords(plain.file)[(0x531a0538 - 0x53000000) / 4]).toBe(0xe1a0c00d);
     await expect(engine.buildFirmware([], RATIOS, [], { customsBeforeFilms: true })).rejects.toThrow(/film/);
   }, 600_000);
+  it('puts the Custom entries where the order has them (0x7e), reads the order back, and the end changes nothing', async () => {
+    const engine = await Engine.open(new Uint8Array(readFileSync(F210!)));
+    const looks = [11, 12, 13, 14, 15, 16, 22, 17, 18, 19, 20, 21, 64, 65];
+    const films = [{ slot: 'CY' as const, names: { en: 'Film 1' } }, { slot: 'CG' as const, names: { en: 'Film 2' } }];
+    const plain = await engine.buildFirmware(films, RATIOS, [], { filmCount: 2 });
+    // At the end: the camera's place, the same file as without.
+    const end = await engine.buildFirmware(films, RATIOS, [], { filmCount: 2, lookLayout: { order: [...looks, 0x7e], hidden: [] } });
+    expect(end.sha256).toBe(plain.sha256);
+    // Right before the first film: the same file as customsBeforeFilms (up to 0.9.9).
+    const first = await engine.buildFirmware(films, RATIOS, [], { filmCount: 2, customsBeforeFilms: true });
+    const asFirst = await engine.buildFirmware(films, RATIOS, [], { filmCount: 2, lookLayout: { order: [...looks.slice(0, 12), 0x7e, 64, 65], hidden: [] } });
+    expect(asFirst.sha256).not.toBe(plain.sha256);
+    const words = rtosWords(asFirst.file), old = rtosWords(first.file);
+    // The same code: the RTOS words differ only in the recipe at its end (customsBefore 64 in place of customsBeforeFilms).
+    const differ = words.reduce((list, w, i) => (w !== old[i] ? [...list, i] : list), [] as number[]);
+    expect(differ.length).toBeGreaterThan(0);
+    expect(differ.length).toBeLessThan(16);
+    const recipe = new TextEncoder().encode('GR3X-RATIO-RECIPE');
+    const bytes = new Uint8Array(words.buffer), at = bytes.findIndex((_, i) => recipe.every((v, k) => bytes[i + k] === v));
+    expect(at).toBeGreaterThan(0);
+    expect(differ.every(i => i * 4 > at)).toBe(true);
+    for (const [order, hidden] of [[[0x7e, ...looks], []], [[11, 12, 0x7e, ...looks.slice(2)], [12]], [[...looks.slice(0, 13), 0x7e, 65], [64]]] as [number[], number[]][]) {
+      for (const live of [false, true]) {
+        const b = await engine.buildFirmware(films, RATIOS, [], { filmCount: 2, lookLayout: { order, hidden }, ...(live ? { liveLayout: true } : {}) });
+        expect(b.sha256).not.toBe(plain.sha256);
+        expect(b.features.lookLayout).toEqual({ order, hidden });
+        const back = await engine.inspect(b.file);
+        expect(back.kind).toBe('modified');
+        expect(back.verified).toBe(true);
+        expect(back.lookLayout).toEqual({ order, hidden });
+        expect(rtosWords(b.file)[(0x531a0538 - 0x53000000) / 4]).not.toBe(0xe1a0c00d);
+      }
+    }
+    await expect(engine.buildFirmware(films, RATIOS, [], { filmCount: 2, lookLayout: { order: [...looks.slice(0, 12), 0x7e, 64, 65], hidden: [] }, customsBeforeFilms: true })).rejects.toThrow(/both/);
+    await expect(engine.buildFirmware(films, RATIOS, [], { filmCount: 2, lookLayout: { order: [0x7e, ...looks, 0x7e], hidden: [] } })).rejects.toThrow(/once/);
+    await expect(engine.buildFirmware(films, RATIOS, [], { filmCount: 2, lookLayout: { order: [0x7e, ...looks], hidden: [0x7e] } })).rejects.toThrow(/hidden/);
+  }, 600_000);
   it('keeps the lists\' order in the camera on request, with the other options, and reads back', async () => {
     const engine = await Engine.open(new Uint8Array(readFileSync(F210!)));
     expect(engine.info.features.liveLayout).toBe(true);

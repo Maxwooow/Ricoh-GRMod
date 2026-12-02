@@ -7,7 +7,7 @@ import { ensureIconFont } from '../pixels';
 import { ExtraSlot, RatioItem, SLOT_IDS, SlotKey, State, TOUR_IDS, WallItem, emptySlots, isGr3, savedGridLines, set, state, toast } from './core';
 import { langOf, openFirmware } from './settings';
 import { allSlotKeys, renderIcon, runPreset, validHalation } from './slots';
-import { gr3SavedKeys, normalizeLookHidden, normalizeLookOrder } from './looks';
+import { GR3_CUSTOMS_KEY, GR3_SAVED_LOOK_ORDER, gr3SavedKeys, normalizeLookHidden, normalizeLookOrder } from './looks';
 import { encodeWall, menuNameOf, newMenuId, validMenuId } from './wall';
 import { loadPreviewPhoto } from './photo';
 import { refreshVolumes } from './output';
@@ -74,6 +74,19 @@ function familyData(s: State): FamilyDoc {
   };
 }
 
+/**
+ * GR III's saved order. Up to 0.9.9 Custom 1 / 2 had a switch of their own (Custom 1 / 2 first): a project with it on gets the
+ * Custom row right before the first film of its order, which builds the same file (the order's place is what the switch was).
+ */
+export function gr3OrderWithCustoms(doc: FamilyDoc | null): string[] {
+  const order = gr3SavedKeys(doc?.lookOrder3);
+  if (doc?.customsFirst !== true || order.includes(GR3_CUSTOMS_KEY)) return order;
+  const full = order.length ? order : GR3_SAVED_LOOK_ORDER;
+  const film = full.findIndex((k) => Number(k.slice(1)) >= 64);
+  // no film in the saved order: the films are added after it (normalizeOrder), so the end is before them
+  return film < 0 ? [...full, GR3_CUSTOMS_KEY] : [...full.slice(0, film), GR3_CUSTOMS_KEY, ...full.slice(film)];
+}
+
 /** The part of a family's saved work that needs no file: everything but presets and pictures. */
 function parseFamily(doc: FamilyDoc | null): Partial<State> {
   const slots = emptySlots();
@@ -97,10 +110,10 @@ function parseFamily(doc: FamilyDoc | null): Partial<State> {
     slots, extras, activeSlot: 'CY', wall: [], ratios, activeRatio: ratios[0]?.id,
     lookOrder: normalizeLookOrder(Array.isArray(doc?.lookOrder) ? doc!.lookOrder : [], extras, hlgPhoto),
     lookHidden: normalizeLookHidden(Array.isArray(doc?.lookHidden) ? doc!.lookHidden : [], extras, hlgPhoto),
-    lookOrder3: gr3SavedKeys(doc?.lookOrder3), lookHidden3: gr3SavedKeys(doc?.lookHidden3).filter((k) => k !== 'g11'),
+    lookOrder3: gr3OrderWithCustoms(doc), lookHidden3: gr3SavedKeys(doc?.lookHidden3).filter((k) => k !== 'g11' && k !== GR3_CUSTOMS_KEY),
     brightAuto: doc?.brightAuto === 'balanced' ? 'balanced' : doc?.brightAuto === true || doc?.brightAuto === 'bright' ? 'bright' : false,
     soft: doc?.soft === true || (!!doc?.softFocus && typeof doc.softFocus === 'object' && Object.keys(doc.softFocus).length > 0),
-    dateStamp: doc?.dateStamp === true, monoUnlock: doc?.monoUnlock === true, directFlash: doc?.directFlash === true, hdr: doc?.hdr === true, hlgPhoto, photoFit: doc?.photoFit === true, exposurePreview: doc?.exposurePreview === true, filmGrain: doc?.filmGrain === true, shadowLearn: doc?.shadowLearn === true, ratioShade: doc?.ratioShade === true, ratioShadeTone: doc?.ratioShadeTone === 'light' ? 'light' : 'dark', battery: doc?.battery === true, customGrid: doc?.customGrid === true, gridLines: savedGridLines(doc?.gridLines), framing: savedFraming(doc?.framing, savedGridLines(doc?.gridLines)), flashTtl: doc?.flashTtl === true, subjectAf: doc?.subjectAf === true, lockProtect: doc?.lockProtect === true, theme: doc?.theme === 'modern' ? 'modern' : 'original', afDistance: doc?.afDistance === true, videoAf: doc?.videoAf === true, dimLightAf: doc?.dimLightAf === true, handheldNight: doc?.handheldNight === true, awbLearn: doc?.awbLearn === true, wbPerLook: doc?.wbPerLook === true, customsFirst: doc?.customsFirst === true, lookMenu: doc?.lookMenu === true, halationAll: typeof doc?.halationAll === 'boolean' ? doc.halationAll : !!doc && Array.isArray(doc.extras) && doc.extras.length > 0, haloPreview: doc?.haloPreview === 1 || doc?.haloPreview === 2 || doc?.haloPreview === 3 ? doc.haloPreview : 0, haloColour: doc?.haloColour === 'white' ? 'white' : 'red', movieExposure: doc?.movieExposure === true, sensorShift: doc?.sensorShift === true, movie4k: doc?.movie4k === true, movieSr: doc?.movieSr === true, distanceFeet: doc?.distanceFeet === true, constantLight: doc?.constantLight === true, adjSlots: typeof doc?.adjSlots === 'number' && Number.isInteger(doc.adjSlots) && doc.adjSlots >= 5 && doc.adjSlots <= 8 ? doc.adjSlots : 5,
+    dateStamp: doc?.dateStamp === true, monoUnlock: doc?.monoUnlock === true, directFlash: doc?.directFlash === true, hdr: doc?.hdr === true, hlgPhoto, photoFit: doc?.photoFit === true, exposurePreview: doc?.exposurePreview === true, filmGrain: doc?.filmGrain === true, shadowLearn: doc?.shadowLearn === true, ratioShade: doc?.ratioShade === true, ratioShadeTone: doc?.ratioShadeTone === 'light' ? 'light' : 'dark', battery: doc?.battery === true, customGrid: doc?.customGrid === true, gridLines: savedGridLines(doc?.gridLines), framing: savedFraming(doc?.framing, savedGridLines(doc?.gridLines)), flashTtl: doc?.flashTtl === true, subjectAf: doc?.subjectAf === true, lockProtect: doc?.lockProtect === true, theme: doc?.theme === 'modern' ? 'modern' : 'original', afDistance: doc?.afDistance === true, videoAf: doc?.videoAf === true, dimLightAf: doc?.dimLightAf === true, handheldNight: doc?.handheldNight === true, awbLearn: doc?.awbLearn === true, wbPerLook: doc?.wbPerLook === true, customsFirst: false, lookMenu: doc?.lookMenu === true, halationAll: typeof doc?.halationAll === 'boolean' ? doc.halationAll : !!doc && Array.isArray(doc.extras) && doc.extras.length > 0, haloPreview: doc?.haloPreview === 1 || doc?.haloPreview === 2 || doc?.haloPreview === 3 ? doc.haloPreview : 0, haloColour: doc?.haloColour === 'white' ? 'white' : 'red', movieExposure: doc?.movieExposure === true, sensorShift: doc?.sensorShift === true, movie4k: doc?.movie4k === true, movieSr: doc?.movieSr === true, distanceFeet: doc?.distanceFeet === true, constantLight: doc?.constantLight === true, adjSlots: typeof doc?.adjSlots === 'number' && Number.isInteger(doc.adjSlots) && doc.adjSlots >= 5 && doc.adjSlots <= 8 ? doc.adjSlots : 5,
     filmCount: Number.isInteger(doc?.filmCount) && doc!.filmCount >= 0 && doc!.filmCount <= GR3X_FILM_IDS.length ? doc!.filmCount : doc && doc.filmCount === undefined && doc.slots ? 9 : 0,
   };
 }

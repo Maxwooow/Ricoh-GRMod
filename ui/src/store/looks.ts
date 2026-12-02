@@ -39,6 +39,8 @@ const FACTORY_LOOK_NAMES: Record<number, LookNames> = {
 };
 /** GR III / IIIx (round 8): its twelve looks in the camera's menu order, their numbers and names (the camera's texts). */
 const GR3_LOOK_IDS: readonly number[] = [11, 12, 13, 14, 15, 16, 22, 17, 18, 19, 20, 21];
+/** GR III's looks in the camera's order, as keys (a saved order that was never changed is empty). */
+export const GR3_SAVED_LOOK_ORDER: readonly string[] = GR3_LOOK_IDS.map((n) => `g${n}`);
 const GR3_LOOK_NAMES: Record<number, LookNames> = {
   11: { zh: '标准', en: 'Standard', 'zh-TW': '標準', ja: 'スタンダード', ko: '표준', es: 'Estándar', de: 'Standard', fr: 'Standard' },
   12: { zh: '鲜艳', en: 'Vivid', 'zh-TW': '鮮艷', ja: 'ビビッド', ko: '비비드', es: 'Intenso', de: 'Klar', fr: 'Vif' },
@@ -57,7 +59,12 @@ const factoryLookKey = (id: number): string => `f${id}`;
 /** GR III's keys: g<look> for its own looks and its films (64..). */
 const gr3LookKey = (id: number): string => `g${id}`;
 /** Standard and the monochrome looks' Standard: what the camera falls back to for a hidden look that is selected (see guard.ts). */
-export const KEEP_VISIBLE = ['f11', 'f25', 'g11'];
+/**
+ * GR III 2.10 / IIIx 1.60 with films: Custom 1 and Custom 2, one row of the order (they move together). The camera adds them
+ * to its still lists itself, after the looks; a build puts them where this row is (the engine's GR3X_CUSTOMS_ENTRY, 0x7e).
+ */
+export const GR3_CUSTOMS_KEY = 'g126';
+export const KEEP_VISIBLE = ['f11', 'f25', 'g11', GR3_CUSTOMS_KEY];
 /** Menu order key for the added HLG Photo Image Control look. */
 export const HLG_LOOK_KEY = 'hlg';
 /** Added slots are not built on the Monochrome camera (it has no colour looks), so they are not in the order either. */
@@ -66,13 +73,15 @@ function lookExtras(s: State): ExtraSlot[] { return s.model === 'MONO' ? [] : s.
 const gr3Order = (s: State): boolean => (s.info ? s.info.family === 'gr3x' : isGr3(s.model));
 /** GR III: the films of the build (looks 64..), when they are built. */
 function gr3Films(s: State): number { return filmCountChoosable(s) ? s.filmCount : 0; }
+/** GR III: Custom 1 / 2 can be moved (2.10 / 1.60, with at least one film). */
+export function gr3CustomsMovable(s: State = state): boolean { return !!s.info?.features.customsBeforeFilms && gr3Films(s) > 0; }
 /** The menu order can be set: GR IV, and GR III / IIIx (round 8). */
 export function lookOrderAvailable(s: State = state): boolean {
   return !gr3Order(s) || (s.info?.family === 'gr3x' && s.info.capabilities.lookLayout === true);
 }
 /** Every key the order can contain, in the camera's order: GR IV's 20 looks and the added slots; GR III's twelve and its films. */
 export function lookKeys(s: State = state): string[] {
-  if (gr3Order(s)) return [...GR3_LOOK_IDS.map(gr3LookKey), ...Array.from({ length: gr3Films(s) }, (_, k) => gr3LookKey(64 + k))];
+  if (gr3Order(s)) return [...GR3_LOOK_IDS.map(gr3LookKey), ...Array.from({ length: gr3Films(s) }, (_, k) => gr3LookKey(64 + k)), ...(gr3CustomsMovable(s) ? [GR3_CUSTOMS_KEY] : [])];
   return [...shownFactoryLooks(s).map(factoryLookKey), ...lookExtras(s).map((x) => x.key), ...(hlgPhotoActive(s) ? [HLG_LOOK_KEY] : [])];
 }
 /**
@@ -124,6 +133,7 @@ export function lookMonoOnly(key: string, s: State = state): boolean {
 export function lookName(key: string, s: State = state): string {
   if (key.startsWith('g')) {
     const n = Number(key.slice(1));
+    if (key === GR3_CUSTOMS_KEY) return t('lookOrderCustoms');
     if (n >= 64) {
       const id = GR3X_FILM_IDS[n - 64];
       const slot = s.info?.slots.find((x) => x.id === id);
@@ -164,7 +174,7 @@ export function normalizeLookHidden(hidden: readonly string[], extras: readonly 
 }
 /** GR III's saved order and hidden keys (kept apart from GR IV's), checked like GR IV's when a project opens. */
 export function gr3SavedKeys(list: unknown): string[] {
-  return (Array.isArray(list) ? list : []).filter((k): k is string => typeof k === 'string' && /^g(1[1-9]|2[0-2]|6[4-9]|7\d|8[0-3])$/.test(k));
+  return (Array.isArray(list) ? list : []).filter((k): k is string => typeof k === 'string' && /^g(1[1-9]|2[0-2]|6[4-9]|7\d|8[0-3]|126)$/.test(k));
 }
 export function lookOrderNow(s: State = state): string[] { return normalizeOrder(gr3Order(s) ? s.lookOrder3 : s.lookOrder, lookKeys(s)); }
 export function lookHiddenNow(s: State = state): string[] { return normalizeHidden(gr3Order(s) ? s.lookHidden3 : s.lookHidden, lookKeys(s)); }

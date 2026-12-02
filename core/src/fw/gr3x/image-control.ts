@@ -14,7 +14,7 @@ import { GR3X_PARAMETER_SETTER_LOOKS, GR3X_STANDARD_ACTIVE_CHECKS, GR3X_STANDARD
   GR3X_PHOTO_STYLE_SETTERS, GR3X_LOAD_CALL, GR3X_LOAD_DATA, GR3X_SAVE_CALL, GR3X_SAVE_DATA,
   GR3X_ZERO_FILL_END, GR3X_GAP, GR3X_HEAP_BASE, GR3X_R10_TONE_READS } from './look-addresses';
 import { GR3X_TONE_RECORD_TAIL, installGr3xR10Parameters, installGr3xR10PictureInfo, installGr3xR10Raw, installGr3xR10Tables } from './films-r10';
-import { gr3xFactoryLookOrder } from './look-layout';
+import { gr3xCustomsAt, gr3xFactoryLookOrder } from './look-layout';
 import { installGr3xGuardR10 } from './guard';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
 import { GR3X_SLOTS_NATIVE } from './slots-native';
@@ -199,6 +199,7 @@ export async function buildGr3xImageControls(raw: Uint8Array, options: Gr3xLookO
   // White balance per look (wbperlook.ts): in the films' module of round 10.
   if (features.wbPerLook === true && !round10) throw new FirmwareError('bad-edit', 'IIIx white balance per look needs round 10 with films');
   if (features.customsBeforeFilms === true && !round10) throw new FirmwareError('bad-edit', 'IIIx Custom entries before the films need round 10 with films');
+  if (features.customsBefore !== undefined && (!round10 || features.customsBeforeFilms === true)) throw new FirmwareError('bad-edit', 'IIIx Custom entries placed in the order need round 10 with films, and not with customsBeforeFilms');
   if (features.liveLayout === true && !round10) throw new FirmwareError('bad-edit', 'IIIx layout kept in the camera needs round 10 with films');
   if (round6 && (!extended || options.ownParameters !== true || options.jpegDiagnostics || !Number.isInteger(options.filmCount) ||
       options.filmCount! < 1 || options.filmCount! > GR3X_MAX_FILMS || options.films?.some(f => f.halation !== undefined)))
@@ -467,7 +468,10 @@ export async function buildGr3xImageControls(raw: Uint8Array, options: Gr3xLookO
     const fullOrder = layout ? [...layout.order] : gr3xFactoryLookOrder(capacity);
     const hiddenSet = new Set(layout?.hidden ?? []);
     const filmAt = fullOrder.findIndex(id => id >= GR3X_FIRST_FILM);
-    const customsAt = features.customsBeforeFilms === true && filmAt >= 0 ? filmAt : fullOrder.length;
+    // The look the two Custom entries come right before: the one the app's order puts them before
+    // (features.customsBefore), or the first film (customsBeforeFilms, up to 0.9.9); else they stay at the end.
+    const before = features.customsBefore !== undefined ? features.customsBefore : features.customsBeforeFilms === true && filmAt >= 0 ? fullOrder[filmAt] : undefined;
+    const customsAt = before !== undefined ? fullOrder.indexOf(before) : fullOrder.length;
     const liveEntries = live ? [...fullOrder.slice(0, customsAt), 0x7e, 0x7f, ...fullOrder.slice(customsAt)].map(id => id >= 0x7e ? id : id | (hiddenSet.has(id) ? 0x80 : 0)) : undefined;
     const params = installGr3xR10Parameters(r10Program, { films: capacity, prints: slots.slice(0, capacity).map(s => s.print >>> 0), hiddenMask, setterSites: GR3X_PARAMETER_SETTER_LOOKS,
       ...(features.wbPerLook === true ? { wbPerLook: true } : {}), ...(liveEntries ? { liveLayout: liveEntries } : {}), ...(lookMenuTexts ? { lookMenuTexts } : {}) });
@@ -476,14 +480,14 @@ export async function buildGr3xImageControls(raw: Uint8Array, options: Gr3xLookO
     const order = (layout ? layout.order.filter(id => !layout.hidden.includes(id)) : gr3xFactoryLookOrder(capacity));
     // The Custom entries' place in RAW development's list too (as in the still lists, custom-position.ts).
     const shownFilm = order.findIndex(id => id >= GR3X_FIRST_FILM);
+    const shownAt = features.customsBefore !== undefined ? gr3xCustomsAt(fullOrder, order, features.customsBefore)
+      : features.customsBeforeFilms === true && shownFilm >= 0 ? shownFilm : undefined;
     const raw = installGr3xR10Raw(r10Program, { films: capacity, order, module: params.moduleSymbols, ...(live ? { live: true } : {}),
-      ...(features.customsBeforeFilms === true && shownFilm >= 0 ? { customsAt: shownFilm } : {}) });
+      ...(shownAt !== undefined ? { customsAt: shownAt } : {}) });
     const info = installGr3xR10PictureInfo(r10Program, capacity, slots[0].iconId);
     // The two Custom entries before the films (custom-position.ts): after the looks shown before the first film.
-    const firstFilm = order.findIndex(id => id >= GR3X_FIRST_FILM);
     // Live: the Custom entries are where the camera's layout has them (the build's position until then).
-    const customs = features.customsBeforeFilms === true || live
-      ? installGr3xCustomPosition({ code, patch, u32 }, features.customsBeforeFilms === true && firstFilm >= 0 ? firstFilm : order.length, live) : {};
+    const customs = shownAt !== undefined || features.customsBeforeFilms === true || live ? installGr3xCustomPosition({ code, patch, u32 }, shownAt ?? order.length, live) : {};
     // The order's menu screen (look-menu.ts).
     const screen = lookMenu ? installGr3xLookMenu({ code, append, patch, u32, read: originalRead }, { module: params.moduleSymbols, entries: liveEntries!.length, text: lookMenuTexts![0] }) : {};
     return { ...tables, ...params, ...guard, ...raw, ...info, ...customs, ...screen, ...(lookMenuTexts ? { lookMenuTexts: [...lookMenuTexts] } : {}),

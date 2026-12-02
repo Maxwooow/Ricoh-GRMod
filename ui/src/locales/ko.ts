@@ -298,6 +298,7 @@ export const ko: Dict = {
   wbLookLine: '스타일별 WB  ·  스타일마다 사진 WB 유지',
   wbLookSub3: '이미지 컨트롤 스타일과 사용자 1 / 2마다 자신의 화이트 밸런스를 기억합니다. 추가 필름이 하나 이상 필요합니다.',
   navCustomsFirst: '사용자 1 / 2 앞으로',
+  lookOrderCustoms: '사용자 1 / 2', lookOrderKeepCustoms: '사용자 1 / 2는 숨길 수 없습니다 (이동은 가능)',
   customsFirstSub: '이미지 컨트롤 목록에서 사용자 1과 2를 추가 필름 앞에 둡니다. 추가 필름이 하나 이상 필요합니다.',
   tIcFCustomsFirstB: '카메라는 사용자 1과 사용자 2를 모든 스타일 뒤에 두므로 필름을 추가하면 목록 맨 아래로 갑니다. 켜면 카메라 기본 스타일 바로 뒤, 첫 필름 앞에 옵니다(메뉴, ADJ 레버, 이미지 컨트롤 화면, RAW 현상). GR III 2.10 / GR IIIx 1.60, 추가 필름 하나 이상. GR III 2.10에서 실제로 시험했습니다.',
   customsFirstLine: '사용자 1 / 2 앞으로  ·  사용자 1과 2를 필름 앞에',

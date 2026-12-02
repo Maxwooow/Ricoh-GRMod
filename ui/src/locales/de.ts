@@ -298,6 +298,7 @@ export const de: Dict = {
   wbLookLine: 'WB pro Look  ·  jeder Look behält seinen Foto-Weißabgleich',
   wbLookSub3: 'Jeder Bildsteuerungs-Look und Custom 1 / 2 merken sich ihren eigenen Weißabgleich. Braucht mindestens einen zusätzlichen Film.',
   navCustomsFirst: 'Custom 1 / 2 zuerst',
+  lookOrderCustoms: 'Custom 1 / 2', lookOrderKeepCustoms: 'Custom 1 / 2 lassen sich nicht ausblenden (aber verschieben)',
   customsFirstSub: 'Custom 1 und 2 stehen in den Bildsteuerungs-Listen vor den Filmen. Braucht mindestens einen zusätzlichen Film.',
   tIcFCustomsFirstB: 'Die Kamera listet Custom 1 und Custom 2 nach allen Looks, mit zusätzlichen Filmen landen sie also am Ende der Liste. Eingeschaltet stehen sie direkt nach den Looks der Kamera und vor dem ersten Film: im Menü, am ADJ-Hebel, im Bildsteuerungs-Bildschirm und bei der RAW-Entwicklung. GR III 2.10 / GR IIIx 1.60 mit mindestens einem Film; auf einer GR III 2.10 getestet.',
   customsFirstLine: 'Custom 1 / 2 zuerst  ·  Custom 1 und 2 vor den Filmen',

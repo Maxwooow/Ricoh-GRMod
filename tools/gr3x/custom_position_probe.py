@@ -18,7 +18,7 @@ from pathlib import Path
 from unicorn import arm_const as reg
 from adj_probe import AdjProbe
 from native_probe import STACK,STOP,DIAGNOSTIC
-from look_layout_probe import expected
+from look_layout_probe import expected,STILL
 
 if not __debug__:raise RuntimeError('Validation requires Python assertions')
 
@@ -68,9 +68,13 @@ class CustomProbe:
         return c.reg_read(reg.UC_ARM_REG_R0)
 
 def verify(data,manifest):
-    assert manifest.get('round10') and manifest.get('filmCount') and manifest.get('customsBeforeFilms')
+    assert manifest.get('round10') and manifest.get('filmCount') and (manifest.get('customsBeforeFilms') or 'customsBefore' in manifest)
     lists,_=expected(manifest);still=lists[0];n=len(still)
-    P=next((i for i,x in enumerate(still) if x>=64),n)
+    if 'customsBefore' in manifest:
+        # Where the app's order puts them: right before that look (the shown looks before it in the whole order).
+        full=(manifest.get('lookLayout') or {}).get('order') or STILL+[64+k for k in range(manifest['filmCount'])]
+        P=sum(1 for x in still if full.index(x)<full.index(manifest['customsBefore']))
+    else:P=next((i for i,x in enumerate(still) if x>=64),n)
     assert manifest['lookEntries']['films']['customPosition']==P
     # What shown entry v is: ('look', x) or ('custom', k).
     shown=[('look',x) for x in still[:P]]+[('custom',1),('custom',2)]+[('look',x) for x in still[P:]]

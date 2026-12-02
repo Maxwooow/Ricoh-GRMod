@@ -67,6 +67,43 @@ export function validateGr3xLookLayout(layout: Gr3xLookLayout, films: number): v
   if (layout.hidden.includes(11)) fail('bad-look-layout', 'Standard (11) must stay visible');
 }
 
+/**
+ * The two Custom entries in an order (GR III 2.10 / IIIx 1.60, round 10 with films, custom-position.ts): the app's
+ * order may hold this value once, where Custom 1 and Custom 2 go (together, in that order). It is not a look: the
+ * camera adds the two entries to the still lists itself, after the model's looks (look-layout.ts above).
+ */
+export const GR3X_CUSTOMS_ENTRY = 0x7e;
+
+/**
+ * An order with the Custom entries (GR3X_CUSTOMS_ENTRY) split off: the layout of the looks alone, and `before`, the look the
+ * two entries come right before (absent: after every look, where the camera has them).
+ */
+export function splitGr3xCustoms(layout: Gr3xLookLayout): { layout: Gr3xLookLayout; before?: number } {
+  const at = layout.order.indexOf(GR3X_CUSTOMS_ENTRY);
+  if (at < 0) return { layout };
+  if (layout.order.lastIndexOf(GR3X_CUSTOMS_ENTRY) !== at || layout.hidden.includes(GR3X_CUSTOMS_ENTRY)) fail('bad-look-layout', 'the Custom entries are in the order once and never hidden');
+  const order = layout.order.filter(id => id !== GR3X_CUSTOMS_ENTRY);
+  return { layout: { order, hidden: [...layout.hidden] }, ...(at < order.length ? { before: order[at] } : {}) };
+}
+
+/**
+ * The place of the Custom entries in a list of the looks `shown` (in the order of `full`, the layout's whole order):
+ * the number of shown looks before `before` (the look the entries come right before), or the end.
+ */
+export function gr3xCustomsAt(full: readonly number[], shown: readonly number[], before: number | undefined): number {
+  if (before === undefined) return shown.length;
+  const at = full.indexOf(before);
+  if (at < 0) fail('internal', 'the look the Custom entries come before');
+  return shown.filter(id => full.indexOf(id) < at).length;
+}
+
+/** The order back with the Custom entries (for what a build reports): right before `before`, else as it was. */
+export function joinGr3xCustoms(layout: Gr3xLookLayout, before: number | undefined): Gr3xLookLayout {
+  if (before === undefined) return { order: [...layout.order], hidden: [...layout.hidden] };
+  const at = layout.order.indexOf(before);
+  return { order: [...layout.order.slice(0, at), GR3X_CUSTOMS_ENTRY, ...layout.order.slice(at)], hidden: [...layout.hidden] };
+}
+
 /** True for the camera's order with nothing hidden (such a layout changes nothing and is not built). */
 export function isGr3xFactoryLayout(layout: Gr3xLookLayout, films: number): boolean {
   const f = gr3xFactoryLookOrder(films);

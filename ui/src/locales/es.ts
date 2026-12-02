@@ -298,6 +298,7 @@ export const es: Dict = {
   wbLookLine: 'Balance de blancos por estilo  ·  cada estilo conserva su balance de foto',
   wbLookSub3: 'Cada estilo de Control de imagen, y Personalizado 1 / 2, recuerda su propio balance de blancos. Necesita al menos una película añadida.',
   navCustomsFirst: 'Personalizado 1 / 2 primero',
+  lookOrderCustoms: 'Personalizado 1 / 2', lookOrderKeepCustoms: 'Personalizado 1 / 2 no se pueden ocultar (sí mover)',
   customsFirstSub: 'Personalizado 1 y 2 van antes de las películas en las listas de Control de imagen. Necesita al menos una película añadida.',
   tIcFCustomsFirstB: 'La cámara coloca Personalizado 1 y Personalizado 2 después de todos los estilos, así que con películas añadidas quedan al final de la lista. Con esta opción van justo después de los estilos de la cámara y antes de la primera película: en el menú, en la palanca ADJ, en la pantalla de Control de imagen y en el revelado RAW. GR III 2.10 / GR IIIx 1.60 con al menos una película; probado en una GR III 2.10.',
   customsFirstLine: 'Personalizado 1 / 2 primero  ·  Personalizado 1 y 2 antes de las películas',
