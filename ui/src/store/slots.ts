@@ -4,7 +4,7 @@ import { engine, EngineError } from '../engine';
 import { host } from '../host';
 import { t } from '../i18n';
 import type { Key } from '../i18n';
-import { ensureIconFont, imageIcon, loadBitmap, textIcon } from '../pixels';
+import { ensureIconFont, imageIcon, normalizeIconImage, textIcon } from '../pixels';
 import { HalationState, IconState, SlotKey, State, availableSlots, halationAllOffered, fail, isExtra, isGr3, patchSlot, set, setSlot, slotOf, state, toast } from './core';
 import { presetKey, scheduleSave } from './families';
 import { normalizeLookOrder } from './looks';
@@ -175,7 +175,10 @@ export async function renderIcon(id: SlotKey): Promise<void> {
   const tile = info.tiles[ic.style]; const area = info.contentArea[ic.style];
   let pixels: Uint8Array | undefined;
   if (ic.mode === 'text') { await ensureIconFont(); pixels = ic.text.trim() ? textIcon(tile, ic.text, area) : undefined; }
-  else if (ic.image) { const b = await bitmapOf(ic.image); pixels = imageIcon(tile, b, b.width, b.height, area); }
+  else if (ic.image) {
+    try { const b = await bitmapOf(ic.image); pixels = imageIcon(tile, b, b.width, b.height, area); }
+    catch { pixels = undefined; } // a corrupt or undecodable picture leaves the slot's tile
+  }
   const cur = slotOf(id)?.icon;
   if (cur && cur.mode === ic.mode && cur.text === ic.text && cur.style === ic.style && cur.image === ic.image) patchSlot(id, { icon: { ...cur, pixels } });
 }
@@ -186,10 +189,7 @@ export function setIcon(id: SlotKey, patch: Partial<IconState>): void {
 }
 export async function loadIconImage(id: SlotKey, file: File): Promise<void> {
   try {
-    const bmp = await loadBitmap(file);
-    const scale = Math.min(1, 240 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
-    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
-    setIcon(id, { mode: 'image', image: c.toDataURL('image/png') });
+    const { dataUrl } = await normalizeIconImage(file);
+    setIcon(id, { mode: 'image', image: dataUrl });
   } catch (e) { fail(e); }
 }
