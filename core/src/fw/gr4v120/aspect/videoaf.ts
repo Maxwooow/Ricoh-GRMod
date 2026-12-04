@@ -40,7 +40,7 @@
  * 0x55839080, which build.ts makes it do). The module can write a record of each recording to the card; this build gives
  * it no file service (the `file_holder` native is a stub that returns 0), so nothing is written. The record is kept in RAM.
  *
- * The module bytes are those of the build its camera rounds were made with (module version 13, README.md).
+ * The module bytes are those of the build its last camera round was made with (module version 36, README.md).
  * GR IV 1.20 and 1.21 (not 1.11). 1.21 runs this through its address table: the hooked code and everything the context
  * checks below names is the same there, moved, with only branches and movw/movt address constants relocated; the struct
  * offsets the module reads are those of the same instructions. The addresses are looked up (adr) when the option is installed.
@@ -52,6 +52,10 @@ import { VAFQUICK_CODE, VAFQUICK_CODE_LENGTH } from './videoaf-code';
 import { adr } from '../target';
 
 export const VIDEOAF_MAGIC = 0x51414656; // "VFAQ"
+/** The ends of the lens's travel as the lens position (0x5360E934) gives them: far -159 and near +400 in every FHD record of the
+ * camera; a phase result that puts the focus 40 units beyond one is not believed (module version 22). */
+const LENS_FAR_END = -159, LENS_NEAR_END = 400;
+
 /** Module flags (struct ctx in vafquick.c): step size, direction, the record, standby, keeping the focus without a search. */
 const FLAGS = 0x1f;
 /** Units/s asked per unit of a marked move, and the most a marked move asks (the lens's own ordinary limit). */
@@ -254,8 +258,18 @@ export function videoAfSites(): number[] {
   return [a.cap, a.cap + 4, a.cap + 8, a.cap + 12, a.cap + 16, a.areaSize, a.areaType, a.wobbleCall, a.stopSlot, a.voteCall, a.monitorCall, a.speedWord, a.lensTest, a.keepPhase, a.askCall];
 }
 
+/** With 4K movies in the build (`movie4k.ts`): what tells the module that a live view is set up for 4K, and whether the phase data of
+ * this frame is new there. */
+export interface VideoAfOptions {
+  /** The 4K latch of `movie4k.ts` (bit 0: this live view is set up for 4K; 0x3F: and for the movie AF's phase data, `movie4k-af.ts`). */
+  latch?: number;
+  /** A byte `movie4k-af.ts` renews every frame of a 4K live view (bit 0: plane 1 of this frame's phase buffer is new and repacked), and
+   *  its bits: new when ((byte ^ (zafBits >> 8)) & (zafBits & 0xFF || 0xFF)) != 0. Without it the input counts as new. */
+  zafFlag?: number; zafBits?: number;
+}
+
 /** Movie AF driven by the phase data (option videoAf). */
-export function installVideoAf(p: Patch): VideoAfLayout {
+export function installVideoAf(p: Patch, options: VideoAfOptions = {}): VideoAfLayout {
   const a = places();
   callTo(p, a.wobbleCall, a.wobbleStep, 'wobbling step call');
   if (p.word(a.stopSlot) !== a.stopCallback) fail('unexpected movie-state-0 callback');
@@ -274,7 +288,10 @@ export function installVideoAf(p: Patch): VideoAfLayout {
   p.setWord(a.areaType, a.areaType3, 'movie AF: focus mode 8 (MovieRecording) gets area type 1 (one frame) instead of 5 (auto area)');
   const module = videoAfModule();
   // ctx word 7 (`file_holder`) is set below to a stub that returns 0: no file service, the record stays in RAM.
-  const ctx = p.append(u32le([VIDEOAF_MAGIC, a.slot, FLAGS, a.alloc, a.timerHolder, a.tick, a.elapsed, 0, a.wobbleStep, a.lensPosition, a.ask, a.lensState, a.wobbleMove, a.lensTake, a.lensGiveBack]), 16);
+  // words 18, 19 (module version 23): the byte saying whether this frame's phase data is new in 4K (`movie4k-af.ts`), and its bits (0: no byte, always new)
+  // words 16, 17 (module version 22): the ends of the lens's travel as the lens position reads (-159, 400 in every recording so far)
+  // word 15 (module version 17): the 4K latch (0: none; the word was the context's padding before): a 4K live view without its phase data is left to the camera
+  const ctx = p.append(u32le([VIDEOAF_MAGIC, a.slot, FLAGS, a.alloc, a.timerHolder, a.tick, a.elapsed, 0, a.wobbleStep, a.lensPosition, a.ask, a.lensState, a.wobbleMove, a.lensTake, a.lensGiveBack, options.latch ?? 0, LENS_FAR_END >>> 0, LENS_NEAR_END, options.zafFlag ?? 0, options.zafBits ?? (options.zafFlag !== undefined ? 1 : 0)]), 16);
   const code = p.append(module, 16);
   const loadCtx = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
   const wobbleStub = p.append((at) => assembleWords(
