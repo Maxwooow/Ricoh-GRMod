@@ -255,6 +255,7 @@ struct log {
     u32 box_spread;                 /* of the blocks used (box_lit - box_clipped), those that gained at least a quarter of their mean */
     u32 amb_sig[2];                 /* outside the box (2 blocks more each side), blocks not clipped: gain with its sign (64-bit two's complement) */
     u32 amb_pre[2];                 /* the same blocks before the pulse */
+    u32 spread_d[2], spread_pre[2]; /* gain and level before of the blocks counted in box_spread: F and A_box come from these */
 };
 
 struct fs_read {       /* what is read of FS; twice, compared */
@@ -288,6 +289,8 @@ struct state {
     u32 other[MAX_BLOCKS]; /* the frame next to it (the emission can span two frames): the same; must follow fl (one write) */
 };
 
+/* the compiler reads memory again after this (nothing kept in registers across it) */
+#define FRESH() __asm__ volatile("" ::: "memory")
 #ifdef FLTTL_HOST
 #define STORE_ORDER() __asm__ volatile("" ::: "memory")
 static void (*host_between_reads)(void); /* host test: changes memory between the two reads */
@@ -802,7 +805,7 @@ static void face(struct state *s)
     u32 columns = s->fl_columns, rows = s->fl_rows, row, col, c0 = 0, c1 = 0, r0 = 0, r1 = 0, x0, x1, max_row = 0, limit, lit_rows = 0, lo, hi;
     u32 n_box = 0, n_lit = 0, n_clip = 0, n, n_spread = 0, why = 0, use_other, count0 = g->count0, flags = s->q_flags | (g->flags & KEEP_X);
     const u32 *pre, *fl, *ot;
-    u64 d2 = 0, d1 = 0, pa = 0, fq, pos = 0, amb_p = 0;
+    u64 d2 = 0, d1 = 0, pa = 0, fq, pos = 0, amb_p = 0, sd = 0, sp = 0;
     s64 sig = 0, amb_s = 0;
     s32 lf, la_frame, la_box, lpix, gq = 0, av, base, dv_ev = 0, dv_k = 0, dv = g->dv_quarter_q8, d, dv_qk = 0;
 
@@ -933,18 +936,28 @@ static void face(struct state *s)
             u32 k = row * columns + col, p = s->pre[k], v = s->fl[k] & 0x7fffffffu, o = s->other[k] & 0x7fffffffu, dd;
             if ((s->fl[k] >> 31) || (use_other && (s->other[k] >> 31))) continue;
             dd = (v > p ? v - p : 0) + (use_other && o > p ? o - p : 0);
-            if ((u64)dd * 4 * n >= d2) n_spread++;
+            if ((u64)dd * 4 * n >= d2) {
+                n_spread++;
+                sd += dd;
+                sp += p;
+            }
         }
     }
     if (n_spread * 2 < n) why |= V_SPREAD;
-    lf = log2q8((u32)(d2 >> 32), (u32)d2) - log2q8(0, n);
-    la_box = log2q8((u32)(pa >> 32), (u32)pa) - log2q8(0, n);
+    /* F and the box's level from the blocks that gained a quarter of the mean or more: a box wider than the lit face
+       is not diluted by the blocks beside it */
+    if (!sd || !sp) {
+        why |= V_EMPTY;
+        goto out;
+    }
+    lf = log2q8((u32)(sd >> 32), (u32)sd) - log2q8(0, n_spread);
+    la_box = log2q8((u32)(sp >> 32), (u32)sp) - log2q8(0, n_spread);
     la_frame = log2q8(g->a_sum[1], g->a_sum[0]) - log2q8(0, g->n_all);
     /* seen: 1/8 of the scene in one frame, 1/4 when the two frames are added (and their change of the scene twice) */
     if (lf + (use_other ? 2 : 3) * 256 < (la_frame < la_box ? la_frame : la_box) || lf - lpix < log2q8(0, FACE_MIN_PIXEL)) why |= V_NOT_SEEN;
     /* The quarter rule saw no pre-emission in the frame.  A backlit face can be all it reaches; a brighter scene (or an
        exposure taking effect late) changes the bright background with the dark face in proportion.  So the box must
-       have gained at least half its own level per frame, and, relative to its level, at least 4 times what the rest of
+       have gained at least half its own level, and, relative to its level, at least 4 times what the rest of
        the frame (outside the box and 2 blocks around it, blocks not clipped) gained, plus 1/8 per frame. */
     {
         s64 as = 0;
@@ -966,11 +979,12 @@ static void face(struct state *s)
         amb_s = as;
         amb_p = ap;
         if (flags & F_NO_RESPONSE) {
-            u64 dd = d2, pp = pa, ss = as > 0 ? (u64)as : 0, qq = ap;
+            u64 dd = sd, pp = sp, ss = as > 0 ? (u64)as : 0, qq = ap;
             while ((dd | pp) >> 28) { dd >>= 1; pp >>= 1; }
             while ((ss | qq) >> 28) { ss >>= 1; qq >>= 1; }
-            /* F / A_box >= nf / 2, and F / A_box >= 4 S / P + nf / 8, crossed out (all below 2^62) */
-            if (d2 * 2 < pa * nf || !qq || 8 * dd * qq < 32 * ss * pp + nf * pp * qq) why |= V_AMBIENT;
+            /* F / A_box >= 1 / 2 (the whole pre-emission, however many frames it came in), and F / A_box >= 4 S / P + nf / 8,
+               crossed out (all below 2^62) */
+            if (sd * 2 < sp || !qq || 8 * dd * qq < 32 * ss * pp + nf * pp * qq) why |= V_AMBIENT;
         }
     }
     dv_ev = base + g->tv_q8 - g->ev_q8 - (lf - la_frame) + BIAS_Q8;
@@ -1003,6 +1017,10 @@ out:
     g->box_pos[0] = (u32)pos;
     g->box_pos[1] = (u32)(pos >> 32);
     g->box_spread = n_spread;
+    g->spread_d[0] = (u32)sd;
+    g->spread_d[1] = (u32)(sd >> 32);
+    g->spread_pre[0] = (u32)sp;
+    g->spread_pre[1] = (u32)(sp >> 32);
     g->amb_sig[0] = (u32)(u64)amb_s;
     g->amb_sig[1] = (u32)((u64)amb_s >> 32);
     g->amb_pre[0] = (u32)amb_p;
@@ -1103,31 +1121,35 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
         if (!record) return x;
         stock = f2q8(rd32(record, 0x84));
         delta = g->dv_q8 - stock;
-        g->flags &= ~(F_LOWER | F_RAISE | F_FAR);
-        mm = rd32(record, 0x584);
-        if (stock >= FAR_Q8 || !mm || mm > FAR_MM) g->flags |= F_FAR;
-        else if (delta < -LOWER_Q8) {
-            delta = -LOWER_Q8;
-            g->flags |= F_LOWER;
-        }
-        if (delta > RAISE_Q8) {
-            delta = RAISE_Q8;
-            g->flags |= F_RAISE;
-        }
-        g->dv_stock_q8 = stock;
-        g->delta_q8 = delta;
-        g->x_in_bits = x;
-        {
-            s32 xq = f2q8(x) + delta;
-            g->flags &= ~F_MAIN_MIN;
-            if (MAIN_MIN > 0 && 8 * xq + 52 * 256 < MAIN_MIN * 256) { /* A0 = 8 X + 52 below MAIN_MIN: raised to it */
-                xq = (MAIN_MIN - 52) * 32;
-                g->flags |= F_MAIN_MIN;
+        {   /* the flags this hook owns, set in one store at the end on a fresh read (the live view task may have
+               written other flags meanwhile) */
+            u32 mine = 0, applied;
+            mm = rd32(record, 0x584);
+            if (stock >= FAR_Q8 || !mm || mm > FAR_MM) mine |= F_FAR;
+            else if (delta < -LOWER_Q8) {
+                delta = -LOWER_Q8;
+                mine |= F_LOWER;
             }
-            g->x_out_bits = q8tof(xq);
+            if (delta > RAISE_Q8) {
+                delta = RAISE_Q8;
+                mine |= F_RAISE;
+            }
+            g->dv_stock_q8 = stock;
+            g->delta_q8 = delta;
+            g->x_in_bits = x;
+            {
+                s32 xq = f2q8(x) + delta;
+                if (MAIN_MIN > 0 && 8 * xq + 52 * 256 < MAIN_MIN * 256) { /* A0 = 8 X + 52 below MAIN_MIN: raised to it */
+                    xq = (MAIN_MIN - 52) * 32;
+                    mine |= F_MAIN_MIN;
+                }
+                g->x_out_bits = q8tof(xq);
+            }
+            FRESH();
+            applied = g->flags & F_APPLIED;
+            if (!applied) g->applied++;
+            g->flags = (g->flags & ~(F_LOWER | F_RAISE | F_FAR | F_MAIN_MIN)) | mine | F_APPLIED;
         }
-        if (!(g->flags & F_APPLIED)) g->applied++;
-        g->flags |= F_APPLIED;
         return g->x_out_bits;
     }
     if (which == 1) { /* the pre-emission is about to fire */
@@ -1155,6 +1177,7 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
             for (i = 0; i < 4; i++) g->tgt_box[i] = 0;
             g->box_sig[0] = g->box_sig[1] = g->box_pos[0] = g->box_pos[1] = g->box_spread = 0;
             g->amb_sig[0] = g->amb_sig[1] = g->amb_pre[0] = g->amb_pre[1] = 0;
+            g->spread_d[0] = g->spread_d[1] = g->spread_pre[0] = g->spread_pre[1] = 0;
             g->box_c0 = g->box_r0 = g->box_c1 = g->box_r1 = g->box_n = g->box_lit = g->box_clipped = 0;
             g->box_d[0] = g->box_d[1] = g->box_dfl[0] = g->box_dfl[1] = g->box_pre[0] = g->box_pre[1] = 0;
             g->dv_face_ev_q8 = g->dv_face_k_q8 = g->dv_quarter_k_q8 = g->dv_quarter_q8 = 0;

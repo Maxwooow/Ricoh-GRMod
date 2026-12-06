@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Read flash TTL's files (C:\\FTxxxxxx.BIN on the SD card, written by flttl.c after each pre-emission: version 10's 836-byte
+"""Read flash TTL's files (C:\\FTxxxxxx.BIN on the SD card, written by flttl.c after each pre-emission: version 10's 852-byte
 record, followed in test builds by the three frames' block values (pre, fl, other: 3 x 4096 words), or the earlier
 versions' 644, 636 and 368 bytes).
 
@@ -28,7 +28,7 @@ VOID = [(0x01, 'no target'), (0x02, 'not measured'), (0x04, 'box mostly on rows 
         (0x800, 'no pre-emission seen in the frame and the box did not gain clearly more than the rest: the scene changed')]
 V10 = ('tgt_src tgt_why bw bh bx by fs_faces fs_face_ae fs_focus fs_3b2 subj_id subj_used subj_gated subj_age_ms c0 r0 c1 r1 box_n box_lit box_clipped '
        'd_lo d_hi dfl_lo dfl_hi pre_lo pre_hi').split()
-LOG, BLOCKS = 836, 4096
+LOG, BLOCKS = 852, 4096
 KEYS = ('magic version size pulses files applied pulse_tick pulse_to_write_us flags pre_level pre_sent distance_mm columns rows count0 black blacks0 blacks1 '
         'pre_t_us pre_gain fl_t_us fl_gain base_gain pre_age_us fl_after_us frames_after n_all n_lit f_n saturated a_lo a_hi f_lo f_hi t_lo t_hi max_gain max_green '
         'ev_bits rec64_bits av_lv_bits bv_set_bits').split()
@@ -58,7 +58,8 @@ def read(path):
         o = 644 + 4 * len(V10)
         s['dv_face_ev'], s['dv_face_k'], s['dv_quarter_k'], s['dv_quarter'] = (v / 256 for v in struct.unpack_from('<4i', d, o))
         s['path'], s['face_void'], s['fl_index'], s['other_index'], s['other_t_us'], s['other_gain'], s['main_min'] = struct.unpack_from('<7I', d, o + 16)
-        sl, sh, pl, ph, s['tgt_age_us'], s['box_spread'], al, ah, ql, qh = struct.unpack_from('<10I', d, o + 44)
+        sl, sh, pl, ph, s['tgt_age_us'], s['box_spread'], al, ah, ql, qh, fl_, fh, pl2, ph2 = struct.unpack_from('<14I', d, o + 44)
+        s['spread_d'], s['spread_pre'] = fl_ | fh << 32, pl2 | ph2 << 32
         s['amb_sig'] = struct.unpack('<q', struct.pack('<II', al, ah))[0]; s['amb_pre'] = ql | qh << 32
         s['box_sig'] = struct.unpack('<q', struct.pack('<II', sl, sh))[0]; s['box_pos'] = pl | ph << 32
     if len(d) == LOG + 3 * 4 * BLOCKS:
@@ -107,6 +108,9 @@ def target(s):
                                + (f'; the box {d2 / p:.2f} of its own' if p else ''))
         if s['box_pos']: print(f'   around the box: gain with its sign {s["box_sig"] / s["box_pos"]:.2f} of the gain (under 0.5: movement)')
         print(f'   the target\'s frame {s["tgt_age_us"] / 1000:.1f} ms before the pulse; {s["box_spread"]} of the {n} blocks used gained a quarter of their mean or more')
+        if s['box_spread'] and s['count0'] and s['spread_pre']:
+            print(f'   those blocks (F and the box\'s level come from them): before {s["spread_pre"] / s["box_spread"] / s["count0"]:.1f} per pixel, '
+                  f'added {s["spread_d"] / s["box_spread"] / s["count0"]:.1f}')
     void = ', '.join(name for bit, name in VOID if s['face_void'] & bit)
     print(f'   used: ' + ['nothing (the camera\'s own output)', 'the quarter rule', 'the TARGET BOX'][min(s['path'], 2)] +
           f' (Dv {s["dv"]:+.2f}; quarter {s["dv_quarter"]:+.2f}, without Ev {s["dv_quarter_k"]:+.2f})' + (f'; box not used: {void}' if s['tgt_src'] and void else ''))

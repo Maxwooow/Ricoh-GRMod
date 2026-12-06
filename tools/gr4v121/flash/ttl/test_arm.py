@@ -23,7 +23,7 @@ from armlite import Arm, M
 
 RTOS = open(sys.argv[1], 'rb').read()
 HOST = open(sys.argv[2], 'rb').read()
-LOG = 836
+LOG = 852
 SHOTS_N = 12
 BASE, RAM, HEAP, OBJ, STACK, STOP = 0x53000000, 0x55839000, 0x57000000, 0x58000000, 0x5a000000, 0xfffffff0
 FRAME_CALL, FRAME_AE, PULSE_CALL, PULSE = 0x5368bd10, 0x53692200, 0x53797d00, 0x53797188

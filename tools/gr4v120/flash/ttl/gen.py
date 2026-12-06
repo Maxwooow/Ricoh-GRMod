@@ -12,7 +12,7 @@ OUT = ROOT / 'core' / 'src' / 'fw' / 'gr4v120' / 'aspect'
 Z = [sys.executable, '-m', 'ziglang']
 FLAGS = ['-target', 'arm-freestanding-eabi', '-mcpu=cortex_a7', '-marm', '-mfloat-abi=soft', '-O2', '-fomit-frame-pointer', '-ffreestanding', '-fno-builtin',
          '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-nostdlib', '-fropi', '-frwpi', '-fno-jump-tables', '-Wall', '-Wextra', '-Werror']
-LOG_BYTES = 836
+LOG_BYTES = 852
 
 
 def run(cmd):

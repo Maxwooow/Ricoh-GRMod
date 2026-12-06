@@ -217,45 +217,56 @@ static u32 run_px(const struct ctx *c, u32 t0, const struct fshot *t, u32 rows, 
 static u32 ref_spread;   /* face_reference(): blocks used that gained a quarter of their mean or more */
 static double face_reference(const struct fshot *t, u32 level, u32 rows, u32 columns, int use_other, int *clipped, u32 *lit_blocks)
 {
-    double row_d[64], max_row = 0, a = 0, d = 0, p = 0, dv_ev, dv_k, dv;
-    u32 row, col, n = 0, nlit = 0, nclip = 0, c0 = written.box_c0, c1 = written.box_c1, r0 = written.box_r0, r1 = written.box_r1;
+    double row_d[64], max_row = 0, a = 0, d = 0, fs = 0, ps = 0, dv_ev, dv_k, dv;
+    u32 row, col, n = 0, nlit = 0, nclip = 0, c0 = written.box_c0, c1 = written.box_c1, r0 = written.box_r0, r1 = written.box_r1, lit[64];
+#define GAIN(k) (fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0))
+#define CLIPS(k) (px_fl[k] >= FULL || (use_other && px_ot[k] >= FULL))
     for (row = 0; row < rows; row++) {
         row_d[row] = 0;
         for (col = 0; col < columns; col++) {
             u32 k = row * columns + col;
             a += px_pre[k];
-            if (px_fl[k] >= FULL || (use_other && px_ot[k] >= FULL)) continue;   /* clipped blocks are left out of the row sums */
-            row_d[row] += fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0);
+            if (CLIPS(k)) continue;   /* clipped blocks are left out of the row sums */
+            row_d[row] += GAIN(k);
         }
         if (row_d[row] > max_row) max_row = row_d[row];
     }
+    for (row = r0; row <= r1; row++) {   /* reached: a quarter of the largest row, and the row's box blocks 1/8 (1/4) of their level */
+        double rg = 0, rp = 0;
+        for (col = c0; col <= c1; col++) { rg += GAIN(row * columns + col); rp += px_pre[row * columns + col]; }
+        lit[row - r0] = row_d[row] >= max_row / 4 && rg * (use_other ? 4 : 8) >= rp;
+    }
     for (row = r0; row <= r1; row++) {
-        if (row_d[row] < max_row / 4) continue;
+        if (!lit[row - r0]) continue;
         for (col = c0; col <= c1; col++) {
             u32 k = row * columns + col;
             nlit++;
-            if (px_fl[k] >= FULL || (use_other && px_ot[k] >= FULL)) { nclip++; continue; }
-            d += fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0);
-            p += px_pre[k];
+            if (CLIPS(k)) { nclip++; continue; }
+            d += GAIN(k);
             n++;
         }
     }
     *clipped = nclip * 4 > nlit;
     *lit_blocks = nlit;
-    ref_spread = 0;
+    ref_spread = 0;   /* F from the blocks that gained a quarter of the mean or more */
     for (row = r0; row <= r1; row++) {
-        if (row_d[row] < max_row / 4) continue;
+        if (!lit[row - r0]) continue;
         for (col = c0; col <= c1; col++) {
             u32 k = row * columns + col;
-            if (px_fl[k] >= FULL || (use_other && px_ot[k] >= FULL)) continue;
-            ref_spread += (fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0)) * 4 >= d / n;
+            if (CLIPS(k) || GAIN(k) * 4 < d / n) continue;
+            ref_spread++;
+            fs += GAIN(k);
+            ps += px_pre[k];
         }
     }
-    (void)p;
-    dv_ev = (level - 52.0) / 8 + log2(1e6 / t->t_us) - t->ev - log2((d / n) / (a / (rows * columns)));
-    dv_k = (level - 52.0) / 8 - 3.0 + 0.75 * log2(t->gain / 1024.0) - log2(d / n) + FACE_C_Q8 / 256.0;
+    (void)ps;
+    fs /= ref_spread;
+    dv_ev = (level - 52.0) / 8 + log2(1e6 / t->t_us) - t->ev - log2(fs / (a / (rows * columns)));
+    dv_k = (level - 52.0) / 8 - 3.0 + 0.75 * log2(t->gain / 1024.0) - log2(fs) + FACE_C_Q8 / 256.0;
     dv = dv_k + (dv_ev - dv_k > 1 ? (dv_ev - dv_k - 1) / 2 : dv_ev - dv_k < -1 ? (dv_ev - dv_k + 1) / 2 : 0);
     return dv - (*clipped ? 1 : 0);
+#undef GAIN
+#undef CLIPS
 }
 
 /* the 16 x 16 face shots also run by test_arm.py (same pixels: face blocks 6..9 x 6..9) */
@@ -910,6 +921,35 @@ int main(int argc, char **argv)
                        written.dv_q8 / 256.0, want, flt(x1));
                 if (!pct) CHECK((written.flags & F_NO_RESPONSE) && written.path == 2 && fabs(written.dv_q8 / 256.0 - want) < 0.03);
             }
+        }
+        /* ... the same small backlit face, the pre-emission adding 0.55 / 0.7 / 0.95 of its own level (both frames after
+           the pulse exposed alike): the box, the threshold being half its level however many frames */
+        {
+            static const u32 g[3] = {17, 21, 29};
+            u32 i2;
+            for (i2 = 0; i2 < 3; i2++) {
+                struct paint q = {600, 30, 0, 0, 30, 33, 30, 33, 0, 64, 0, 0, 0};
+                q.face_gain = g[i2];
+                PAINT(q); FACE_BOX(q); fs_clear(); SELECT();
+                run_px(&c, NEXT, &t, 64, 64);
+                printf("pre-emission adding %.2f of a small backlit face's level: quarter rule %s, box %s (%03x)\n", g[i2] / 31.5,
+                       written.flags & F_NO_RESPONSE ? "saw none" : "saw it", written.path == 2 ? "used" : "not used", written.face_void);
+                CHECK(written.path == 2 && fabs(written.dv_q8 / 256.0 - REF()) < 0.03);
+            }
+        }
+        /* ... a box wider than the lit face (2 blocks more each side): F from the blocks that gained, as for the face's box */
+        {
+            struct paint q = A1;
+            double tight, wide;
+            PAINT(q); FACE_BOX(q); fs_clear(); SELECT();
+            run_px(&c, NEXT, &t, 64, 64);
+            tight = written.dv_q8 / 256.0;
+            blocks_box(box, q.fc0 - 2, q.fc1 + 2, q.fr0 - 2, q.fr1 + 2, 64, 64); fs_clear(); SELECT();
+            run_px(&c, NEXT, &t, 64, 64);
+            wide = written.dv_q8 / 256.0;
+            printf("box 2 blocks wider than the lit face: Dv %.3f, the face's own box %.3f (%u of %u blocks counted)\n", wide, tight,
+                   written.box_spread, written.box_lit - written.box_clipped);
+            CHECK(written.path == 2 && fabs(wide - tight) < 0.05 && fabs(wide - REF()) < 0.03);
         }
         /* ... and the quarter rule finding a sum of 0 (every row's gain under 1/64 of a block: one pixel per block here):
            not the box either */
