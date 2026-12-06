@@ -43,7 +43,16 @@
  *   which 5, a = output level about to be put into the flash data, b = flash state (0xA = red-eye pre-emission), at
  *            0x536a5f6c; returns the level.  The pre-emission is set to what the camera's own formula gives for the
  *            focus distance at the live view's sensitivity, half an EV less, so that the live view frame does not clip.
- * More than 0.8 s after a pre-emission the first frame hook writes the shot's numbers (struct log) to "C:\FTxxxxxx.BIN".
+ * More than 0.8 s after a pre-emission the first frame hook writes the shot's numbers (struct log) to "C:\FTxxxxxx.BIN",
+ * followed by the three frames' block values (pre, fl, other: MAX_BLOCKS words each) for replaying the shot.
+ *
+ * Version 10, face first (README.md, "Face and subject"): with every frame kept before the pulse the module also takes a
+ * target box: the camera's selected face, else the largest face of its face table (both from the camera's AE settings
+ * snapshot, FS = [object + 0x20], as its face-weighted metering 0x5369b8f0 / 0x5369a260 reads them), else the box of
+ * GR Mod's subject recognition (ctx->subject, its fixed counters).  Each is read twice and used only when both reads agree.
+ * When there is a box and the blocks under it show the pre-emission, Dv' is measured there (face()); otherwise, and
+ * always when there is no box, the quarter rule above is used unchanged.  The limits and validity tests after it are the
+ * same for both.
  *
  * Soft float, position independent, no data sections, no library calls; `flttl` at offset 0.
  */
@@ -76,9 +85,10 @@ struct ctx {
     u8 *(*ae_holder)(void);                 /* + 8: exposure record */
     u8 *(*settings_holder)(void);           /* + 4: shooting settings */
     u32 (*flash_mode)(void *);              /* of the settings: 1 and 3 are the modes with red-eye reduction */
+    const volatile u32 *subject;            /* subject recognition's counters (struct pl_static), 0 = not built in: never read */
 };
 
-#define VERSION 9
+#define VERSION 10
 #define LOG_MAGIC 0x4c545247u /* "GRTL" */
 #define MAX_BLOCKS 4096u
 #define MAX_ROWS 128u
@@ -103,6 +113,62 @@ struct ctx {
                                   camera's frames showed (the first version's 2176 called half of all blocks clipped) */
 #define GRID 8
 
+/* The target box (version 10).  FS = [live view exposure object + 0x20], the AE's settings snapshot: */
+#define FS_POINTER 0x20
+#define FS_SELECTED 0x594      /* the selected face, 60 bytes, {width, height, x, y} first (0x536a8500) */
+#define FS_SELECTED_ON 0x5cc   /* the AE uses the selected face when this word is not 0 (0x536a8548) */
+#define FS_TABLE 0x144         /* the face table (0x536a8560) ... */
+#define FS_ENTRY 60u           /* ... of 60-byte entries ... */
+#define FS_ENTRIES 10u         /* ... ten of them (0x536a8570 returns 9, the last index) ... */
+#define FS_VALID 0x38          /* ... used when this word of the entry is not 0 */
+/* FS + 0x17C, which 0x536a8568 reads ("count" in the 1.11 notes), is the first entry's + 0x38: when it is 0 the AE takes
+   no face from the table at all (0x5369b8f0); the same here */
+#define FS_FACE_AE 0x39c       /* byte (0x536a8204), for the record */
+#define FS_FOCUS 0x11e         /* u16 (0x536a8114): the AE takes no face when (byte) (this - 2) <= 1 */
+#define FS_3B2 0x3b2           /* u16 (0x536a82a4), for the record only: see README.md */
+#define UI_W (720u << 12)      /* box coordinates: 1/4096 of the 720 x 480 screen */
+#define UI_H (480u << 12)
+/* struct pl_static of subject recognition (tools/gr4v121/afplain/runtime/runtime.c), word indexes */
+#define PL_ROI 33              /* + 0x84: {width, height, x, y}, as the face boxes */
+#define PL_GATED 39            /* + 0x9C: 255 = the network had no answer (the centre box) */
+#define PL_BOX_ID 41           /* + 0xA4 */
+#define PL_BOX_TICK 42         /* + 0xA8: 0 = no box from the latest half-press */
+#define PL_USED_ID 43          /* + 0xAC: the box the camera's AF took */
+#define SUBJECT_US 8000000u    /* a subject box is taken for this long after the module first saw its id */
+/* The face measurement */
+#define FACE_C_Q8 2431         /* C of the formula without Ev, per pixel (indoor records, beta 0.75) */
+#define FACE_BETA 192          /* beta in 1/256 */
+#define FACE_BIAS_Q8 0         /* added to the face result; for tuning */
+#define FACE_MIN_PIXEL 4       /* a box must have gained this much per pixel, in counts */
+#define MAIN_MIN 0             /* lowest main flash level (A0) when this module set X; 0 = off */
+
+#define SRC_SELECTED 1
+#define SRC_TABLE 2
+#define SRC_SUBJECT 3
+/* tgt_why: why a source was not taken */
+#define W_NO_FS 0x001          /* FS pointer 0 or not aligned */
+#define W_FS_TORN 0x002        /* the two reads of FS differed */
+#define W_FOCUS 0x004          /* the focus mode is one in which the camera's AE takes no face */
+#define W_SELECTED_BAD 0x008   /* a selected face, but outside the screen */
+#define W_SELECTED_SUBJECT 0x010 /* the selected face is subject recognition's box (it is offered as one): judged as that */
+#define W_TABLE_BAD 0x020      /* the first entry valid, but no valid entry inside the screen */
+#define W_PL_ALIGN 0x040       /* ctx->subject not aligned */
+#define W_PL_TORN 0x080        /* box id or tick changed while it was read */
+#define W_PL_NONE 0x100        /* no box from the latest half-press */
+#define W_PL_UNUSED 0x200      /* the camera's AF did not take the box */
+#define W_PL_GATED 0x400       /* the network had no answer */
+#define W_PL_BAD 0x800         /* box outside the screen */
+#define W_PL_OLD 0x1000        /* box older than SUBJECT_US */
+/* face_void: why the face measurement was not used */
+#define V_NONE 0x01            /* no target */
+#define V_NOT_MEASURED 0x02    /* no frame before (or after) to compare */
+#define V_ROWS 0x04            /* less than half of the box's rows reached by the pre-emission */
+#define V_FEW 0x08             /* fewer than 4 blocks left */
+#define V_CLIPPED 0x10         /* more than half of the box's blocks clipped */
+#define V_EMPTY 0x20           /* a sum, a pixel count or a gain was 0 */
+#define V_NOT_SEEN 0x40        /* the box gained less than 1/8 of the scene (or of the box), or less than 4 per pixel */
+#define V_INVALID 0x80         /* a test common to both ways failed (exposure, time, Ev, frame age) */
+
 #define F_PRE 0x001u          /* a frame before the pulse was there */
 #define F_MEASURED 0x002u     /* a frame after the pulse was compared */
 #define F_VALID 0x004u        /* the comparison gave a usable Dv */
@@ -119,6 +185,10 @@ struct ctx {
 #define F_EMPTY 0x1000u       /* a sum was zero */
 #define F_AFTER 0x4000u       /* compared with a frame after the pre-emission (the frame before was old, or exposed differently) */
 #define F_FAR 0x2000u         /* the camera had no usable distance (10 m or more): the measurement is taken without a lower limit */
+#define F_FACE 0x8000u        /* version 10: the result is the target box's (face()), not the quarter's */
+#define F_MAIN_MIN 0x10000u   /* X was raised so that A0 is at least MAIN_MIN */
+#define F_FACE_CLIPPED 0x20000u /* more than a quarter of the box's blocks clipped: 1 EV taken off the box's result */
+#define KEEP_X (F_APPLIED | F_LOWER | F_RAISE | F_FAR | F_MAIN_MIN) /* set by hook 4 */
 
 struct log {
     u32 magic, version, size;
@@ -150,6 +220,32 @@ struct log {
     /* version 9 */
     u32 x_after_us;                 /* the first time X was asked for after the pulse */
     u32 ref_after_us;               /* F_AFTER: when the frame compared with came */
+    /* version 10: the target, as taken from the last frame before the pulse */
+    u32 tgt_src;                    /* 0 none, 1 the camera's selected face, 2 the largest face of its table, 3 subject recognition */
+    u32 tgt_why;                    /* W_ bits */
+    u32 tgt_box[4];                 /* width, height, x, y in 1/4096 of the 720 x 480 screen */
+    u32 fs_faces, fs_face_ae, fs_focus, fs_3b2; /* valid entries of the table; FS + 0x39C (byte), + 0x11E (u16), + 0x3B2 (u16; README.md) */
+    u32 subj_id, subj_used, subj_gated, subj_age_ms; /* as read; 0 without subject recognition */
+    /* the measurement in the box */
+    u32 box_c0, box_r0, box_c1, box_r1; /* block columns and rows, inclusive */
+    u32 box_n, box_lit, box_clipped; /* blocks in the box; of them in lit rows; of those clipped (left out) */
+    u32 box_d[2];                   /* gain of the blocks used, both frames after the pulse (fl and other) */
+    u32 box_dfl[2];                 /* the same, fl only */
+    u32 box_pre[2];                 /* the same blocks before the pulse */
+    s32 dv_face_ev_q8;              /* Dv' from the box with the formula above (r = box gain / whole frame before) */
+    s32 dv_face_k_q8;               /* Dv' from the box without Ev: (P - 52) / 8 - Av_lv + 0.75 g - log2 F + C */
+    s32 dv_quarter_k_q8;            /* the formula without Ev on the quarter rule's F (record only, before its clip rule) */
+    s32 dv_quarter_q8;              /* the quarter rule's Dv' (dv_q8 is the one used) */
+    u32 path;                       /* 0 none valid, 1 the quarter rule, 2 the box */
+    u32 face_void;                  /* V_ bits */
+    u32 fl_index, other_index;      /* frames after the pulse (0 = first); other_index 0xFFFFFFFF = none */
+    u32 other_t_us, other_gain;
+    u32 main_min;                   /* MAIN_MIN of this build */
+};
+
+struct fs_read {       /* what is read of FS; twice, compared */
+    u32 selected_on, selected[4], face_ae, focus, f3b2;
+    u32 valid[FS_ENTRIES], entry[FS_ENTRIES][4];
 };
 
 struct state {
@@ -163,9 +259,25 @@ struct state {
     u32 fl_index, fl_columns, fl_rows, after_done;
     u32 row_gain[MAX_ROWS], count[BINS], clipped[BINS], sum_lo[BINS], sum_hi[BINS], band_pre[BANDS], band_fl[BANDS]; /* scratch */
     u32 cell_pre[GRID * GRID], cell_fl[GRID * GRID];
+    /* version 10 */
+    u32 q_flags;       /* flags as the quarter rule left them (face() starts from these) */
+    u32 measured;      /* measure() has run for this pulse */
+    u32 have_other, other_total[2];
+    u32 seen_id, seen_tick, seen_old; /* the subject box id the module saw first at seen_tick; seen_old: older than SUBJECT_US once */
+    u32 tgt_src, tgt_why, tgt_box[4], fs_faces, fs_face_ae, fs_focus, fs_3b2, subj_id, subj_used, subj_gated, subj_age_ms; /* the last frame's */
+    struct fs_read fs_a, fs_b;
+    u32 face_row[MAX_ROWS];
     u32 pre[MAX_BLOCKS];
     u32 fl[MAX_BLOCKS]; /* the frame with the pre-emission: green less black, bit 31 = clipped */
+    u32 other[MAX_BLOCKS]; /* the frame next to it (the emission can span two frames): the same; must follow fl (one write) */
 };
+
+#ifdef FLTTL_HOST
+static void (*host_between_reads)(void); /* host test: changes memory between the two reads */
+#define BETWEEN_READS() do { if (host_between_reads) host_between_reads(); } while (0)
+#else
+#define BETWEEN_READS() do { } while (0)
+#endif
 
 #ifdef LOG_BYTES
 typedef char log_size_is_as_generated[sizeof(struct log) == LOG_BYTES ? 1 : -1];
@@ -283,6 +395,7 @@ static void save(const struct ctx *c, struct state *s, u8 *timer, u32 now)
         u32 (*close)(u8 *, u32, u32) = (u32 (*)(u8 *, u32, u32))rdp(vt, P(0x24));
         if (!open(fs, name, 0, &handle, 0)) return;
         write(fs, handle, g, sizeof *g, 0);
+        write(fs, handle, s->pre, 3 * 4 * MAX_BLOCKS, 0); /* pre, fl, other, for replaying the shot */
         close(fs, handle, 0);
         g->files++;
     }
@@ -481,6 +594,285 @@ static void measure(struct state *s, u32 flags, u32 ev_bits)
     g->flags = flags;
 }
 
+/* ---- version 10: the target box ---- */
+
+/* the frame next to the one with the pre-emission: kept as take() keeps that one */
+static void take_other(struct state *s, const u32 *raw, u32 columns, u32 rows, u32 black, u32 full)
+{
+    u32 row, col, *out = s->other;
+    for (row = 0; row < rows; row++) {
+        const u32 *q = raw + row * 5 * columns + columns;
+        for (col = 0; col < columns; col++, q += 4) {
+            u32 v = green(q, black) & 0x7fffffffu;
+            if (q[0] && q[2] >= full * q[0]) v |= 0x80000000u;
+            *out++ = v;
+        }
+    }
+}
+
+/* {width, height, x, y}: not empty, inside the 720 x 480 screen */
+static u32 rect_ok(const u32 *r)
+{
+    return r[0] && r[1] && r[0] <= UI_W && r[1] <= UI_H && r[2] <= UI_W - r[0] && r[3] <= UI_H - r[1];
+}
+
+static void read_fs(const u8 *fs, struct fs_read *f)
+{
+    const volatile u8 *p = fs;
+    u32 i, k;
+    f->selected_on = *(const volatile u32 *)(p + FS_SELECTED_ON);
+    for (k = 0; k < 4; k++) f->selected[k] = *(const volatile u32 *)(p + FS_SELECTED + 4 * k);
+    f->face_ae = p[FS_FACE_AE];
+    f->focus = *(const volatile u16 *)(p + FS_FOCUS);
+    f->f3b2 = *(const volatile u16 *)(p + FS_3B2);
+    for (i = 0; i < FS_ENTRIES; i++) {
+        const volatile u8 *e = p + FS_TABLE + FS_ENTRY * i;
+        f->valid[i] = *(const volatile u32 *)(e + FS_VALID);
+        for (k = 0; k < 4; k++) f->entry[i][k] = *(const volatile u32 *)(e + 4 * k);
+    }
+}
+
+/* The target of the frame just kept (before the pulse): the camera's selected face, else the largest valid face of its
+   table, else subject recognition's box.  The camera's AE reads the same words in the same task without a lock; they
+   are read twice here and taken only when both reads agree. */
+static void target(const struct ctx *c, struct state *s, const u8 *object, u8 *timer, u32 now)
+{
+    const u8 *fs = rdp(object, P(FS_POINTER));
+    const volatile u32 *pl = c->subject;
+    const u32 *a = (const u32 *)&s->fs_a, *b = (const u32 *)&s->fs_b;
+    u32 why = 0, src = 0, i, k, roi[4], pl_ok = 0, pl_read = 0;
+
+    for (k = 0; k < 4; k++) s->tgt_box[k] = roi[k] = 0;
+    s->fs_faces = s->fs_face_ae = s->fs_focus = s->fs_3b2 = 0;
+    s->subj_id = s->subj_used = s->subj_gated = s->subj_age_ms = 0;
+    if (pl) {
+        if ((uptr)pl & 3) why |= W_PL_ALIGN;
+        else {
+            u32 id, tick, used, gated, id2, tick2, age;
+            id = pl[PL_BOX_ID];
+            tick = pl[PL_BOX_TICK];
+            used = pl[PL_USED_ID];
+            gated = pl[PL_GATED];
+            for (k = 0; k < 4; k++) roi[k] = pl[PL_ROI + k];
+            id2 = pl[PL_BOX_ID];
+            tick2 = pl[PL_BOX_TICK];
+            s->subj_id = id;
+            s->subj_used = used;
+            s->subj_gated = gated;
+            if (id != id2 || tick != tick2) why |= W_PL_TORN;
+            else {
+                pl_read = 1;
+                if (id != s->seen_id) {
+                    s->seen_id = id;
+                    s->seen_tick = now;
+                    s->seen_old = 0;
+                }
+                age = c->elapsed(timer, s->seen_tick, now, 0);
+                if (age > SUBJECT_US) s->seen_old = 1;
+                s->subj_age_ms = s->seen_old ? 0xffffffffu : udiv(age, 1000);
+                if (!tick) why |= W_PL_NONE;
+                else if (used != id) why |= W_PL_UNUSED;
+                else if (gated == 255) why |= W_PL_GATED;
+                else if (!rect_ok(roi)) why |= W_PL_BAD;
+                else if (s->seen_old) why |= W_PL_OLD;
+                else pl_ok = 1;
+            }
+        }
+    }
+    if (!fs || ((uptr)fs & 3)) why |= W_NO_FS;
+    else {
+        read_fs(fs, &s->fs_a);
+        BETWEEN_READS();
+        read_fs(fs, &s->fs_b);
+        for (i = 0; i < sizeof(struct fs_read) / 4 && a[i] == b[i]; i++) continue;
+        if (i < sizeof(struct fs_read) / 4) why |= W_FS_TORN;
+        else {
+            const struct fs_read *f = &s->fs_a;
+            for (i = 0; i < FS_ENTRIES; i++) s->fs_faces += f->valid[i] != 0;
+            s->fs_face_ae = f->face_ae;
+            s->fs_focus = f->focus;
+            s->fs_3b2 = f->f3b2;
+            if (((f->focus - 2) & 255u) <= 1) why |= W_FOCUS; /* as 0x5369b8f0 */
+            else {
+                if (f->selected_on) {
+                    if (!rect_ok(f->selected)) why |= W_SELECTED_BAD;
+                    else if (pl_read && f->selected[0] == roi[0] && f->selected[1] == roi[1] && f->selected[2] == roi[2] && f->selected[3] == roi[3])
+                        why |= W_SELECTED_SUBJECT;
+                    else {
+                        src = SRC_SELECTED;
+                        for (k = 0; k < 4; k++) s->tgt_box[k] = f->selected[k];
+                    }
+                }
+                if (!src && f->valid[0]) {
+                    u32 best = 0, area;
+                    for (i = 0; i < FS_ENTRIES; i++) {
+                        if (!f->valid[i] || !rect_ok(f->entry[i])) continue;
+                        area = (f->entry[i][0] >> 8) * (f->entry[i][1] >> 8) + 1;
+                        if (area <= best) continue;
+                        best = area;
+                        src = SRC_TABLE;
+                        for (k = 0; k < 4; k++) s->tgt_box[k] = f->entry[i][k];
+                    }
+                    if (!src) why |= W_TABLE_BAD;
+                }
+            }
+        }
+    }
+    if (!src && pl_ok) {
+        src = SRC_SUBJECT;
+        for (k = 0; k < 4; k++) s->tgt_box[k] = roi[k];
+    }
+    s->tgt_src = src;
+    s->tgt_why = why;
+}
+
+/* Where there is a target box: Dv' from the blocks under it (the quarter rule's result, flags and record stay as they
+   are, and are used when this does not hold). */
+static void face(struct state *s)
+{
+    struct log *g = &s->log;
+    u32 columns = s->fl_columns, rows = s->fl_rows, row, col, c0, c1, r0, r1, x0, x1, max_row = 0, limit, lit_rows = 0;
+    u32 n_box = 0, n_lit = 0, n_clip = 0, n, why = 0, use_other, count0 = g->count0, flags;
+    const u32 *pre, *fl, *ot;
+    u64 d2 = 0, d1 = 0, pa = 0, fq;
+    s32 lf, la_frame, la_box, lpix, gq = 0, av, base, dv_ev, dv_k, dv;
+
+    g->flags = flags = s->q_flags | (g->flags & KEEP_X);
+    g->dv_q8 = g->dv_quarter_q8;
+    g->box_c0 = g->box_r0 = g->box_c1 = g->box_r1 = g->box_n = g->box_lit = g->box_clipped = 0;
+    g->box_d[0] = g->box_d[1] = g->box_dfl[0] = g->box_dfl[1] = g->box_pre[0] = g->box_pre[1] = 0;
+    g->dv_face_ev_q8 = g->dv_face_k_q8 = g->dv_quarter_k_q8 = 0;
+    base = ((s32)g->pre_level - 52) * 32;
+    av = f2q8(g->av_lv_bits);
+    lpix = log2q8(0, count0);
+    if (g->fl_gain && g->base_gain) gq = log2q8(0, g->fl_gain) - log2q8(0, g->base_gain);
+    fq = (u64)g->f_sum[1] << 32 | g->f_sum[0];
+    if (g->f_n && fq && count0 && g->fl_gain && g->base_gain)
+        g->dv_quarter_k_q8 = base - av + ((FACE_BETA * gq) >> 8) - (log2q8(g->f_sum[1], g->f_sum[0]) - log2q8(0, g->f_n) - lpix) + FACE_C_Q8;
+
+    if (!g->tgt_src) why = V_NONE;
+    else if (!s->measured || !columns || !rows) why = V_NOT_MEASURED;
+    if (why) goto out;
+
+    /* the box in blocks: the camera's grid is linear over the whole screen (0x537a1af0 does the same); in 1/64 pixel,
+       so that a box on block edges is those blocks (x * columns stays below 2^32: x <= 46080, columns <= 4096) */
+    x0 = g->tgt_box[2] >> 6;
+    x1 = (g->tgt_box[2] + g->tgt_box[0] + 63u) >> 6;
+    c0 = udiv(x0 * columns, 720u << 6);
+    c1 = udiv(x1 * columns + (720u << 6) - 1, 720u << 6);
+    c1 = c1 ? c1 - 1 : 0;
+    if (c0 > columns - 1) c0 = columns - 1;
+    if (c1 > columns - 1) c1 = columns - 1;
+    if (c1 < c0) c1 = c0;
+    if (c1 == c0) {
+        if (c0) c0--;
+        if (c1 < columns - 1) c1++;
+    }
+    x0 = g->tgt_box[3] >> 6;
+    x1 = (g->tgt_box[3] + g->tgt_box[1] + 63u) >> 6;
+    r0 = udiv(x0 * rows, 480u << 6);
+    r1 = udiv(x1 * rows + (480u << 6) - 1, 480u << 6);
+    r1 = r1 ? r1 - 1 : 0;
+    if (r0 > rows - 1) r0 = rows - 1;
+    if (r1 > rows - 1) r1 = rows - 1;
+    if (r1 < r0) r1 = r0;
+    if (r1 == r0) {
+        if (r0) r0--;
+        if (r1 < rows - 1) r1++;
+    }
+    g->box_c0 = c0;
+    g->box_c1 = c1;
+    g->box_r0 = r0;
+    g->box_r1 = r1;
+
+    /* rows the pre-emission reached, from both frames after the pulse */
+    use_other = s->have_other && g->other_t_us == s->pre_t_us;
+    pre = s->pre;
+    fl = s->fl;
+    ot = s->other;
+    for (row = 0; row < rows; row++) {
+        u32 sum = 0;
+        for (col = 0; col < columns; col++, pre++, fl++, ot++) {
+            u32 v = *fl & 0x7fffffffu, d = v > *pre ? v - *pre : 0;
+            if (use_other) {
+                u32 o = *ot & 0x7fffffffu;
+                d += o > *pre ? o - *pre : 0;
+            }
+            sum += d >> 6;
+        }
+        s->face_row[row] = sum;
+        if (sum > max_row) max_row = sum;
+    }
+    limit = max_row >> 2;
+    for (row = r0; row <= r1; row++) {
+        u32 lit = max_row && s->face_row[row] >= limit;
+        lit_rows += lit;
+        for (col = c0; col <= c1; col++) {
+            u32 k = row * columns + col, p = s->pre[k], v = s->fl[k] & 0x7fffffffu, o = s->other[k] & 0x7fffffffu, dfl, d;
+            n_box++;
+            if (!lit) continue;
+            n_lit++;
+            if ((s->fl[k] >> 31) || (use_other && (s->other[k] >> 31))) {
+                n_clip++;
+                continue;
+            }
+            dfl = v > p ? v - p : 0;
+            d = dfl + (use_other && o > p ? o - p : 0);
+            d2 += d;
+            d1 += dfl;
+            pa += p;
+        }
+    }
+    g->box_n = n_box;
+    g->box_lit = n_lit;
+    g->box_clipped = n_clip;
+    g->box_d[0] = (u32)d2;
+    g->box_d[1] = (u32)(d2 >> 32);
+    g->box_dfl[0] = (u32)d1;
+    g->box_dfl[1] = (u32)(d1 >> 32);
+    g->box_pre[0] = (u32)pa;
+    g->box_pre[1] = (u32)(pa >> 32);
+    n = n_lit - n_clip;
+    if (lit_rows * 2 < r1 - r0 + 1) why |= V_ROWS;
+    if (n < 4) why |= V_FEW;
+    if (n_clip * 2 > n_lit) why |= V_CLIPPED;
+    if (!d2 || !pa || !count0 || !n || !(g->a_sum[0] | g->a_sum[1]) || !g->n_all || !g->fl_gain || !g->base_gain) {
+        why |= V_EMPTY;
+        goto out;
+    }
+    lf = log2q8((u32)(d2 >> 32), (u32)d2) - log2q8(0, n);
+    la_box = log2q8((u32)(pa >> 32), (u32)pa) - log2q8(0, n);
+    la_frame = log2q8(g->a_sum[1], g->a_sum[0]) - log2q8(0, g->n_all);
+    if (lf + 3 * 256 < (la_frame < la_box ? la_frame : la_box) || lf - lpix < log2q8(0, FACE_MIN_PIXEL)) why |= V_NOT_SEEN;
+    dv_ev = base + g->tv_q8 - g->ev_q8 - (lf - la_frame) + BIAS_Q8;
+    dv_k = base - av + ((FACE_BETA * gq) >> 8) - (lf - lpix) + FACE_C_Q8;
+    g->dv_face_ev_q8 = dv_ev;
+    g->dv_face_k_q8 = dv_k;
+    dv = dv_ev - dv_k <= 256 && dv_k - dv_ev <= 256 ? dv_k : (dv_ev + dv_k) >> 1;
+    dv += FACE_BIAS_Q8;
+    if (!(flags & F_PRE) || (flags & (F_OLD_PRE | F_EXPOSURE | F_SHORT | F_EV))) why |= V_INVALID;
+    if (!why) {
+        if (n_clip * 4 > n_lit) {
+            dv -= 256;
+            flags |= F_FACE_CLIPPED;
+        }
+        g->flags = flags | F_VALID | F_FACE;
+        g->dv_q8 = dv;
+    }
+out:
+    g->face_void = why;
+    g->path = g->flags & F_FACE ? 2 : g->flags & F_VALID ? 1 : 0;
+}
+
+/* measure() has run: what it gave is the quarter rule's; then the box */
+static void measured(struct state *s)
+{
+    s->q_flags = s->log.flags;
+    s->log.dv_quarter_q8 = s->log.dv_q8;
+    s->measured = 1;
+    face(s);
+}
+
 u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
 {
     struct state *s = (struct state *)*c->slot;
@@ -561,7 +953,15 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
         g->dv_stock_q8 = stock;
         g->delta_q8 = delta;
         g->x_in_bits = x;
-        g->x_out_bits = q8tof(f2q8(x) + delta);
+        {
+            s32 xq = f2q8(x) + delta;
+            g->flags &= ~F_MAIN_MIN;
+            if (MAIN_MIN > 0 && 8 * xq + 52 * 256 < MAIN_MIN * 256) { /* A0 = 8 X + 52 below MAIN_MIN: raised to it */
+                xq = (MAIN_MIN - 52) * 32;
+                g->flags |= F_MAIN_MIN;
+            }
+            g->x_out_bits = q8tof(xq);
+        }
         if (!(g->flags & F_APPLIED)) g->applied++;
         g->flags |= F_APPLIED;
         return g->x_out_bits;
@@ -584,6 +984,30 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
         g->x_in_bits = g->x_out_bits = 0;
         g->dv_stock_q8 = g->delta_q8 = 0;
         g->x_after_us = g->ref_after_us = 0;
+        {   /* version 10: the target of the last frame before, frozen for this shot */
+            g->tgt_src = s->tgt_src;
+            g->tgt_why = s->tgt_why;
+            for (i = 0; i < 4; i++) g->tgt_box[i] = s->tgt_box[i];
+            g->fs_faces = s->fs_faces;
+            g->fs_face_ae = s->fs_face_ae;
+            g->fs_focus = s->fs_focus;
+            g->fs_3b2 = s->fs_3b2;
+            g->subj_id = s->subj_id;
+            g->subj_used = s->subj_used;
+            g->subj_gated = s->subj_gated;
+            g->subj_age_ms = s->subj_age_ms;
+            if (!s->have_pre) g->tgt_src = 0;
+            g->box_c0 = g->box_r0 = g->box_c1 = g->box_r1 = g->box_n = g->box_lit = g->box_clipped = 0;
+            g->box_d[0] = g->box_d[1] = g->box_dfl[0] = g->box_dfl[1] = g->box_pre[0] = g->box_pre[1] = 0;
+            g->dv_face_ev_q8 = g->dv_face_k_q8 = g->dv_quarter_k_q8 = g->dv_quarter_q8 = 0;
+            g->path = 0;
+            g->face_void = V_NOT_MEASURED;
+            g->fl_index = 0;
+            g->other_index = 0xffffffffu;
+            g->other_t_us = g->other_gain = 0;
+            s->have_other = 0;
+            s->measured = 0;
+        }
         s->after_done = 0;
         s->best[0] = s->best[1] = 0;
         g->pulses++;
@@ -600,6 +1024,8 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
         s->log.magic = LOG_MAGIC;
         s->log.version = VERSION;
         s->log.size = sizeof s->log;
+        s->log.main_min = MAIN_MIN;
+        s->log.other_index = 0xffffffffu;
         *c->slot = (uptr)s;
     }
     g = &s->log;
@@ -641,6 +1067,7 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
         s->pre_gain = gain;
         s->pre_base = rd32(set, P(0x94));
         s->pre_av_bits = rd32(object, P(0x1488));
+        target(c, s, object, timer, now);
         return 0;
     }
     {
@@ -654,6 +1081,20 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
         index = g->frames_after++;
         if (!(g->flags & F_MEASURED) || total[1] > s->best[1] || (total[1] == s->best[1] && total[0] > s->best[0])) {
             /* the frame with the most light so far: it is the one with the pre-emission */
+            if (g->flags & F_MEASURED) { /* version 10: the frame next to it, if one is kept or the one replaced is */
+                if (s->fl_index + 1 == index) {
+                    for (i = 0; i < MAX_BLOCKS; i++) s->other[i] = s->fl[i];
+                    s->have_other = 1;
+                    s->other_total[0] = s->best[0];
+                    s->other_total[1] = s->best[1];
+                    g->other_index = s->fl_index;
+                    g->other_t_us = g->fl_t_us;
+                    g->other_gain = g->fl_gain;
+                } else if (!s->have_other || g->other_index + 1 != index) {
+                    s->have_other = 0;
+                    g->other_index = 0xffffffffu;
+                }
+            }
             take(s, raw, columns, rows, black, full);
             s->best[0] = total[0];
             s->best[1] = total[1];
@@ -672,8 +1113,11 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
             g->fl_gain = gain;
             g->fl_after_us = after;
             g->pre_age_us = s->have_pre ? c->elapsed(timer, s->pre_tick, g->pulse_tick, 0) : 0;
-            if (s->have_pre) measure(s, (g->flags & (F_PRE | F_OLD_PRE)) | F_MEASURED, ev_bits);
-            else g->flags = F_MEASURED | F_OLD_PRE;
+            g->fl_index = index;
+            if (s->have_pre) {
+                measure(s, (g->flags & (F_PRE | F_OLD_PRE)) | F_MEASURED, ev_bits);
+                measured(s);
+            } else g->flags = F_MEASURED | F_OLD_PRE;
         } else if (!s->after_done && index >= s->fl_index + 2 && !(g->flags & F_VALID) && (g->flags & (F_OLD_PRE | F_EXPOSURE))) {
             /* The frame before the pulse is old (the camera's per-frame AE did not run for a while before the release:
                6 of 22 shots in the fourth round) or was exposed differently.  This frame, the second after the one with
@@ -684,6 +1128,17 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
             s->after_done = 1;
             g->ref_after_us = after;
             measure(s, F_PRE | F_MEASURED | F_AFTER, ev_bits);
+            measured(s);
+        } else if (index == s->fl_index + 1 && (!s->have_other || total[1] > s->other_total[1] || (total[1] == s->other_total[1] && total[0] > s->other_total[0]))) {
+            /* version 10: the frame after the one with the pre-emission, which may hold the rest of it */
+            take_other(s, raw, columns, rows, black, full);
+            s->have_other = 1;
+            s->other_total[0] = total[0];
+            s->other_total[1] = total[1];
+            g->other_index = index;
+            g->other_t_us = t_us;
+            g->other_gain = gain;
+            if (s->measured) face(s);
         }
     }
     return 0;

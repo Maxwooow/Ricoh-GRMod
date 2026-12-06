@@ -15,6 +15,8 @@ static struct log written;
 static char written_name[32];
 static u8 timer[16], timer_holder_obj[64], flash_obj[0x100], flash_holder_obj[64], record[0x600], ae_holder_obj[64];
 static u8 fs_obj[16], file_holder_obj[64], vt[0x100];
+static u8 fs_snap[0x600];   /* the AE's settings snapshot FS at object + 0x20 (version 10) */
+static u32 pl_mem[128];    /* subject recognition's struct pl_static */
 static u8 *result, set[0x300], object[0x2a00], lvx[0x100], calc[0x40], settings_holder_obj[64], settings_obj[8];
 static u32 rawdata[64 * 64 * 5], flash_mode_now;
 static u8 *t_settings_holder(void) { return settings_holder_obj; }
@@ -27,7 +29,14 @@ static u8 *t_flash_holder(void) { return flash_holder_obj; }
 static u8 *t_file_holder(void) { return file_holder_obj; }
 static u8 *t_ae_holder(void) { return ae_holder_obj; }
 static u32 t_open(u8 *fs, const char *name, u32 z, u32 *h, u32 z2) { (void)fs; (void)z; (void)z2; opens++; strcpy(written_name, name); *h = 77; return 1; }
-static u32 t_write(u8 *fs, u32 h, const void *b, u32 n, u32 z) { (void)fs; (void)z; if (h == 77 && n == sizeof written) { memcpy(&written, b, n); writes++; } return n; }
+static u32 written_blocks[3 * MAX_BLOCKS], block_writes;
+static u32 t_write(u8 *fs, u32 h, const void *b, u32 n, u32 z)
+{
+    (void)fs; (void)z;
+    if (h == 77 && n == sizeof written) { memcpy(&written, b, n); writes++; }
+    if (h == 77 && n == sizeof written_blocks) { memcpy(written_blocks, b, n); block_writes++; }
+    return n;
+}
 static u32 t_close(u8 *fs, u32 h, u32 z) { (void)fs; (void)z; if (h == 77) closes++; return 1; }
 #define PUT(base, off, value) (*(uptr *)((u8 *)(base) + (off)) = (uptr)(value))
 static int fails;
@@ -104,10 +113,131 @@ static double reference(const struct shot *t, u32 rows, u32 columns, int *clippe
     return (t->level - 52.0) / 8 + log2(1e6 / t->t_us) - t->ev - log2((f / k) / (a / (rows * columns))) - (*clipped ? 1 : 0);
 }
 
+
+/* ---- version 10: target boxes ---- */
+
+/* per-pixel green above black of the three frames: before, the first after the pulse (fl), the second (other) */
+static u32 px_pre[MAX_BLOCKS], px_fl[MAX_BLOCKS], px_ot[MAX_BLOCKS];
+
+static void fill_px(const u32 *px, u32 rows, u32 columns)
+{
+    u32 row, col;
+    for (row = 0; row < rows; row++)
+        for (col = 0; col < columns; col++) {
+            u32 g = px[row * columns + col], *q = rawdata + row * 5 * columns + columns + 4 * col;
+            rawdata[row * 5 * columns + col] = row * col;
+            q[0] = 100;
+            q[1] = 100 * (256 + g / 2);
+            q[2] = 100 * (256 + g);
+            q[3] = 100 * (256 + g / 3);
+        }
+}
+
+static void w32(u8 *p, u32 o, u32 v) { memcpy(p + o, &v, 4); }
+static void fs_clear(void) { memset(fs_snap, 0, sizeof fs_snap); *(u16 *)(fs_snap + FS_FOCUS) = 1; }
+static void fs_selected(u32 on, u32 w, u32 h, u32 x, u32 y) { w32(fs_snap, FS_SELECTED_ON, on); w32(fs_snap, FS_SELECTED, w); w32(fs_snap, FS_SELECTED + 4, h); w32(fs_snap, FS_SELECTED + 8, x); w32(fs_snap, FS_SELECTED + 12, y); }
+static void fs_entry(u32 i, u32 valid, u32 w, u32 h, u32 x, u32 y)
+{
+    u8 *e = fs_snap + FS_TABLE + FS_ENTRY * i;
+    w32(e, 0, w); w32(e, 4, h); w32(e, 8, x); w32(e, 12, y); w32(e, FS_VALID, valid);
+}
+static void pl_set(u32 id, u32 tick, u32 used, u32 gated, u32 w, u32 h, u32 x, u32 y)
+{
+    memset(pl_mem, 0, sizeof pl_mem);
+    pl_mem[PL_BOX_ID] = id; pl_mem[PL_BOX_TICK] = tick; pl_mem[PL_USED_ID] = used; pl_mem[PL_GATED] = gated;
+    pl_mem[PL_ROI] = w; pl_mem[PL_ROI + 1] = h; pl_mem[PL_ROI + 2] = x; pl_mem[PL_ROI + 3] = y;
+}
+/* a box of whole blocks: columns c0..c1, rows r0..r1 of a grid of `columns` x `rows` */
+static void blocks_box(u32 *b, u32 c0, u32 c1, u32 r0, u32 r1, u32 columns, u32 rows)
+{
+    b[0] = (c1 + 1 - c0) * UI_W / columns; b[1] = (r1 + 1 - r0) * UI_H / rows; b[2] = c0 * UI_W / columns; b[3] = r0 * UI_H / rows;
+}
+
+struct fshot { u32 mm; float dv, ev; u32 t_us, gain; float x; };
+static const struct fshot fdefault = {1200, 0.526f, 6.0f, 16000, 4096, 3.0f};
+
+/* one shot from px_pre / px_fl / px_ot: the frames as in `shots` (two before, the pulse, fl, other); returns X */
+static u32 run_px(const struct ctx *c, u32 t0, const struct fshot *t, u32 rows, u32 columns)
+{
+    u32 level, x_out, files = writes;
+    *(u16 *)result = (u16)columns; *(u16 *)(result + 2) = (u16)rows;
+    *(u32 *)(record + 0x584) = t->mm; *(u32 *)(record + 0x84) = bits(t->dv); *(u32 *)(record + 0x140) = bits(t->ev);
+    *(u32 *)(record + 0x64) = bits(t->ev + 1); *(u32 *)(lvx + 0xa0) = t->t_us; *(u32 *)(lvx + 0x9c) = t->gain;
+    flash_obj[0x77] = 1; flash_obj[0x84] = 0;
+    fill_px(px_pre, rows, columns);
+    now_us = t0; flttl(c, 0, (uptr)object, 0);
+    now_us = t0 + 16000; flttl(c, 0, (uptr)object, 0);
+    now_us = t0 + 18000;
+    level = flttl(c, 5, 0x40, 0xa);
+    flash_obj[0x6c] = (u8)level; flash_obj[0x84] = (u8)(level - 1);
+    now_us = t0 + 20000; flttl(c, 1, 0, 0);
+    fill_px(px_fl, rows, columns);
+    now_us = t0 + 32000; flttl(c, 0, (uptr)object, 0);
+    fill_px(px_ot, rows, columns);
+    now_us = t0 + 48000; flttl(c, 0, (uptr)object, 0);
+    now_us = t0 + 200000;
+    x_out = flttl(c, 4, bits(t->x), (uptr)calc);
+    fill_px(px_pre, rows, columns);
+    flash_obj[0x6c] = 60;
+    now_us = t0 + 1000000; flttl(c, 0, (uptr)object, 0);
+    CHECK(writes == files + 1 && block_writes == writes);
+    return x_out;
+}
+
+/* the box's Dv' by its definition, in floating point (whole-block boxes; pixel count 100) */
+static double face_reference(const struct fshot *t, u32 level, u32 rows, u32 columns, int use_other, int *clipped, u32 *lit_blocks)
+{
+    double row_d[64], max_row = 0, a = 0, d = 0, p = 0, dv_ev, dv_k, dv;
+    u32 row, col, n = 0, nlit = 0, nclip = 0, c0 = written.box_c0, c1 = written.box_c1, r0 = written.box_r0, r1 = written.box_r1;
+    for (row = 0; row < rows; row++) {
+        row_d[row] = 0;
+        for (col = 0; col < columns; col++) {
+            u32 k = row * columns + col;
+            a += px_pre[k];
+            row_d[row] += fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0);
+        }
+        if (row_d[row] > max_row) max_row = row_d[row];
+    }
+    for (row = r0; row <= r1; row++) {
+        if (row_d[row] < max_row / 4) continue;
+        for (col = c0; col <= c1; col++) {
+            u32 k = row * columns + col;
+            nlit++;
+            if (px_fl[k] >= FULL || (use_other && px_ot[k] >= FULL)) { nclip++; continue; }
+            d += fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0);
+            p += px_pre[k];
+            n++;
+        }
+    }
+    *clipped = nclip * 4 > nlit;
+    *lit_blocks = nlit;
+    (void)p;
+    dv_ev = (level - 52.0) / 8 + log2(1e6 / t->t_us) - t->ev - log2((d / n) / (a / (rows * columns)));
+    dv_k = (level - 52.0) / 8 - 3.0 + 0.75 * log2(t->gain / 1024.0) - log2(d / n) + FACE_C_Q8 / 256.0;
+    dv = fabs(dv_ev - dv_k) <= 1 ? dv_k : (dv_ev + dv_k) / 2;
+    return dv - (*clipped ? 1 : 0);
+}
+
+/* the 16 x 16 face shots also run by test_arm.py (same pixels: face blocks 6..9 x 6..9) */
+static void face16_pixels(void)
+{
+    u32 row, col;
+    for (row = 0; row < 16; row++)
+        for (col = 0; col < 16; col++) {
+            u32 k = row * 16 + col, face = row >= 6 && row <= 9 && col >= 6 && col <= 9;
+            px_pre[k] = face ? 40 + (row + col) % 8 : 200 + (row * 7 + col * 3) % 16;
+            px_fl[k] = px_pre[k] + (face ? 400 : 4);
+            px_ot[k] = px_pre[k];
+        }
+}
+
+static u8 torn_flip;
+static void tear(void) { if (torn_flip) fs_snap[FS_SELECTED] ^= 1; } /* every time: the two reads always differ */
+
 int main(int argc, char **argv)
 {
     uptr slot = 0;
-    struct ctx c = {0, &slot, t_alloc, t_timer_holder, t_tick, t_elapsed, t_flash_holder, t_file_holder, t_ae_holder, t_settings_holder, t_flash_mode};
+    struct ctx c = {0, &slot, t_alloc, t_timer_holder, t_tick, t_elapsed, t_flash_holder, t_file_holder, t_ae_holder, t_settings_holder, t_flash_mode, pl_mem};
     u32 i, pass, n, applied = 0;
     FILE *out = argc > 1 ? fopen(argv[1], "wb") : 0;
 
@@ -117,7 +247,7 @@ int main(int argc, char **argv)
     PUT(ae_holder_obj, P(8), record); *(u16 *)(record + 0x3e) = 0x10;
     PUT(file_holder_obj, P(0x14), fs_obj); PUT(fs_obj, 0, vt);
     PUT(vt, P(0x20), t_open); PUT(vt, P(0x2c), t_write); PUT(vt, P(0x24), t_close);
-    PUT(object, P(8), set); PUT(set, P(8), result); PUT(object, P(0x1474), lvx); PUT(calc, P(0x18), record);
+    PUT(object, P(8), set); PUT(set, P(8), result); PUT(object, P(0x1474), lvx); PUT(calc, P(0x18), record); PUT(object, P(0x20), fs_snap);
     *(u32 *)(object + P(0x1488)) = bits(3.0f); *(u32 *)(set + P(0x94)) = 1024; *(u32 *)(set + P(0x12c)) = bits(0.25f);
     PUT(result, RAW_POINTER, rawdata); PUT(settings_holder_obj, P(4), settings_obj);
     for (i = 0; i < 4; i++) *(u16 *)(result + BLACKS + 2 * i) = 256;
@@ -159,7 +289,7 @@ int main(int argc, char **argv)
         *(u16 *)result = (u16)columns; *(u16 *)(result + 2) = (u16)rows;
         for (n = 0; n < 5; n++) {
             const struct shot *t = &shots[n];
-            u32 t0 = 1000000u + (pass * 5 + n) * 3000000u, x_out, files = writes;
+            u32 t0 = 1000000u + (pass * 9 + n) * 3000000u, x_out, files = writes;
             int clipped;
             double want, got;
             *(u32 *)(record + 0x584) = t->mm; *(u32 *)(record + 0x84) = bits(t->dv); *(u32 *)(record + 0x140) = bits(t->ev);
@@ -190,7 +320,7 @@ int main(int argc, char **argv)
             flash_obj[0x6c] = 60;
             now_us = t0 + 1000000; flttl(&c, 0, (uptr)object, 0);               /* live view is back: the file */
             CHECK(writes == files + 1 && opens == writes && closes == writes);
-            CHECK(written.magic == LOG_MAGIC && written.version == VERSION && written.size == sizeof written && written.pulses == pass * 5 + n + 1);
+            CHECK(written.magic == LOG_MAGIC && written.version == VERSION && written.size == sizeof written && written.pulses == (pass ? 9 : 0) + n + 1);
             CHECK(written.flags == t->flags);
             CHECK(written.pre_level == t->level && written.pre_sent == t->level - 1 && written.distance_mm == t->mm);
             CHECK(written.columns == columns && written.rows == rows && written.count0 == 100 && written.black == 256);
@@ -226,6 +356,54 @@ int main(int argc, char **argv)
             printf("%ux%u shot %u: flags %03x, pre level %u, Dv %.3f (plain calculation %.3f, camera's %.3f), X %.3f -> %.3f\n", columns, rows, n + 1,
                    written.flags, written.pre_level, got, want, t->dv, t->x, flt(x_out));
             if (!pass && out) fwrite(&written, sizeof written, 1, out);
+        }
+        if (!pass) {   /* version 10: the face shots test_arm.py runs too (16 x 16, the face in blocks 6..9 x 6..9) */
+            u32 box[4], small[4], big[4];
+            blocks_box(box, 6, 9, 6, 9, 16, 16);
+            blocks_box(small, 1, 2, 1, 2, 16, 16);
+            blocks_box(big, 0, 13, 0, 13, 16, 16);
+            for (n = 5; n < 9; n++) {
+                u32 t0 = 1000000u + n * 3000000u, x_out, lit;
+                int clipped;
+                double want;
+                face16_pixels();
+                fs_clear();
+                memset(pl_mem, 0, sizeof pl_mem);
+                c.subject = n == 8 ? 0 : pl_mem;
+                if (n == 5) fs_selected(1, box[0], box[1], box[2], box[3]);
+                if (n == 6) {
+                    fs_entry(0, 1, small[0], small[1], small[2], small[3]);
+                    fs_entry(1, 1, box[0], box[1], box[2], box[3]);
+                    fs_entry(3, 0, big[0], big[1], big[2], big[3]);   /* larger, but not valid */
+                }
+                if (n >= 7) pl_set(5, 1234, 5, 3, box[0], box[1], box[2], box[3]);
+                x_out = run_px(&c, t0, &fdefault, 16, 16);
+                if (written.flags & F_APPLIED) applied++;
+                CHECK(written.pulses == n + 1 && written.applied == applied && written.version == VERSION);
+                if (n < 8) {
+                    want = face_reference(&fdefault, written.pre_level, 16, 16, 1, &clipped, &lit);
+                    CHECK(written.tgt_src == (n == 5 ? 1u : n == 6 ? 2u : 3u));
+                    CHECK(written.box_c0 == 6 && written.box_c1 == 9 && written.box_r0 == 6 && written.box_r1 == 9 && written.box_n == 16 && written.box_lit == lit);
+                    CHECK(written.path == 2 && (written.flags & (F_FACE | F_VALID | F_APPLIED)) == (F_FACE | F_VALID | F_APPLIED) && written.face_void == 0);
+                    CHECK(fabs(written.dv_q8 / 256.0 - want) < 0.03 && written.dv_quarter_q8 != written.dv_q8);
+                    CHECK(fabs(flt(x_out) - (fdefault.x + fmax(-6, fmin(2, want - fdefault.dv)))) < 0.03);
+                    CHECK(written.other_index == 1 && written.fl_index == 0 && block_writes == writes);
+                    {   /* the three frames written after the record: green less black per block, bit 31 = clipped */
+                        u32 k2, same = 1;
+                        for (k2 = 0; k2 < 256; k2++)
+                            same &= written_blocks[k2] == 100 * px_pre[k2] && written_blocks[MAX_BLOCKS + k2] == 100 * px_fl[k2] && written_blocks[2 * MAX_BLOCKS + k2] == 100 * px_ot[k2];
+                        CHECK(same);
+                    }
+                } else CHECK(written.tgt_src == 0 && written.subj_id == 0 && !(written.tgt_why & (W_PL_TORN | W_PL_NONE)) && written.path == 1);
+                if (n == 7) CHECK(written.subj_id == 5 && written.subj_used == 5 && written.subj_gated == 3 && written.subj_age_ms == 16);
+                printf("16x16 face shot %u (%s): source %u, Dv %.3f (box %.3f / %.3f, quarter %.3f), X %.3f -> %.3f\n", n + 1,
+                       n == 5 ? "selected face" : n == 6 ? "face table" : n == 7 ? "subject box" : "no ctx->subject", written.tgt_src, written.dv_q8 / 256.0,
+                       written.dv_face_ev_q8 / 256.0, written.dv_face_k_q8 / 256.0, written.dv_quarter_q8 / 256.0, fdefault.x, flt(x_out));
+                if (out) fwrite(&written, sizeof written, 1, out);
+            }
+            c.subject = pl_mem;
+            memset(pl_mem, 0, sizeof pl_mem);
+            fs_clear();
         }
     }
     /* other things that must leave the camera's value alone (the grid is still 64 x 64) */
@@ -384,6 +562,166 @@ int main(int argc, char **argv)
             now_us = t0 + 10000;
             CHECK(flttl(&c, 5, 0x40, 0xa) == 20);
         }
+    }
+
+    /* ---- version 10 on the 64 x 64 grid: target boxes ---- */
+    {
+        struct paint { u32 bg, face_pre, face_gain, spill, fc0, fc1, fr0, fr1, lit0, lit1, olit0, olit1, clip; };
+        #define PAINT(p) do { u32 row_, col_, i_ = 0; for (row_ = 0; row_ < 64; row_++) for (col_ = 0; col_ < 64; col_++) { \
+            u32 k_ = row_ * 64 + col_, face_ = row_ >= (p).fr0 && row_ <= (p).fr1 && col_ >= (p).fc0 && col_ <= (p).fc1, gain_; \
+            px_pre[k_] = face_ ? (p).face_pre + (row_ + col_) % 8 : (p).bg + (row_ * 7 + col_ * 3) % 16; \
+            gain_ = face_ ? ((i_++ * (p).clip) % 64 < (p).clip ? 3500u : (p).face_gain) : (p).spill; \
+            px_fl[k_] = px_pre[k_] + (row_ >= (p).lit0 && row_ < (p).lit1 ? gain_ : 0); \
+            px_ot[k_] = px_pre[k_] + (row_ >= (p).olit0 && row_ < (p).olit1 ? gain_ : 0); } } while (0)
+        const struct paint A1 = {150, 30, 300, 3, 28, 35, 20, 27, 0, 64, 0, 0, 0};
+        struct paint p;
+        struct fshot t = fdefault;
+        u32 box[4], t0 = 60000000u, x_q, x1, x2, lit, k;
+        int clipped;
+        double d1, d2, want;
+        #define NEXT (t0 += 3000000u)
+        #define FACE_BOX(p) blocks_box(box, (p).fc0, (p).fc1, (p).fr0, (p).fr1, 64, 64)
+        #define SELECT() fs_selected(1, box[0], box[1], box[2], box[3])
+        #define REF() face_reference(&t, written.pre_level, 64, 64, written.other_index != 0xffffffffu && written.other_t_us == written.pre_t_us, &clipped, &lit)
+
+        /* the quarter rule's X for A1's pixels, no target: what every "no usable target" case below must give */
+        p = A1; PAINT(p); fs_clear(); memset(pl_mem, 0, sizeof pl_mem);
+        x_q = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && written.path == 1 && !(written.flags & F_FACE) && written.face_void == V_NONE && written.dv_q8 == written.dv_quarter_q8);
+
+        /* A: a small backlit face; the background 4 EV brighter (live view exposure the same, scene Ev 4 higher) */
+        FACE_BOX(A1); SELECT();
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        d1 = written.dv_q8 / 256.0; want = REF();
+        CHECK(written.tgt_src == 1 && written.path == 2 && fabs(d1 - want) < 0.03 && x1 != x_q);
+        printf("backlit face: Dv %.3f (box %.3f / %.3f, quarter %.3f), plain calculation %.3f\n", d1, written.dv_face_ev_q8 / 256.0, written.dv_face_k_q8 / 256.0, written.dv_quarter_q8 / 256.0, want);
+        p = A1; p.bg = 2400; PAINT(p); t.ev = fdefault.ev + 4;
+        x2 = run_px(&c, NEXT, &t, 64, 64);
+        d2 = written.dv_q8 / 256.0;
+        CHECK(written.tgt_src == 1 && written.path == 2 && fabs(d2 - REF()) < 0.03);
+        printf("backlit face, background 4 EV brighter: Dv %.3f (box %.3f / %.3f, quarter %.3f): %+.3f EV\n", d2, written.dv_face_ev_q8 / 256.0, written.dv_face_k_q8 / 256.0, written.dv_quarter_q8 / 256.0, d2 - d1);
+        CHECK(fabs(d2 - d1) < 0.05 && fabs(flt(x2) - flt(x1)) < 0.05);
+        t = fdefault;
+
+        /* B: something near in front of the face: 4 of its 64 blocks clip; left out, no 1 EV off */
+        p = A1; p.clip = 4; PAINT(p);
+        run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.path == 2 && written.box_clipped == 4 && !(written.flags & F_FACE_CLIPPED) && fabs(written.dv_q8 / 256.0 - REF()) < 0.03 && fabs(written.dv_q8 / 256.0 - d1) < 0.05);
+
+        /* ... the same near thing in one row of the box only: that row is far the brightest, the face's other rows
+           fall under a quarter of it and count as not reached: not used (the quarter rule; a limit of the row test) */
+        p = A1; PAINT(p);
+        for (k = 0; k < 4; k++) px_fl[20 * 64 + 28 + k] = px_pre[20 * 64 + 28 + k] + 3500;
+        run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.path != 2 && (written.face_void & V_ROWS));
+
+        /* C: 20 of 64 clip (more than a quarter, not half): 1 EV off */
+        p = A1; p.clip = 20; PAINT(p);
+        run_px(&c, NEXT, &t, 64, 64);
+        want = REF();
+        CHECK(written.path == 2 && written.box_clipped == 20 && (written.flags & F_FACE_CLIPPED) && clipped && fabs(written.dv_q8 / 256.0 - want) < 0.03);
+        p = A1; p.clip = 40; PAINT(p);   /* more than half: not used */
+        run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.path == 1 && (written.face_void & V_CLIPPED));
+
+        /* D: the box on rows the pre-emission did not reach: the quarter rule, as without a target */
+        p = A1; p.spill = 100; p.lit0 = 0; p.lit1 = 32; p.fr0 = 40; p.fr1 = 47; PAINT(p); FACE_BOX(p);
+        fs_clear();
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        SELECT();
+        x2 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 1 && written.path == 1 && (written.face_void & V_ROWS) && x2 == x1);
+
+        /* E: the box across the edge of the lit rows: rows 20..23 of 20..27 lit, those used */
+        p = A1; p.spill = 100; p.lit1 = 24; PAINT(p); FACE_BOX(p); SELECT();
+        run_px(&c, NEXT, &t, 64, 64);
+        want = REF();
+        CHECK(written.path == 2 && written.box_n == 64 && written.box_lit == 32 && lit == 32 && fabs(written.dv_q8 / 256.0 - want) < 0.03);
+
+        /* F: the pre-emission split over two frames (rows 0..31 in the first, 32..63 in the second), the face across */
+        p = A1; p.fr0 = 28; p.fr1 = 35; p.lit1 = 32; p.olit0 = 32; p.olit1 = 64; PAINT(p); FACE_BOX(p); SELECT();
+        run_px(&c, NEXT, &t, 64, 64);
+        d1 = written.dv_q8 / 256.0;
+        CHECK(written.path == 2 && written.other_index == 1 && written.box_dfl[0] < written.box_d[0] && fabs(d1 - REF()) < 0.03);
+        p.lit1 = 64; p.olit0 = p.olit1 = 0; PAINT(p);   /* the same in one frame */
+        run_px(&c, NEXT, &t, 64, 64);
+        d2 = written.dv_q8 / 256.0;
+        printf("pre-emission over two frames: Dv %.3f, in one frame %.3f\n", d1, d2);
+        CHECK(written.path == 2 && fabs(d1 - d2) < 0.05);
+
+        /* G: no face, subject recognition's box */
+        p = A1; PAINT(p); FACE_BOX(p); fs_clear();
+        pl_set(7, 99, 7, 12, box[0], box[1], box[2], box[3]);
+        run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 3 && written.path == 2 && fabs(written.dv_q8 / 256.0 - d1) < 0.05 && written.subj_id == 7);
+        /* H: the same box id first seen 9 s before: too old */
+        pl_set(8, 99, 8, 12, box[0], box[1], box[2], box[3]);
+        NEXT; now_us = t0; flttl(&c, 0, (uptr)object, 0);
+        x1 = run_px(&c, t0 + 9000000u, &t, 64, 64);
+        NEXT; NEXT; NEXT;
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_PL_OLD) && x1 == x_q);
+        /* I: the network had no answer; J: the camera's AF did not take the box; K: id changed */
+        pl_set(9, 99, 9, 255, box[0], box[1], box[2], box[3]);
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_PL_GATED) && x1 == x_q);
+        pl_set(10, 99, 4, 12, box[0], box[1], box[2], box[3]);
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_PL_UNUSED) && x1 == x_q);
+        pl_set(11, 0, 11, 12, box[0], box[1], box[2], box[3]);
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_PL_NONE) && x1 == x_q);
+        /* ctx->subject 0: a valid box in its memory is not looked at */
+        pl_set(12, 99, 12, 12, box[0], box[1], box[2], box[3]);
+        c.subject = 0;
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && written.subj_id == 0 && written.subj_gated == 0 && !(written.tgt_why & 0x1fc0u) && x1 == x_q);
+        c.subject = pl_mem;
+        /* the camera's selected face is subject recognition's box (it is offered as one): judged as that box */
+        pl_set(13, 99, 13, 255, box[0], box[1], box[2], box[3]); SELECT();
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && (written.tgt_why & (W_SELECTED_SUBJECT | W_PL_GATED)) == (W_SELECTED_SUBJECT | W_PL_GATED) && x1 == x_q);
+        memset(pl_mem, 0, sizeof pl_mem);
+
+        /* the face fills the frame */
+        p = A1; p.fc0 = 0; p.fc1 = 63; p.fr0 = 0; p.fr1 = 63; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
+        run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.path == 2 && written.box_c0 == 0 && written.box_c1 == 63 && written.box_r0 == 0 && written.box_r1 == 63 && written.box_n == 4096 && fabs(written.dv_q8 / 256.0 - REF()) < 0.03);
+
+        /* a selected face outside the screen; a focus mode without faces: not taken */
+        p = A1; PAINT(p); FACE_BOX(p);
+        fs_clear(); fs_selected(1, UI_W / 2, box[1], UI_W / 2 + 4096, box[3]);
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_SELECTED_BAD) && x1 == x_q);
+        fs_clear(); SELECT(); *(u16 *)(fs_snap + FS_FOCUS) = 2;
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_FOCUS) && written.fs_focus == 2 && x1 == x_q);
+
+        /* the face table: the largest valid entry inside the screen */
+        {
+            u32 small[4], big[4];
+            blocks_box(small, 2, 3, 2, 3, 64, 64);
+            blocks_box(big, 0, 40, 0, 40, 64, 64);
+            fs_clear();
+            fs_entry(0, 1, small[0], small[1], small[2], small[3]);
+            fs_entry(1, 0, big[0], big[1], big[2], big[3]);
+            fs_entry(2, 1, box[0], box[1], box[2], box[3]);
+            fs_entry(9, 1, big[0], big[1], UI_W - big[0] + 4096, big[3]);
+            run_px(&c, NEXT, &t, 64, 64);
+            CHECK(written.tgt_src == 2 && written.fs_faces == 3 && written.path == 2);
+            for (k = 0; k < 4; k++) CHECK(written.tgt_box[k] == box[k]);
+            fs_entry(0, 0, small[0], small[1], small[2], small[3]);   /* the first entry not valid: the camera's AE takes no face then */
+            x1 = run_px(&c, NEXT, &t, 64, 64);
+            CHECK(written.tgt_src == 0 && x1 == x_q);
+        }
+
+        /* the two reads of FS disagree (the AE task writing it meanwhile): not taken */
+        fs_clear(); SELECT();
+        host_between_reads = tear; torn_flip = 1;
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        host_between_reads = 0;
+        CHECK(written.tgt_src == 0 && (written.tgt_why & W_FS_TORN) && x1 == x_q);
+        fs_clear();
+        printf("version 10 target cases: done\n");
     }
     if (out) fclose(out);
     printf(fails ? "%d FAILED\n" : "host test: all checks passed\n", fails);

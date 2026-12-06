@@ -666,5 +666,57 @@
  "0x53ecf988": {
   "new": "0x53ed1020",
   "reason": "vtable of 13HistogramView: the same RTTI name, 22 slots in both, every slot the old slot's function mapped (word by word, relocations masked); addrmap: a window of masked pointers has too few distinct words"
+ },
+ "0x5368b3cc": {
+  "new": "0x5368bd0c",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x53690ee8": {
+  "new": "0x53691828",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x53699920": {
+  "new": "0x5369a260",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x5369a300": {
+  "new": "0x5369ac40",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x5369afb0": {
+  "new": "0x5369b8f0",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a77d4": {
+  "new": "0x536a8114",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a78c4": {
+  "new": "0x536a8204",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a7964": {
+  "new": "0x536a82a4",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a7bc0": {
+  "new": "0x536a8500",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a7c08": {
+  "new": "0x536a8548",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a7c20": {
+  "new": "0x536a8560",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a7c28": {
+  "new": "0x536a8568",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x536a7c30": {
+  "new": "0x536a8570",
+  "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
  }
 }

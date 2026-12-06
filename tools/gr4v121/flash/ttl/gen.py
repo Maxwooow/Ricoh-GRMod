@@ -14,7 +14,7 @@ SRC = ROOT / 'tools' / 'gr4v120' / 'flash' / 'ttl' / 'flttl.c'   # the shared mo
 Z = [sys.executable, '-m', 'ziglang']
 FLAGS = ['-target', 'arm-freestanding-eabi', '-mcpu=cortex_a7', '-marm', '-mfloat-abi=soft', '-O2', '-fomit-frame-pointer', '-ffreestanding', '-fno-builtin',
          '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-nostdlib', '-fropi', '-frwpi', '-fno-jump-tables', '-Wall', '-Wextra', '-Werror']
-LOG_BYTES = 644
+LOG_BYTES = 796
 
 
 def run(cmd):
