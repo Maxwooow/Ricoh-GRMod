@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Read flash TTL's files (C:\\FTxxxxxx.BIN on the SD card, written by flttl.c after each pre-emission: version 10's 820-byte
+"""Read flash TTL's files (C:\\FTxxxxxx.BIN on the SD card, written by flttl.c after each pre-emission: version 10's 836-byte
 record, followed in test builds by the three frames' block values (pre, fl, other: 3 x 4096 words), or the earlier
 versions' 644, 636 and 368 bytes).
 
@@ -24,10 +24,11 @@ WHY = [(0x001, 'no AE snapshot'), (0x002, 'snapshot changed while read'), (0x004
 VOID = [(0x01, 'no target'), (0x02, 'not measured'), (0x04, 'box mostly on rows the pre-emission did not reach'), (0x08, 'fewer than 4 blocks'),
         (0x10, 'more than half clipped'), (0x20, 'a sum or gain zero'), (0x40, 'pre-emission not seen in the box'), (0x80, 'a common test failed'),
         (0x100, 'gain with its sign around the box too small: movement'), (0x200, 'the target\'s frame too old for the frame after'),
-        (0x400, 'fewer than half of the box\'s blocks gained: a local change')]
+        (0x400, 'fewer than half of the box\'s blocks gained: a local change'),
+        (0x800, 'no pre-emission seen in the frame and the box did not gain clearly more than the rest: the scene changed')]
 V10 = ('tgt_src tgt_why bw bh bx by fs_faces fs_face_ae fs_focus fs_3b2 subj_id subj_used subj_gated subj_age_ms c0 r0 c1 r1 box_n box_lit box_clipped '
        'd_lo d_hi dfl_lo dfl_hi pre_lo pre_hi').split()
-LOG, BLOCKS = 820, 4096
+LOG, BLOCKS = 836, 4096
 KEYS = ('magic version size pulses files applied pulse_tick pulse_to_write_us flags pre_level pre_sent distance_mm columns rows count0 black blacks0 blacks1 '
         'pre_t_us pre_gain fl_t_us fl_gain base_gain pre_age_us fl_after_us frames_after n_all n_lit f_n saturated a_lo a_hi f_lo f_hi t_lo t_hi max_gain max_green '
         'ev_bits rec64_bits av_lv_bits bv_set_bits').split()
@@ -57,7 +58,8 @@ def read(path):
         o = 644 + 4 * len(V10)
         s['dv_face_ev'], s['dv_face_k'], s['dv_quarter_k'], s['dv_quarter'] = (v / 256 for v in struct.unpack_from('<4i', d, o))
         s['path'], s['face_void'], s['fl_index'], s['other_index'], s['other_t_us'], s['other_gain'], s['main_min'] = struct.unpack_from('<7I', d, o + 16)
-        sl, sh, pl, ph, s['tgt_age_us'], s['box_spread'] = struct.unpack_from('<6I', d, o + 44)
+        sl, sh, pl, ph, s['tgt_age_us'], s['box_spread'], al, ah, ql, qh = struct.unpack_from('<10I', d, o + 44)
+        s['amb_sig'] = struct.unpack('<q', struct.pack('<II', al, ah))[0]; s['amb_pre'] = ql | qh << 32
         s['box_sig'] = struct.unpack('<q', struct.pack('<II', sl, sh))[0]; s['box_pos'] = pl | ph << 32
     if len(d) == LOG + 3 * 4 * BLOCKS:
         s['frames'] = [struct.unpack_from(f'<{BLOCKS}I', d, LOG + 4 * BLOCKS * k) for k in range(3)]
@@ -101,6 +103,8 @@ def target(s):
         if n > 0 and s['count0']:
             print(f'   box: before {p / n / s["count0"]:.1f} per pixel, the pre-emission added {d2 / n / s["count0"]:.1f} '
                   f'({d1 / n / s["count0"]:.1f} in the frame with most of it); Dv from it {s["dv_face_ev"]:+.2f} (with Ev), {s["dv_face_k"]:+.2f} (without)')
+        if s['amb_pre']: print(f'   outside the box: gain with its sign {s["amb_sig"] / s["amb_pre"]:+.3f} of the level before'
+                               + (f'; the box {d2 / p:.2f} of its own' if p else ''))
         if s['box_pos']: print(f'   around the box: gain with its sign {s["box_sig"] / s["box_pos"]:.2f} of the gain (under 0.5: movement)')
         print(f'   the target\'s frame {s["tgt_age_us"] / 1000:.1f} ms before the pulse; {s["box_spread"]} of the {n} blocks used gained a quarter of their mean or more')
     void = ', '.join(name for bit, name in VOID if s['face_void'] & bit)

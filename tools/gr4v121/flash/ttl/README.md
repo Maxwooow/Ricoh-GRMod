@@ -46,7 +46,7 @@ Only when that red-eye pre-emission fires (the other two flash modes and the man
    stored for 600 ms (or the camera cancels the picture's flash).
 
 The module keeps one allocation of about 52 KB (three frames of block values and the scratch) from the first live view
-frame with a GF-2 class flash attached. It can write an 820-byte record of each shot (struct log in `flttl.c`), followed by
+frame with a GF-2 class flash attached. It can write an 836-byte record of each shot (struct log in `flttl.c`), followed by
 the three frames' block values (pre, fl, other: 3 x 4096 words, 48 KB), to the card; GR Mod builds give it no file
 service, so nothing is written. Test builds (`flashTtlFiles` in the test options) give it the camera's file service
 (`0x537d0668`), as the probe builds of the camera rounds had.
@@ -86,18 +86,27 @@ With a box, after the quarter rule (whose calculation is unchanged):
   (edges rounded outwards, at least 2 x 2 blocks).
 - Gain per block: the frame with the pre-emission (as before, the brightest frame after the pulse) plus the frame next to
   it, when that was exposed as the frame before (the emission can span two frames: the sensor reads rows one after the
-  other). Rows count as reached when their gain (clipped blocks left out) is at least a quarter of the largest row's;
-  only those rows of the box are used. With both frames: less than half of the box's rows reached, not used. With only
+  other). Rows count as reached when their gain (clipped blocks left out) is at least a quarter of the largest row's
+  and, in the box, the row's own blocks gained at least 1/8 of their level before (1/4 with both frames); only those
+  rows of the box are used. With both frames: less than half of the box's rows reached, not used. With only
   the frame with the pre-emission so far (X can be asked for before the next frame comes): every row of the box and one
   above and below it must be reached, else not used until the next frame is there.
 - Gain with its sign, around the box (2 blocks more on each side): at least half of the positive gain, else not used (a
   subject moving between the two frames adds about as much light at one edge as it takes at the other; a pre-emission
-  only adds). At least half of the blocks used must have gained a quarter of their mean gain: a pre-emission lights
-  most of a face, a local change (light in one column, row or corner of the box) only a few blocks. Not used either when the quarter rule found a sum of 0, or, compared with a frame after the pulse, when
-  the target's frame was more than 100 ms before the pulse.
+  only adds). At least half of the blocks used (exactly half passes) must have gained a quarter of their mean gain: a
+  pre-emission lights most of a face, a local change (light in one column, row or corner of the box) only a few blocks.
+  Not used either when the quarter rule found a sum of 0, or, compared with a frame after the pulse, when the target's
+  frame was more than 100 ms before the pulse.
+- When the quarter rule saw no pre-emission in the frame (a backlit face can be all it reaches), the box must also have
+  gained at least half its own level per frame, and, relative to its level, at least 4 times what the rest of the frame
+  (outside the box and 2 blocks around it, blocks not clipped) gained with its sign, plus 1/8 per frame: a brighter
+  scene, or an exposure taking effect late, changes the bright background with the dark face in proportion; a
+  pre-emission reaches the near face only. Otherwise not used, which then means the camera's own output.
 - Clipped blocks are left out; fewer than 4 left or more than half clipped: not used; more than a quarter: 1 EV less.
-- "Seen": the box gained at least 1/8 of the whole frame's or of the box's own level before (the lower), and at least
-  4 counts per pixel; else not used.
+- "Seen": the box gained at least 1/8 of the whole frame's or of the box's own level before (the lower; 1/4 with both
+  frames, which also add a change of the scene twice), and at least 4 counts per pixel; else not used.
+- The result goes to hook 4 (another task) with a barrier between the two stores it reads: Dv' before the flags when
+  valid, the flags first when not (`gen.py` checks the compiled order); the bits hook 4 sets meanwhile are kept.
 - Two results: the formula above with r = box gain / whole frame before (`dv_face_ev`), and one without the scene Ev,
   `Dv' = (P - 52) / 8 - Av_lv + 0.75 g - log2 F + C` (g = log2(live view gain / base gain), F the gain per pixel,
   C = 9.50 from the indoor records, `dv_face_k`). The second is used, plus half of their difference beyond 1 EV.
@@ -158,7 +167,9 @@ module after it):
   screen, a focus mode without faces, the face table, and the two reads of the snapshot disagreeing; no pre-emission
   with the face's edge moved by 0.1, 0.2 and 1 block under 0.5 to 2 % noise (X as without a target) and the real one
   under the same noise; X asked for between two frames that share the pre-emission; the pulse hook running inside
-  target(); no pre-emission with light added in one column, row or corner of the box only (X as without a target);
+  target(); no pre-emission with light added in one column, row or corner of the box only, or the whole frame, a patch
+  around the face or half the face's box 10 / 20 % brighter (X as without a target); a pre-emission the quarter rule
+  does not see on a small backlit face, alone and with the scene 5 % brighter;
   a subject box seen for 3 s and for 9 s, read differently in two frames, off the screen, the context's word
   misaligned; the FS pointer 0; no table entry on the screen; no pre-emission in the box; too few blocks; the
   exposure changed; the frame after exposed differently; an old target with a frame after the pulse.
@@ -168,13 +179,13 @@ module after it):
   the context's word 0 not one word of the counters may be read. For 1.21: the generated copy in `tools/gr4v121`.
 - `evidence.py`: re-checks the firmware facts above against the official 1.20 RTOS (the copy in `tools/gr4v121`: 1.21),
   and the layout of subject recognition's counters in its source.
-- `read_ttl.py`: reads the card files of every version (368, 636, 644, 820 bytes, and 820 with the block values: the
+- `read_ttl.py`: reads the card files of every version (368, 636, 644, 836 bytes, and 836 with the block values: the
   box's sums are then recomputed from them).
 
 ## Checks
 
     PY=python3   # with capstone, numpy, ziglang
-    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 14260 bytes
+    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 15460 bytes
     cc -O1 -DFLTTL_HOST -o host_test tools/gr4v121/flash/ttl/host_test.c -lm && ./host_test HOST_LOGS.bin
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl (and subjectAf)
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_121_RTOS.bin HOST_LOGS.bin

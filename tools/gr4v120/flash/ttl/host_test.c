@@ -870,6 +870,47 @@ int main(int argc, char **argv)
                        kind == 0 ? "column" : kind == 1 ? "row" : "corner", flt(xt), written.face_void, written.box_spread, written.box_lit - written.box_clipped);
             }
         }
+        /* ... no pre-emission, the scene brighter after the pulse (both frames): all of it by 10 / 20 %, a patch around the
+           face (6 blocks more each side), half the face's box by 20 %: as without a target */
+        {
+            u32 kind, row, col;
+            for (kind = 0; kind < 5; kind++) {
+                u32 xt, xn, pct = kind == 1 || kind == 3 || kind == 4 ? 20 : 10;
+                p = A1; PAINT(p); FACE_BOX(p);
+                for (row = 0; row < 64; row++)
+                    for (col = 0; col < 64; col++) {
+                        u32 k = row * 64 + col, in = kind < 2 ? 1 : kind < 4 ? row + 6 >= p.fr0 && row <= p.fr1 + 6 && col + 6 >= p.fc0 && col <= p.fc1 + 6
+                                                                  : row >= p.fr0 && row <= p.fr1 && col >= p.fc0 && col < (p.fc0 + p.fc1 + 1) / 2;
+                        px_fl[k] = px_ot[k] = in ? px_pre[k] * (100 + pct) / 100 : px_pre[k];
+                    }
+                fs_clear();
+                xn = run_px(&c, NEXT, &t, 64, 64);
+                SELECT();
+                xt = run_px(&c, NEXT, &t, 64, 64);
+                /* (all of it 20 % brighter: the quarter rule itself takes that for a pre-emission, as the version before
+                   does; the box is then not held back either, and X is the same as without a target) */
+                CHECK(xt == xn && (written.path != 2 || !(written.flags & F_NO_RESPONSE)));
+                printf("no pre-emission, %s %u %% brighter: X %.3f as without a target (%.3f), box %s (%03x)\n",
+                       kind < 2 ? "the whole frame" : kind < 4 ? "a patch around the face" : "half the face's box", pct, flt(xt), flt(xn),
+                       written.path == 2 ? "used (the quarter rule saw a pre-emission too)" : "not used", written.face_void);
+            }
+        }
+        /* ... a real pre-emission reaching a small backlit face only (the quarter rule sees none in the frame), the
+           background unchanged: the box; the same with the scene 5 % brighter at the same time: reported */
+        {
+            struct paint q = {600, 30, 300, 0, 30, 33, 30, 33, 0, 64, 0, 0, 0};
+            u32 pct;
+            for (pct = 0; pct <= 5; pct += 5) {
+                PAINT(q); FACE_BOX(q); fs_clear(); SELECT();
+                for (k = 0; k < MAX_BLOCKS; k++) { px_fl[k] = px_fl[k] * (100 + pct) / 100; px_ot[k] = px_ot[k] * (100 + pct) / 100; }
+                x1 = run_px(&c, NEXT, &t, 64, 64);
+                want = REF();
+                printf("pre-emission on a small backlit face, the scene %u %% brighter: quarter rule %s, box %s (%03x), Dv %.3f (plain calculation %.3f), X %.3f\n",
+                       pct, written.flags & F_NO_RESPONSE ? "saw none" : "saw it", written.path == 2 ? "used" : "not used", written.face_void,
+                       written.dv_q8 / 256.0, want, flt(x1));
+                if (!pct) CHECK((written.flags & F_NO_RESPONSE) && written.path == 2 && fabs(written.dv_q8 / 256.0 - want) < 0.03);
+            }
+        }
         /* ... and the quarter rule finding a sum of 0 (every row's gain under 1/64 of a block: one pixel per block here):
            not the box either */
         p = A1; p.face_gain = 30; p.spill = 0; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
@@ -956,7 +997,7 @@ int main(int argc, char **argv)
         /* the box shows no pre-emission (3 per pixel on the face); 2 x 2 blocks with one clipped (3 left) */
         p = A1; p.face_gain = 3; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
         run_px(&c, NEXT, &t, 64, 64);
-        CHECK(written.path != 2 && (written.face_void & V_NOT_SEEN));
+        CHECK(written.path != 2 && (written.face_void & (V_NOT_SEEN | V_ROWS)));   /* its rows' own gain is under 1/4 of their level too */
         p = A1; p.fc1 = 29; p.fr1 = 21; p.clip = 1; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
         run_px(&c, NEXT, &t, 64, 64);
         CHECK(written.path != 2 && (written.face_void & V_FEW) && written.box_n == 4 && written.box_clipped == 1);

@@ -173,7 +173,9 @@ struct ctx {
 #define V_INVALID 0x80         /* a test common to both ways failed (exposure, time, Ev, frame age), or the quarter rule found a sum of 0 */
 #define V_SIGNED 0x100         /* around the box, gain with its sign less than half the gain: movement, not a pre-emission */
 #define V_OLD_TARGET 0x200     /* compared with a frame after, and the target's frame was older than PRE_AGE_US */
-#define V_SPREAD 0x400         /* fewer than half of the blocks used gained a quarter of their mean: a local change, not a pre-emission */
+#define V_SPREAD 0x400         /* less than half of the blocks used gained a quarter of their mean (exactly half passes): a local change */
+#define V_AMBIENT 0x800        /* the quarter rule saw no pre-emission, and the box did not gain clearly more than its own level and
+                                  the rest of the frame: the scene changed, not a pre-emission */
 
 #define F_PRE 0x001u          /* a frame before the pulse was there */
 #define F_MEASURED 0x002u     /* a frame after the pulse was compared */
@@ -251,6 +253,8 @@ struct log {
     u32 box_pos[2];                 /* the same, positive blocks only */
     u32 tgt_age_us;                 /* the target's frame before the pulse */
     u32 box_spread;                 /* of the blocks used (box_lit - box_clipped), those that gained at least a quarter of their mean */
+    u32 amb_sig[2];                 /* outside the box (2 blocks more each side), blocks not clipped: gain with its sign (64-bit two's complement) */
+    u32 amb_pre[2];                 /* the same blocks before the pulse */
 };
 
 struct fs_read {       /* what is read of FS; twice, compared */
@@ -285,13 +289,17 @@ struct state {
 };
 
 #ifdef FLTTL_HOST
+#define STORE_ORDER() __asm__ volatile("" ::: "memory")
 static void (*host_between_reads)(void); /* host test: changes memory between the two reads */
 #define BETWEEN_READS() do { if (host_between_reads) host_between_reads(); } while (0)
 #else
 #define BETWEEN_READS() do { } while (0)
+/* the two stores hook 4 (another task) reads, in this order (gen.py checks the compiled order) */
+#define STORE_ORDER() __asm__ volatile("dmb" ::: "memory")
 #endif
 
 #ifdef LOG_BYTES
+typedef char flags_and_dv_where_gen_py_looks[__builtin_offsetof(struct log, flags) == 0x20 && __builtin_offsetof(struct log, dv_q8) == 0xb4 ? 1 : -1];
 typedef char log_size_is_as_generated[sizeof(struct log) == LOG_BYTES ? 1 : -1];
 #endif
 
@@ -794,8 +802,8 @@ static void face(struct state *s)
     u32 columns = s->fl_columns, rows = s->fl_rows, row, col, c0 = 0, c1 = 0, r0 = 0, r1 = 0, x0, x1, max_row = 0, limit, lit_rows = 0, lo, hi;
     u32 n_box = 0, n_lit = 0, n_clip = 0, n, n_spread = 0, why = 0, use_other, count0 = g->count0, flags = s->q_flags | (g->flags & KEEP_X);
     const u32 *pre, *fl, *ot;
-    u64 d2 = 0, d1 = 0, pa = 0, fq, pos = 0;
-    s64 sig = 0;
+    u64 d2 = 0, d1 = 0, pa = 0, fq, pos = 0, amb_p = 0;
+    s64 sig = 0, amb_s = 0;
     s32 lf, la_frame, la_box, lpix, gq = 0, av, base, dv_ev = 0, dv_k = 0, dv = g->dv_quarter_q8, d, dv_qk = 0;
 
     base = ((s32)g->pre_level - 52) * 32;
@@ -860,6 +868,16 @@ static void face(struct state *s)
     limit = max_row >> 2;
     for (row = r0; row <= r1; row++) {
         u32 lit = max_row && s->face_row[row] >= limit;
+        if (lit) {   /* and the row's own blocks in the box gained 1/8 of their level (1/4 with both frames) */
+            u64 rg = 0, rp = 0;
+            for (col = c0; col <= c1; col++) {
+                u32 k = row * columns + col, p = s->pre[k], v = s->fl[k] & 0x7fffffffu, o = s->other[k] & 0x7fffffffu;
+                rg += (v > p ? v - p : 0) + (use_other && o > p ? o - p : 0);
+                rp += p;
+            }
+            if (rg * (use_other ? 4 : 8) < rp) lit = 0;
+        }
+        s->row_gain[row] = lit; /* the quarter rule's scratch, free here */
         lit_rows += lit;
         for (col = c0; col <= c1; col++) {
             u32 k = row * columns + col, p = s->pre[k], v = s->fl[k] & 0x7fffffffu, o = s->other[k] & 0x7fffffffu, dfl, dd;
@@ -885,7 +903,7 @@ static void face(struct state *s)
         lo = r0 ? r0 - 1 : 0;
         hi = r1 + 1 < rows ? r1 + 1 : r1;
         for (row = lo; row <= hi; row++)
-            if (!max_row || s->face_row[row] < limit) why |= V_ROWS;
+            if (row >= r0 && row <= r1 ? !s->row_gain[row] : !max_row || s->face_row[row] < limit) why |= V_ROWS;
     }
     /* Gain with its sign around the box (2 blocks more on each side): a pre-emission adds light, a subject moving
        between the two frames adds about as much as it takes away. */
@@ -908,9 +926,9 @@ static void face(struct state *s)
         goto out;
     }
     /* A pre-emission lights most of a face; a change between the frames (an edge that moved, something lit in a corner)
-       gains in a few blocks: at least half of the blocks used must have gained a quarter of their mean. */
+       gains in a few blocks: at least half of the blocks used (exactly half passes) must have gained a quarter of their mean. */
     for (row = r0; row <= r1; row++) {
-        if (!max_row || s->face_row[row] < limit) continue;
+        if (!s->row_gain[row]) continue;
         for (col = c0; col <= c1; col++) {
             u32 k = row * columns + col, p = s->pre[k], v = s->fl[k] & 0x7fffffffu, o = s->other[k] & 0x7fffffffu, dd;
             if ((s->fl[k] >> 31) || (use_other && (s->other[k] >> 31))) continue;
@@ -922,7 +940,39 @@ static void face(struct state *s)
     lf = log2q8((u32)(d2 >> 32), (u32)d2) - log2q8(0, n);
     la_box = log2q8((u32)(pa >> 32), (u32)pa) - log2q8(0, n);
     la_frame = log2q8(g->a_sum[1], g->a_sum[0]) - log2q8(0, g->n_all);
-    if (lf + 3 * 256 < (la_frame < la_box ? la_frame : la_box) || lf - lpix < log2q8(0, FACE_MIN_PIXEL)) why |= V_NOT_SEEN;
+    /* seen: 1/8 of the scene in one frame, 1/4 when the two frames are added (and their change of the scene twice) */
+    if (lf + (use_other ? 2 : 3) * 256 < (la_frame < la_box ? la_frame : la_box) || lf - lpix < log2q8(0, FACE_MIN_PIXEL)) why |= V_NOT_SEEN;
+    /* The quarter rule saw no pre-emission in the frame.  A backlit face can be all it reaches; a brighter scene (or an
+       exposure taking effect late) changes the bright background with the dark face in proportion.  So the box must
+       have gained at least half its own level per frame, and, relative to its level, at least 4 times what the rest of
+       the frame (outside the box and 2 blocks around it, blocks not clipped) gained, plus 1/8 per frame. */
+    {
+        s64 as = 0;
+        u64 ap = 0;
+        u32 nf = use_other ? 2 : 1;
+        lo = c0 >= 2 ? c0 - 2 : 0;
+        hi = c1 + 2 < columns ? c1 + 2 : columns - 1;
+        for (row = 0; row < rows; row++)
+            for (col = 0; col < columns; col++) {
+                u32 k = row * columns + col;
+                s64 v;
+                if (row + 2 >= r0 && row <= r1 + 2 && col >= lo && col <= hi) continue;
+                if ((s->fl[k] >> 31) || (use_other && (s->other[k] >> 31))) continue;
+                v = (s64)(s->fl[k] & 0x7fffffffu) - s->pre[k];
+                if (use_other) v += (s64)(s->other[k] & 0x7fffffffu) - s->pre[k];
+                as += v;
+                ap += s->pre[k];
+            }
+        amb_s = as;
+        amb_p = ap;
+        if (flags & F_NO_RESPONSE) {
+            u64 dd = d2, pp = pa, ss = as > 0 ? (u64)as : 0, qq = ap;
+            while ((dd | pp) >> 28) { dd >>= 1; pp >>= 1; }
+            while ((ss | qq) >> 28) { ss >>= 1; qq >>= 1; }
+            /* F / A_box >= nf / 2, and F / A_box >= 4 S / P + nf / 8, crossed out (all below 2^62) */
+            if (d2 * 2 < pa * nf || !qq || 8 * dd * qq < 32 * ss * pp + nf * pp * qq) why |= V_AMBIENT;
+        }
+    }
     dv_ev = base + g->tv_q8 - g->ev_q8 - (lf - la_frame) + BIAS_Q8;
     dv_k = base - av + ((FACE_BETA * gq) >> 8) - (lf - lpix) + FACE_C_Q8;
     /* the one without Ev; past 1 EV apart, half of the rest of the difference added */
@@ -953,17 +1003,26 @@ out:
     g->box_pos[0] = (u32)pos;
     g->box_pos[1] = (u32)(pos >> 32);
     g->box_spread = n_spread;
+    g->amb_sig[0] = (u32)(u64)amb_s;
+    g->amb_sig[1] = (u32)((u64)amb_s >> 32);
+    g->amb_pre[0] = (u32)amb_p;
+    g->amb_pre[1] = (u32)(amb_p >> 32);
     g->dv_face_ev_q8 = dv_ev;
     g->dv_face_k_q8 = dv_k;
     g->dv_quarter_k_q8 = dv_qk;
     g->face_void = why;
+    /* Hook 4 (another task) reads the flags, then Dv': valid, Dv' goes first; not valid, the flags.  The bits hook 4
+       sets meanwhile (applied, limited, no distance, lowest level) stay as they are now. */
     if (!why) {
         flags |= F_VALID | F_FACE;
         g->dv_q8 = dv;
-        g->flags = flags;
+        STORE_ORDER();
+        g->flags = (g->flags & KEEP_X) | (flags & ~KEEP_X);
     } else {
         flags &= ~F_FACE_CLIPPED;
-        g->flags = flags;
+        STORE_ORDER();
+        g->flags = (g->flags & KEEP_X) | (flags & ~KEEP_X);
+        STORE_ORDER();
         g->dv_q8 = g->dv_quarter_q8;
     }
     g->path = flags & F_FACE ? 2 : flags & F_VALID ? 1 : 0;
@@ -1095,6 +1154,7 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
             g->subj_id = g->subj_used = g->subj_gated = g->subj_age_ms = g->tgt_age_us = 0;
             for (i = 0; i < 4; i++) g->tgt_box[i] = 0;
             g->box_sig[0] = g->box_sig[1] = g->box_pos[0] = g->box_pos[1] = g->box_spread = 0;
+            g->amb_sig[0] = g->amb_sig[1] = g->amb_pre[0] = g->amb_pre[1] = 0;
             g->box_c0 = g->box_r0 = g->box_c1 = g->box_r1 = g->box_n = g->box_lit = g->box_clipped = 0;
             g->box_d[0] = g->box_d[1] = g->box_dfl[0] = g->box_dfl[1] = g->box_pre[0] = g->box_pre[1] = 0;
             g->dv_face_ev_q8 = g->dv_face_k_q8 = g->dv_quarter_k_q8 = g->dv_quarter_q8 = 0;

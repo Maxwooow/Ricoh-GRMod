@@ -262,15 +262,16 @@ diff --git a/tools/gr4v121/flash/ttl/README.md b/tools/gr4v121/flash/ttl/README.
 +++ b/tools/gr4v121/flash/ttl/README.md
 @@ -1,6 +1,7 @@
 -# Flash TTL (GR IV 1.20, GF-2 class flash)
-+# Flash TTL (GR IV 1.21 copy of the 1.20 tools, GF-2 class flash)
- 
+-
 -Build option `flashTtl` (`core/src/fw/gr4v121/aspect/flttl.ts`). Off unless asked for; 1.20 only.
++# Flash TTL (GR IV 1.21 copy of the 1.20 tools, GF-2 class flash)
++
 +Build option `flashTtl` (`core/src/fw/gr4v120/aspect/flttl.ts`). Off unless asked for; GR IV 1.20 and 1.21. On 1.21 the same module runs
 +through the address table; the camera rounds below were all on 1.20.
  
  ## What the camera does by itself
  
-@@ -144,7 +145,7 @@
+@@ -153,7 +154,7 @@
  
  - `flttl.c`: the module (soft float, position independent, no data sections, no library calls), entry
    `flttl(ctx, which, a, b)`. The context: twelve words (struct ctx), the last one subject recognition's counters or 0.
@@ -305,9 +306,9 @@ diff --git a/tools/gr4v121/flash/ttl/gen.py b/tools/gr4v121/flash/ttl/gen.py
 +1.21 shares the 1.20 port's module (core/overlays.mjs): it names no firmware address (the context passes them in), so this
 +compiles tools/gr4v120/flash/ttl/flttl.c, the same as the 1.20 copy does.
  Checks: identical when linked at two addresses (position independent), no .data / .bss / .rodata / .got, no undefined symbol
- (no library calls), entry `flttl` at offset 0.  Needs `python -m ziglang`; the ELF is read here."""
- import base64, hashlib, os, struct, subprocess, sys, tempfile
-@@ -7,7 +9,8 @@
+ (no library calls), entry `flttl` at offset 0; the order of the two stores hook 4 reads (store_order()).  Needs
+ `python -m ziglang` and capstone; the ELF is read here."""
+@@ -8,7 +10,8 @@
  
  HERE = Path(__file__).resolve().parent
  ROOT = HERE.parents[3]
@@ -317,7 +318,7 @@ diff --git a/tools/gr4v121/flash/ttl/gen.py b/tools/gr4v121/flash/ttl/gen.py
  Z = [sys.executable, '-m', 'ziglang']
  FLAGS = ['-target', 'arm-freestanding-eabi', '-mcpu=cortex_a7', '-marm', '-mfloat-abi=soft', '-O2', '-fomit-frame-pointer', '-ffreestanding', '-fno-builtin',
           '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-nostdlib', '-fropi', '-frwpi', '-fno-jump-tables', '-Wall', '-Wextra', '-Werror']
-@@ -40,7 +43,7 @@
+@@ -41,7 +44,7 @@
      os.environ.setdefault('ZIG_GLOBAL_CACHE_DIR', os.path.join(tempfile.gettempdir(), 'zigg')); os.environ.setdefault('ZIG_LOCAL_CACHE_DIR', os.path.join(tempfile.gettempdir(), 'zigl'))
      with tempfile.TemporaryDirectory() as t:
          t = Path(t); obj = t / 'flttl.o'
@@ -326,10 +327,10 @@ diff --git a/tools/gr4v121/flash/ttl/gen.py b/tools/gr4v121/flash/ttl/gen.py
          outs = []
          for origin in (0x10000, 0x54430000):
              elf = t / f'a{origin:x}.elf'
-@@ -58,10 +61,10 @@
- 
+@@ -85,10 +88,10 @@
  def main():
      code = build()
+     barriers = store_order(code)
 -    src = hashlib.sha256((HERE / 'flttl.c').read_bytes()).hexdigest()
 +    src = hashlib.sha256(SRC.read_bytes()).hexdigest()
      (OUT / 'flttl-code.ts').write_text(

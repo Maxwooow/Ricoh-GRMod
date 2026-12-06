@@ -23,7 +23,7 @@ from armlite import Arm, M
 
 RTOS = open(sys.argv[1], 'rb').read()
 HOST = open(sys.argv[2], 'rb').read()
-LOG = 820
+LOG = 836
 SHOTS_N = 12
 BASE, RAM, HEAP, OBJ, STACK, STOP = 0x53000000, 0x55839000, 0x57000000, 0x58000000, 0x5a000000, 0xfffffff0
 FRAME_CALL, FRAME_AE, PULSE_CALL, PULSE = 0x5368bd10, 0x53692200, 0x53797d00, 0x53797188
@@ -319,6 +319,7 @@ for n in range(5, 12):
     if n == 8: check('context word 0: not one word of subject recognition\'s counters read', state['pl_reads'] == reads0)
     else: check(f'shot {n + 1}: subject recognition\'s counters read ({state["pl_reads"] - reads0} reads)', state['pl_reads'] > reads0)
 cpu.wr(CTX + 44, SUBJ)
+check(f'face(): the barriers between its two stores ran ({getattr(cpu, "barriers", 0)} dmb)', getattr(cpu, 'barriers', 0) > 0)
 check('all stub calls: registers r4-r11 and sp preserved, no write into the image', all_ok)
 check('operator new called once; the pointer is in the RAM slot', state['allocs'] == 1 and cpu.rd(SLOT) == HEAP)
 if FILES:
