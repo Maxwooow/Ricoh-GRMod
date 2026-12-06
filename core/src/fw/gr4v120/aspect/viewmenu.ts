@@ -25,8 +25,9 @@
  *    bit 6 of byte 0x109; picking a camera value clears it. The Grid Style line of the setup menu
  *    (0x531B3070) shows the custom value's icon.
  *  - Flash TTL (`flttl.ts`): texts 135 and 137, the Flash Modes "Flash On+Red-eye" and "Slow
- *    Sync+Red-eye" (menus, ADJ lever, Fn list), get " (TTL)" in every language ("（TTL）" in
- *    Japanese and Chinese).
+ *    Sync+Red-eye" (menus, ADJ lever, Fn list), become the name of the same mode without red-eye
+ *    reduction in the same language (texts 134 "Flash On" and 136 "Slow-speed Sync") and " TTL":
+ *    "Flash On TTL", "Slow-speed Sync TTL", "强制闪光 TTL", "低速同步 TTL". 134 and 136 stay.
  */
 import { FirmwareError } from '../../types';
 import { assembleWords, branchWord, movImmediate, movWord } from './arm';
@@ -85,6 +86,8 @@ export const GRID_ICON_IDS = { custom3: 1120, custom4: 1121 } as const;
 export const SHADE_ICON_IDS = [1122, 1123, 1124, 1125, 1126] as const;
 /** The Flash Modes flash TTL meters: Flash On+Red-eye, Slow Sync+Red-eye. */
 export const TTL_FLASH_TEXTS = [135, 137] as const;
+/** The same Flash Modes without red-eye reduction (Flash On, Slow-speed Sync): their names give the TTL modes' names. */
+export const TTL_FLASH_BASE_TEXTS = [134, 136] as const;
 
 const PALETTE = adr(0x540781ec);
 const PALETTE_LOOKUP = adr(0x539262fc);
@@ -496,23 +499,27 @@ function readText(patch: Patch, descriptor: number): string {
   return s;
 }
 
-/** The names of the Flash Modes flash TTL meters, with "(TTL)" in every language. */
+/**
+ * The names of the Flash Modes flash TTL meters: in every language the name of the same mode without red-eye
+ * reduction (134, 136) and " TTL" ("Flash On TTL", "Slow-speed Sync TTL"). 134 and 136 stay as they are.
+ */
 export function installTtlFlashNames(patch: Patch): void {
   // Row 1 of the program's language rows is English.
-  const english = TTL_FLASH_TEXTS.map((id) => readText(patch, patch.word(patch.word(TEXT_CATALOG + 4) + id * 4)));
-  if (english.join('|') !== 'Flash On+Red-eye|Slow Sync+Red-eye') fail('unexpected-layout', 'flash mode texts are not the red-eye ones');
-  for (const id of TTL_FLASH_TEXTS) {
+  const english = [...TTL_FLASH_TEXTS, ...TTL_FLASH_BASE_TEXTS].map((id) => readText(patch, patch.word(patch.word(TEXT_CATALOG + 4) + id * 4)));
+  if (english.join('|') !== 'Flash On+Red-eye|Slow Sync+Red-eye|Flash On|Slow-speed Sync') fail('unexpected-layout', 'flash mode texts are not the red-eye ones');
+  TTL_FLASH_TEXTS.forEach((id, k) => {
     for (let l = 0; l < LANGUAGES; l++) {
       const row = patch.word(TEXT_CATALOG + l * 4);
       const old = patch.word(row + id * 4);
-      if (old === 0) fail('unexpected-layout', 'flash mode text is missing');
-      const text = readText(patch, old);
-      const name = /[぀-ヿ一-鿿]/.test(text) ? `${text}（TTL）` : `${text} (TTL)`;
-      const encoded = utf16z(name);
+      const base = patch.word(row + TTL_FLASH_BASE_TEXTS[k] * 4);
+      if (old === 0 || base === 0) fail('unexpected-layout', 'flash mode text is missing');
+      const text = readText(patch, base);
+      if (text.length === 0) fail('unexpected-layout', 'flash mode text is empty');
+      const encoded = utf16z(`${text} TTL`);
       if (encoded.length / 2 >= 256) fail('internal', 'flash mode text too long');
       const address = patch.append(encoded, 4);
       const descriptor = patch.append(concat([Uint8Array.from([encoded.length / 2, 1, 0, 0]), u32le([address])]), 4);
       patch.write(row + id * 4, u32le([descriptor]));
     }
-  }
+  });
 }

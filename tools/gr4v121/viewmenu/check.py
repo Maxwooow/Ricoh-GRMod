@@ -25,7 +25,7 @@ tools/gr4v121/datestamp/menu_check.py), next to the official image:
      their own (g3: Custom Grid 1, g4: Custom Grid 2); 4 as for --grid, their names "Custom Grid 1 / 2"; the
      palette check of 3 leaves out the guides' colours (0xE0..0xE7, checked by tools/gr4v121/framing/check.py).
  --ttl:
-  5. Texts 135 and 137: the official text with " (TTL)" ("（TTL）" in Japanese and Chinese), every row.
+  5. Texts 135 and 137: the official text 134 / 136 (the same mode without red-eye reduction) and " TTL", every row.
  Always: 6. texts and icons the options add (sizes, the lookup bounds).
 """
 import json
@@ -226,10 +226,9 @@ def official_text(img, l, tid):
 
 
 def check_ttl(new, off):
-    for tid in (135, 137):
+    for tid, base in ((135, 134), (137, 136)):
         for l in range(21):
-            o = official_text(off, l, tid)
-            want = o + ('（TTL）' if any('぀' <= ch <= 'ヿ' or '一' <= ch <= '鿿' for ch in o) else ' (TTL)')
+            want = official_text(off, l, base) + ' TTL'
             check(dm.text(new, l, tid) == want, f'text {tid} row {l}: {dm.text(new, l, tid)!r}')
     print('  flash modes:', [dm.text(new, l, t) for t in (135, 137) for l in (1, 19)])
     for tid in (134, 136, 132):

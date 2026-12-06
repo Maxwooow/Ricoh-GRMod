@@ -473,8 +473,9 @@ Test 084 (`fw/gr4v120/aspect/viewmenu.ts`, 1.20 / 1.21 only) moves two of the ch
   custom lines only with the bit set, the native ones otherwise; the layout marks what it laid out at +0xF7
   of the grid view (0x80 / 0x81), and the Draw lays the view out first when the mark is not the one chosen
   (the flag can change without the style, and then the camera does not lay the view out again).
-- With flash TTL, texts 135 and 137 (Flash On+Red-eye, Slow Sync+Red-eye) get " (TTL)" ("（TTL）" in
-  Japanese and Chinese) in every language.
+- With flash TTL, texts 135 and 137 (Flash On+Red-eye, Slow Sync+Red-eye) become, in every language, the
+  name of the same mode without red-eye reduction (texts 134, 136) and " TTL": "Flash On TTL", "Slow-speed
+  Sync TTL", "强制闪光 TTL", "低速同步 TTL". Texts 134 and 136 stay.
 
 `tools/gr4v120/viewmenu/check.py BUILT.rtos OFFICIAL.rtos [--shade] [--grid JSON] [--ttl]` runs the line,
 lists and icons in an emulator; `tools/grid/check.py ... --select 0x550833b5:0x40` and
