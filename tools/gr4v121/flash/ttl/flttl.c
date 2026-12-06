@@ -173,6 +173,7 @@ struct ctx {
 #define V_INVALID 0x80         /* a test common to both ways failed (exposure, time, Ev, frame age), or the quarter rule found a sum of 0 */
 #define V_SIGNED 0x100         /* around the box, gain with its sign less than half the gain: movement, not a pre-emission */
 #define V_OLD_TARGET 0x200     /* compared with a frame after, and the target's frame was older than PRE_AGE_US */
+#define V_SPREAD 0x400         /* fewer than half of the blocks used gained a quarter of their mean: a local change, not a pre-emission */
 
 #define F_PRE 0x001u          /* a frame before the pulse was there */
 #define F_MEASURED 0x002u     /* a frame after the pulse was compared */
@@ -249,6 +250,7 @@ struct log {
     u32 box_sig[2];                 /* gain with its sign around the box (2 blocks more each side), 64-bit two's complement */
     u32 box_pos[2];                 /* the same, positive blocks only */
     u32 tgt_age_us;                 /* the target's frame before the pulse */
+    u32 box_spread;                 /* of the blocks used (box_lit - box_clipped), those that gained at least a quarter of their mean */
 };
 
 struct fs_read {       /* what is read of FS; twice, compared */
@@ -790,7 +792,7 @@ static void face(struct state *s)
 {
     struct log *g = &s->log;
     u32 columns = s->fl_columns, rows = s->fl_rows, row, col, c0 = 0, c1 = 0, r0 = 0, r1 = 0, x0, x1, max_row = 0, limit, lit_rows = 0, lo, hi;
-    u32 n_box = 0, n_lit = 0, n_clip = 0, n, why = 0, use_other, count0 = g->count0, flags = s->q_flags | (g->flags & KEEP_X);
+    u32 n_box = 0, n_lit = 0, n_clip = 0, n, n_spread = 0, why = 0, use_other, count0 = g->count0, flags = s->q_flags | (g->flags & KEEP_X);
     const u32 *pre, *fl, *ot;
     u64 d2 = 0, d1 = 0, pa = 0, fq, pos = 0;
     s64 sig = 0;
@@ -905,6 +907,18 @@ static void face(struct state *s)
         why |= V_EMPTY;
         goto out;
     }
+    /* A pre-emission lights most of a face; a change between the frames (an edge that moved, something lit in a corner)
+       gains in a few blocks: at least half of the blocks used must have gained a quarter of their mean. */
+    for (row = r0; row <= r1; row++) {
+        if (!max_row || s->face_row[row] < limit) continue;
+        for (col = c0; col <= c1; col++) {
+            u32 k = row * columns + col, p = s->pre[k], v = s->fl[k] & 0x7fffffffu, o = s->other[k] & 0x7fffffffu, dd;
+            if ((s->fl[k] >> 31) || (use_other && (s->other[k] >> 31))) continue;
+            dd = (v > p ? v - p : 0) + (use_other && o > p ? o - p : 0);
+            if ((u64)dd * 4 * n >= d2) n_spread++;
+        }
+    }
+    if (n_spread * 2 < n) why |= V_SPREAD;
     lf = log2q8((u32)(d2 >> 32), (u32)d2) - log2q8(0, n);
     la_box = log2q8((u32)(pa >> 32), (u32)pa) - log2q8(0, n);
     la_frame = log2q8(g->a_sum[1], g->a_sum[0]) - log2q8(0, g->n_all);
@@ -938,6 +952,7 @@ out:
     g->box_sig[1] = (u32)((u64)sig >> 32);
     g->box_pos[0] = (u32)pos;
     g->box_pos[1] = (u32)(pos >> 32);
+    g->box_spread = n_spread;
     g->dv_face_ev_q8 = dv_ev;
     g->dv_face_k_q8 = dv_k;
     g->dv_quarter_k_q8 = dv_qk;
@@ -1079,7 +1094,7 @@ u32 flttl(const struct ctx *c, u32 which, uptr a, uptr b)
             g->tgt_src = g->tgt_why = g->fs_faces = g->fs_face_ae = g->fs_focus = g->fs_3b2 = 0;
             g->subj_id = g->subj_used = g->subj_gated = g->subj_age_ms = g->tgt_age_us = 0;
             for (i = 0; i < 4; i++) g->tgt_box[i] = 0;
-            g->box_sig[0] = g->box_sig[1] = g->box_pos[0] = g->box_pos[1] = 0;
+            g->box_sig[0] = g->box_sig[1] = g->box_pos[0] = g->box_pos[1] = g->box_spread = 0;
             g->box_c0 = g->box_r0 = g->box_c1 = g->box_r1 = g->box_n = g->box_lit = g->box_clipped = 0;
             g->box_d[0] = g->box_d[1] = g->box_dfl[0] = g->box_dfl[1] = g->box_pre[0] = g->box_pre[1] = 0;
             g->dv_face_ev_q8 = g->dv_face_k_q8 = g->dv_quarter_k_q8 = g->dv_quarter_q8 = 0;

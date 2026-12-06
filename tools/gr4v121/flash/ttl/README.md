@@ -46,7 +46,7 @@ Only when that red-eye pre-emission fires (the other two flash modes and the man
    stored for 600 ms (or the camera cancels the picture's flash).
 
 The module keeps one allocation of about 52 KB (three frames of block values and the scratch) from the first live view
-frame with a GF-2 class flash attached. It can write an 816-byte record of each shot (struct log in `flttl.c`), followed by
+frame with a GF-2 class flash attached. It can write an 820-byte record of each shot (struct log in `flttl.c`), followed by
 the three frames' block values (pre, fl, other: 3 x 4096 words, 48 KB), to the card; GR Mod builds give it no file
 service, so nothing is written. Test builds (`flashTtlFiles` in the test options) give it the camera's file service
 (`0x537d0668`), as the probe builds of the camera rounds had.
@@ -92,7 +92,8 @@ With a box, after the quarter rule (whose calculation is unchanged):
   above and below it must be reached, else not used until the next frame is there.
 - Gain with its sign, around the box (2 blocks more on each side): at least half of the positive gain, else not used (a
   subject moving between the two frames adds about as much light at one edge as it takes at the other; a pre-emission
-  only adds). Not used either when the quarter rule found a sum of 0, or, compared with a frame after the pulse, when
+  only adds). At least half of the blocks used must have gained a quarter of their mean gain: a pre-emission lights
+  most of a face, a local change (light in one column, row or corner of the box) only a few blocks. Not used either when the quarter rule found a sum of 0, or, compared with a frame after the pulse, when
   the target's frame was more than 100 ms before the pulse.
 - Clipped blocks are left out; fewer than 4 left or more than half clipped: not used; more than a quarter: 1 EV less.
 - "Seen": the box gained at least 1/8 of the whole frame's or of the box's own level before (the lower), and at least
@@ -157,7 +158,8 @@ module after it):
   screen, a focus mode without faces, the face table, and the two reads of the snapshot disagreeing; no pre-emission
   with the face's edge moved by 0.1, 0.2 and 1 block under 0.5 to 2 % noise (X as without a target) and the real one
   under the same noise; X asked for between two frames that share the pre-emission; the pulse hook running inside
-  target(); a subject box seen for 3 s and for 9 s, read differently in two frames, off the screen, the context's word
+  target(); no pre-emission with light added in one column, row or corner of the box only (X as without a target);
+  a subject box seen for 3 s and for 9 s, read differently in two frames, off the screen, the context's word
   misaligned; the FS pointer 0; no table entry on the screen; no pre-emission in the box; too few blocks; the
   exposure changed; the frame after exposed differently; an old target with a frame after the pulse.
 - `test_arm.py` (with `armlite.py`): a built RTOS with the option, the six stubs entered as the camera enters them and the
@@ -166,13 +168,13 @@ module after it):
   the context's word 0 not one word of the counters may be read. For 1.21: the generated copy in `tools/gr4v121`.
 - `evidence.py`: re-checks the firmware facts above against the official 1.20 RTOS (the copy in `tools/gr4v121`: 1.21),
   and the layout of subject recognition's counters in its source.
-- `read_ttl.py`: reads the card files of every version (368, 636, 644, 816 bytes, and 816 with the block values: the
+- `read_ttl.py`: reads the card files of every version (368, 636, 644, 820 bytes, and 820 with the block values: the
   box's sums are then recomputed from them).
 
 ## Checks
 
     PY=python3   # with capstone, numpy, ziglang
-    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 13900 bytes
+    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 14260 bytes
     cc -O1 -DFLTTL_HOST -o host_test tools/gr4v121/flash/ttl/host_test.c -lm && ./host_test HOST_LOGS.bin
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl (and subjectAf)
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_121_RTOS.bin HOST_LOGS.bin

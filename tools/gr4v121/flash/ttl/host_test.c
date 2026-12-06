@@ -214,6 +214,7 @@ static u32 run_px(const struct ctx *c, u32 t0, const struct fshot *t, u32 rows, 
 }
 
 /* the box's Dv' by its definition, in floating point (whole-block boxes; pixel count 100) */
+static u32 ref_spread;   /* face_reference(): blocks used that gained a quarter of their mean or more */
 static double face_reference(const struct fshot *t, u32 level, u32 rows, u32 columns, int use_other, int *clipped, u32 *lit_blocks)
 {
     double row_d[64], max_row = 0, a = 0, d = 0, p = 0, dv_ev, dv_k, dv;
@@ -241,6 +242,15 @@ static double face_reference(const struct fshot *t, u32 level, u32 rows, u32 col
     }
     *clipped = nclip * 4 > nlit;
     *lit_blocks = nlit;
+    ref_spread = 0;
+    for (row = r0; row <= r1; row++) {
+        if (row_d[row] < max_row / 4) continue;
+        for (col = c0; col <= c1; col++) {
+            u32 k = row * columns + col;
+            if (px_fl[k] >= FULL || (use_other && px_ot[k] >= FULL)) continue;
+            ref_spread += (fmax(0, (double)px_fl[k] - px_pre[k]) + (use_other ? fmax(0, (double)px_ot[k] - px_pre[k]) : 0)) * 4 >= d / n;
+        }
+    }
     (void)p;
     dv_ev = (level - 52.0) / 8 + log2(1e6 / t->t_us) - t->ev - log2((d / n) / (a / (rows * columns)));
     dv_k = (level - 52.0) / 8 - 3.0 + 0.75 * log2(t->gain / 1024.0) - log2(d / n) + FACE_C_Q8 / 256.0;
@@ -483,6 +493,7 @@ int main(int argc, char **argv)
                 want = face_reference(&fdefault, written.pre_level, 64, 64, 1, &clipped, &lit);
                 CHECK(written.pulses == n + 1 && written.applied == applied && written.tgt_src == (n < 11 ? 1u : 3u) && written.path == 2);
                 CHECK(fabs(written.dv_q8 / 256.0 - want) < 0.03 && written.other_index == 1 && (n != 10 || written.box_dfl[0] < written.box_d[0]));
+                CHECK(written.box_spread == ref_spread && written.box_spread * 2 >= written.box_lit - written.box_clipped);
                 CHECK(fabs(flt(x_out) - (fdefault.x + fmax(-6, fmin(2, want - fdefault.dv)))) < 0.03);
                 printf("64x64 face shot %u (%s): source %u, Dv %.3f (plain calculation %.3f), X %.3f -> %.3f\n", n + 1,
                        n == 9 ? "backlit face" : n == 10 ? "split over two frames" : "subject box", written.tgt_src, written.dv_q8 / 256.0, want, fdefault.x, flt(x_out));
@@ -838,6 +849,26 @@ int main(int argc, char **argv)
                     run_px(&c, NEXT, &t, 64, 64);
                     CHECK(written.tgt_src == 1 && written.path == 2 && !(written.face_void & V_SIGNED));
                 }
+        }
+        /* ... no pre-emission, light added in one column, one row or one corner of the box only (a local change): as
+           without a target */
+        {
+            u32 kind, row, col;
+            for (kind = 0; kind < 3; kind++) {
+                u32 xt, xn;
+                p = A1; PAINT(p); FACE_BOX(p);
+                for (k = 0; k < MAX_BLOCKS; k++) px_fl[k] = px_ot[k] = px_pre[k];
+                for (row = p.fr0; row <= p.fr1; row++)
+                    for (col = p.fc0; col <= p.fc1; col++)
+                        if (kind == 0 ? col == p.fc1 : kind == 1 ? row == p.fr0 : row <= p.fr0 + 1 && col <= p.fc0 + 1) px_fl[row * 64 + col] += 300;
+                fs_clear();
+                xn = run_px(&c, NEXT, &t, 64, 64);
+                SELECT();
+                xt = run_px(&c, NEXT, &t, 64, 64);
+                CHECK(xt == xn && written.path != 2 && (written.face_void & (kind == 1 ? V_ROWS : V_SPREAD)));   /* one row: the other rows of the box are not reached */
+                printf("no pre-emission, light in one %s of the box: X %.3f as without a target, box not used (%03x, %u of %u blocks)\n",
+                       kind == 0 ? "column" : kind == 1 ? "row" : "corner", flt(xt), written.face_void, written.box_spread, written.box_lit - written.box_clipped);
+            }
         }
         /* ... and the quarter rule finding a sum of 0 (every row's gain under 1/64 of a block: one pixel per block here):
            not the box either */
