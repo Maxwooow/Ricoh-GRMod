@@ -270,10 +270,10 @@ diff --git a/tools/gr4v121/flash/ttl/README.md b/tools/gr4v121/flash/ttl/README.
  
  ## What the camera does by itself
  
-@@ -78,7 +79,7 @@
+@@ -133,7 +134,7 @@
  
  - `flttl.c`: the module (soft float, position independent, no data sections, no library calls), entry
-   `flttl(ctx, which, a, b)`.
+   `flttl(ctx, which, a, b)`. The context: twelve words (struct ctx), the last one subject recognition's counters or 0.
 -- `gen.py`: compiles it with zig and writes `core/src/fw/gr4v121/aspect/flttl-code.ts` (checks position independence,
 +- `gen.py`: compiles it with zig and writes `core/src/fw/gr4v120/aspect/flttl-code.ts` (checks position independence,
    no undefined symbols, the record's size).

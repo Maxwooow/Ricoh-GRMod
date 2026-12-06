@@ -44,9 +44,64 @@ Only when that red-eye pre-emission fires (the other two flash modes and the man
    with the pre-emission still arrives), and the flash's "not ready" while it recharges after the pre-emission is not
    stored for 600 ms (or the camera cancels the picture's flash).
 
-The module keeps one allocation of about 34 KB (two frames of block values) from the first live view frame with a GF-2
-class flash attached. It can write a 644-byte record of each shot (struct log in `flttl.c`) to the card; GR Mod builds
-give it no file service, so nothing is written.
+The module keeps one allocation of about 52 KB (three frames of block values and the scratch) from the first live view
+frame with a GF-2 class flash attached. It can write a 796-byte record of each shot (struct log in `flttl.c`), followed by
+the three frames' block values (pre, fl, other: 3 x 4096 words, 48 KB), to the card; GR Mod builds give it no file
+service, so nothing is written. Test builds (`flashTtlFiles` in the test options) give it the camera's file service
+(`0x537cf950`), as the probe builds of the camera rounds had.
+
+## Face and subject (version 10)
+
+**Checked on the computer only (host test, the ARM emulation of a built RTOS, the firmware facts below); not on the
+camera yet.** Without a target box everything above is as before: the host test's five scenes give the same X, levels
+and record fields (only the version, the size and the new fields differ).
+
+The target box, taken with every frame kept before the pulse (the red-eye modes), in this order:
+
+1. The camera's selected face: the AE's settings snapshot `FS = [object + 0x20]` (object: the live view exposure object
+   hook 0 gets), `FS + 0x594` {width, height, x, y} in 1/4096 of the 720 x 480 screen, used when `FS + 0x5CC` is not 0
+   and the box lies on the screen. These are the words the camera's own face-weighted metering reads (`0x5369afb0`,
+   `0x53699920`, in the same task, without a lock) [C, `evidence.py`].
+2. Else the largest valid face of its table: ten 60-byte entries from `FS + 0x144`, valid when the entry's `+ 0x38` is
+   not 0; as in the camera, none when the first entry's (`FS + 0x17C`) is 0, and none in the focus modes where the
+   camera's AE takes no face ((byte)(`FS + 0x11E` - 2) <= 1).
+3. Else the box of subject recognition (option `subjectAf`; its counters, struct pl_static at `0x55839080`, are named in
+   the context only with that option, and never read otherwise): used when the latest half-press produced a box
+   (`box_tick` not 0), the camera's AF took it (`used_id == box_id`), the network had an answer (cell not 255), the box
+   lies on the screen, and this module first saw its id at most 8 s before. Subject recognition offers its box to the AF
+   as the selected face; a selected face equal to that box is therefore judged by these rules, not as a face.
+4. Else none: the quarter rule.
+
+The snapshot is read twice (and the subject box's id and tick before and after its box) and taken only when both reads
+agree. The box goes into the record at the pulse.
+
+With a box, after the quarter rule (whose calculation is unchanged):
+
+- The box in blocks: linear over the whole screen, as the camera's own `0x537a0dd8` maps faces onto its 64 x 64 grid
+  (edges rounded outwards, at least 2 x 2 blocks).
+- Gain per block: the frame with the pre-emission (as before, the brightest frame after the pulse) plus the frame next to
+  it, when that was exposed as the frame before (the emission can span two frames: the sensor reads rows one after the
+  other). Rows count as reached when their gain is at least a quarter of the largest row's; only those rows of the box
+  are used, and less than half of the box's rows reached: not used.
+- Clipped blocks are left out; fewer than 4 left or more than half clipped: not used; more than a quarter: 1 EV less.
+- "Seen": the box gained at least 1/8 of the whole frame's or of the box's own level before (the lower), and at least
+  4 counts per pixel; else not used.
+- Two results: the formula above with r = box gain / whole frame before (`dv_face_ev`), and one without the scene Ev,
+  `Dv' = (P - 52) / 8 - Av_lv + 0.75 g - log2 F + C` (g = log2(live view gain / base gain), F the gain per pixel,
+  C = 9.50 from the indoor records, `dv_face_k`). Within 1 EV of each other the second is used, else their mean.
+- The validity tests (exposure, time, Ev, frame age) and the limits (-6 / +2 EV) are the same as for the quarter rule.
+  The quarter rule's result is in the record either way (`dv_quarter_q8`, and `dv_quarter_k_q8`, its F in the formula
+  without Ev, for comparison only).
+
+`MAIN_MIN` (a lowest main flash level, A0, when this module set X) is in the code and 0, off.
+
+Known limits, from the host test and the design: a near thing that clips in one row of the box makes that row far the
+brightest, the face's other rows fall under a quarter of it and the box is not used (the quarter rule then). The grid's
+vertical coverage of the picture (the records show about the middle 93.5 %) differs from the camera's linear mapping by
+about 2 rows at the edges [E]. Crop (35 / 50 mm) is not looked at: the 1.11 notes' crop class at `+ 0x3B2` is, in 1.20,
+the size of the spot metering window (`0x5369a300`), so the record keeps that word only [?]; whether faces and the grid
+still match in a crop is not known. The constant C and the 0.75 are from indoor shots; outdoors (gain near the base) is
+not checked [?].
 
 ## Camera rounds
 
@@ -77,23 +132,36 @@ module after it):
 ## Files
 
 - `flttl.c`: the module (soft float, position independent, no data sections, no library calls), entry
-  `flttl(ctx, which, a, b)`.
+  `flttl(ctx, which, a, b)`. The context: twelve words (struct ctx), the last one subject recognition's counters or 0.
 - `gen.py`: compiles it with zig and writes `core/src/fw/gr4v120/aspect/flttl-code.ts` (checks position independence,
   no undefined symbols, the record's size).
 - `host_test.c`: the module on the computer against a plain floating-point version, five scenes (centre lit; only a band
   of rows lit; centre clipped; no return; subject much nearer than the focus point), 16 x 16 and 64 x 64 grids, the
-  rejection cases and the frame-after case.
+  rejection cases and the frame-after case; version 10: four 16 x 16 shots with a target (selected face, face table,
+  subject box, subject box with the context's word 0), and on 64 x 64: a small backlit face with the background 4 EV
+  brighter (result within 0.05 EV), something near in front of the face, clipped blocks in the box, the box on rows not
+  reached and across their edge, the pre-emission over two frames, the subject box's rules (too old, no answer, not
+  taken by the AF, no box, the context's word 0, offered as the selected face), a face filling the frame, a box off the
+  screen, a focus mode without faces, the face table, and the two reads of the snapshot disagreeing.
 - `test_arm.py` (with `armlite.py`): a built RTOS with the option, the six stubs entered as the camera enters them and the
-  appended module run instruction by instruction; the five shots must give the host build's X, levels and records.
-- `evidence.py`: re-checks the firmware facts above against the official 1.20 RTOS.
+  appended module run instruction by instruction; the nine 16 x 16 shots must give the host build's X, levels and
+  records. The snapshot and subject recognition's counters are laid out in the emulated memory as on the camera; with
+  the context's word 0 not one word of the counters may be read. For 1.21: the generated copy in `tools/gr4v121`.
+- `evidence.py`: re-checks the firmware facts above against the official 1.20 RTOS (the copy in `tools/gr4v121`: 1.21),
+  and the layout of subject recognition's counters in its source.
+- `read_ttl.py`: reads the card files of every version (368, 636, 644, 796 bytes, and 796 with the block values: the
+  box's sums are then recomputed from them).
 
 ## Checks
 
     PY=python3   # with capstone, numpy, ziglang
-    $PY tools/gr4v120/flash/ttl/gen.py                                      # module 7140 bytes
+    $PY tools/gr4v120/flash/ttl/gen.py                                      # module 12368 bytes
     cc -O1 -DFLTTL_HOST -o host_test tools/gr4v120/flash/ttl/host_test.c -lm && ./host_test HOST_LOGS.bin
-    $PY tools/gr4v120/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl
+    $PY tools/gr4v120/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl (and subjectAf)
+    $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_121_RTOS.bin HOST_LOGS.bin
     GRIV_RTOS=OFFICIAL_120_RTOS.bin $PY tools/gr4v120/flash/ttl/evidence.py
+    GRIV_RTOS=OFFICIAL_121_RTOS.bin $PY tools/gr4v121/flash/ttl/evidence.py
+    $PY tools/gr4v120/flash/ttl/read_ttl.py FTxxxxxx.BIN ...
     npx vitest run test/flashttl.test.ts                                    # in core/: install, build, read back
 
 ## Tuning
@@ -102,3 +170,5 @@ module after it):
 - Limits: `LOWER_Q8`, `RAISE_Q8`.
 - Pre-emission: `PRE_HEADROOM` (1/8 EV steps, larger = weaker), `PRE_MIN`.
 - Clip threshold: `FULL`.
+- The box: `FACE_BIAS_Q8` (added to its result), `FACE_C_Q8`, `FACE_BETA`, `FACE_MIN_PIXEL`; how old a subject box may be,
+  `SUBJECT_US`. The lowest main flash level `MAIN_MIN` (0 = off).
