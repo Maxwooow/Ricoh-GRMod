@@ -2377,7 +2377,7 @@ new file mode 100644
 + * otherwise, and the module never reads there). Where the box shows the pre-emission the result is measured there,
 + * otherwise as before.
 + *
-+ * The module can write its record of each shot (796 bytes, struct log in flttl.c, and the three frames' block values) to
++ * The module can write its record of each shot (816 bytes, struct log in flttl.c, and the three frames' block values) to
 + * the card; a GR Mod build gives it no file service (the `file_holder` native is a stub that returns 0), so nothing is
 + * written. The record is still kept in RAM. Test builds (`TestOptions.flashTtlFiles`) hand it the camera's file service.
 + *

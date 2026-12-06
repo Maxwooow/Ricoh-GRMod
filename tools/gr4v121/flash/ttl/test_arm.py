@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Flash TTL as built into the firmware, run instruction by instruction (armlite.py): the six stubs are entered as
 the camera enters them, the appended module runs from the patched image, the camera's own functions it calls are replaced
-by Python. Same nine shots as host_test.c on the 16 x 16 grid (its five plain shots, then the four with a target box:
-the camera's selected face, its face table, subject recognition's box, and that box with the context's `subject` word
-set to 0); the record of each shot must equal the host build's, byte for byte, and X / the pre-emission level must come
+by Python. Same twelve shots as host_test.c (its five plain shots and four with a target box on the 16 x 16 grid: the
+camera's selected face, its face table, subject recognition's box, and that box with the context's `subject` word set
+to 0; then on 64 x 64 a small backlit face, the pre-emission split over the two frames after the pulse, and subject
+recognition's box); the record of each shot must equal the host build's, byte for byte, and X / the pre-emission level must come
 back as the host build returned them. The AE's settings snapshot (FS, at [object + 0x20]) and subject recognition's
 counters (struct pl_static at 0x55839080) are laid out in the emulated memory as on the camera and read by the module's
 own code; with the context's `subject` word 0 not one word of the counters may be read.
@@ -22,8 +23,8 @@ from armlite import Arm, M
 
 RTOS = open(sys.argv[1], 'rb').read()
 HOST = open(sys.argv[2], 'rb').read()
-LOG = 796
-SHOTS_N = 9
+LOG = 816
+SHOTS_N = 12
 BASE, RAM, HEAP, OBJ, STACK, STOP = 0x53000000, 0x55839000, 0x57000000, 0x58000000, 0x5a000000, 0xfffffff0
 FRAME_CALL, FRAME_AE, PULSE_CALL, PULSE = 0x5368bd10, 0x53692200, 0x53797d00, 0x53797188
 FREE_STEP_CALL, ADD_STEP, STATUS_CALL, STATUS_SET = 0x5368808c, 0x536855e4, 0x53a9ccd4, 0x53799370
@@ -32,7 +33,7 @@ word = lambda a: struct.unpack_from('<I', RTOS, a - BASE)[0]
 target = lambda a: (a + 8 + 4 * ((word(a) & 0xffffff) - (1 << 24 if word(a) & 0x800000 else 0))) & M
 FRAME_STUB, PULSE_STUB, DELAY_STUB, STATUS_STUB, X_STUB, LEVEL_STUB = (target(a) for a in (FRAME_CALL, PULSE_CALL, FREE_STEP_CALL, STATUS_CALL, X_CALL, LEVEL_CALL))
 assert X_STUB != X_FN and LEVEL_STUB != LEVEL_SET and FRAME_STUB != FRAME_AE, 'this image does not have flash TTL'
-assert len(HOST) == SHOTS_N * LOG, 'HOST_LOGS.bin is not nine logs (host_test.c of this version)'
+assert len(HOST) == SHOTS_N * LOG, 'HOST_LOGS.bin is not twelve logs (host_test.c of this version)'
 # The context: the frame stub loads it with movw r0 / movt r0 after its first two instructions.
 mov_imm = lambda w: ((w >> 4) & 0xf000) | (w & 0xfff)
 assert word(FRAME_STUB + 8) & 0xfff0f000 == 0xe3000000 and word(FRAME_STUB + 12) & 0xfff0f000 == 0xe3400000, 'frame stub: no movw / movt r0'
@@ -56,7 +57,7 @@ cpu = Arm()
 cpu.map(BASE, RTOS)
 ram = cpu.map(RAM, bytes(0x1000))
 heap = cpu.map(HEAP, bytes(0x20000))
-obj = cpu.map(OBJ, bytes(0x50000))
+obj = cpu.map(OBJ, bytes(0x60000))
 stack = cpu.map(STACK, bytes(0x10000))
 # objects (camera offsets)
 TIMER, TIMER_HOLD, FLASH, FLASH_HOLD, RECORD, AE_HOLD, FS, FILE_HOLD, VT, SET, SETTINGS_HOLD, SETTINGS, TASK, LVX, CALC, FC, OBJECT, RESULT, RAW, SNAP = (OBJ + k for k in
@@ -99,7 +100,7 @@ def h_x(c):
 cpu.hooks.update({
     ALLOC: h_alloc, TIMER_H: lambda c: c.ret(TIMER_HOLD), FLASH_H: lambda c: c.ret(FLASH_HOLD), AE_H: lambda c: c.ret(AE_HOLD),
     TICK: lambda c: c.ret((0x80000000 - state['now_us'] * 27) & M),
-    ELAPSED: lambda c: c.ret(((c.r[1] - c.r[2]) & M) // 27),
+    ELAPSED: lambda c: c.ret(66700000 if c.r[1] == c.r[2] else ((c.r[1] - c.r[2]) & M) // 27),   # as 0x5391d7ac: equal counts are a whole period
     FRAME_AE: lambda c: (state.__setitem__('ae_calls', state['ae_calls'] + 1), c.ret(0x12345678))[1],
     PULSE: lambda c: (state['pulse_calls'].append((c.r[0], c.r[1], c.r[14])), c.ret(0))[1],
     OPEN: h_open, WRITE: h_write, CLOSE: h_close, X_FN: h_x,
@@ -237,6 +238,19 @@ def pl_set(box_id, tick, used, gated, r):
     for k in range(0, 0x200, 4): put(PL + k, 0)
     put(PL + 0xa4, box_id); put(PL + 0xa8, tick); put(PL + 0xac, used); put(PL + 0x9c, gated); fs_rect(PL + 0x84, r)
 def blocks_box(c0, c1, r0, r1, n=16): return [(c1 + 1 - c0) * UI_W // n, (r1 + 1 - r0) * UI_H // n, c0 * UI_W // n, r0 * UI_H // n]
+def paint(bg, face_pre, face_gain, spill, fc0, fc1, fr0, fr1, lit0, lit1, olit0, olit1, clip):
+    """host_test.c's paint(): 64 x 64 per-pixel green of the frame before, fl and other"""
+    pre, fl, ot, i = [], [], [], 0
+    for row in range(64):
+        for col in range(64):
+            face = fr0 <= row <= fr1 and fc0 <= col <= fc1
+            v = face_pre + (row + col) % 8 if face else bg + (row * 7 + col * 3) % 16
+            if face: gain = 3500 if (i * clip) % 64 < clip else face_gain; i += 1
+            else: gain = spill
+            pre.append(v); fl.append(v + (gain if lit0 <= row < lit1 else 0)); ot.append(v + (gain if olit0 <= row < olit1 else 0))
+    return pre, fl, ot
+A1 = (150, 30, 300, 3, 28, 35, 20, 27, 0, 64, 0, 0, 0)        # host_test.c's A1: a small backlit face
+SPLIT = (150, 30, 300, 3, 28, 35, 28, 35, 0, 32, 32, 64, 0)    # the pre-emission split over fl and other
 def px_frames():
     pre, fl = [], []
     for row in range(16):
@@ -245,24 +259,29 @@ def px_frames():
             v = 40 + (row + col) % 8 if face else 200 + (row * 7 + col * 3) % 16
             pre.append(v); fl.append(v + (400 if face else 4))
     return pre, fl, list(pre)
-def fill_px(px):
+def fill_px(px, n=16):
     raw = bytearray()
-    for row in range(16):
-        raw += struct.pack('<16I', *[row * col for col in range(16)])
-        for col in range(16):
-            g = px[row * 16 + col]
+    for row in range(n):
+        raw += struct.pack(f'<{n}I', *[row * col for col in range(n)])
+        for col in range(n):
+            g = px[row * n + col]
             raw += struct.pack('<4I', 100, 100 * (256 + g // 2), 100 * (256 + g), 100 * (256 + g // 3))
     obj[RAW - OBJ:RAW - OBJ + len(raw)] = raw
 BOX, SMALL, BIG = blocks_box(6, 9, 6, 9), blocks_box(1, 2, 1, 2), blocks_box(0, 13, 0, 13)
-pre_px, fl_px, ot_px = px_frames()
-for n in range(5, 9):
+for n in range(5, 12):
+    grid = 16 if n < 9 else 64
+    cpu.wr(RESULT, grid, 2); cpu.wr(RESULT + 2, grid, 2)
+    pre_px, fl_px, ot_px = px_frames() if n < 9 else paint(*(SPLIT if n == 10 else A1))
     host = HOST[n * LOG:(n + 1) * LOG]
     host_x_out = struct.unpack_from("<I", host, 0xc4)[0] or bits(3.0)
     fs_clear(); pl_set(0, 0, 0, 0, [0, 0, 0, 0])
     if n == 5: put(SNAP + 0x5cc, 1); fs_rect(SNAP + 0x594, BOX)                    # the selected face, in use
     if n == 6:                                                                      # the face table: 60-byte entries from + 0x144, + 0x38 valid
         for i, (valid, r) in {0: (1, SMALL), 1: (1, BOX), 3: (0, BIG)}.items(): fs_rect(SNAP + 0x144 + 60 * i, r); put(SNAP + 0x144 + 60 * i + 0x38, valid)
-    if n >= 7: pl_set(5, 1234, 5, 3, BOX)
+    if 7 <= n <= 8: pl_set(5, 1234, 5, 3, BOX)
+    if n >= 9: box64 = blocks_box(28, 35, 28 if n == 10 else 20, 35 if n == 10 else 27, 64)
+    if n in (9, 10): put(SNAP + 0x5cc, 1); fs_rect(SNAP + 0x594, box64)
+    if n == 11: pl_set(6, 4321, 6, 17, box64)
     subject_word = 0 if n == 8 else PL
     cpu.wr(CTX + 44, subject_word)                                  # the test's own write into the image's context (not the module's)
     reads0 = state['pl_reads']
@@ -270,41 +289,41 @@ for n in range(5, 9):
     put(RECORD + 0x584, 1200); put(RECORD + 0x84, bits(0.526)); put(RECORD + 0x140, bits(6.0)); put(RECORD + 0x64, bits(7.0))
     put(LVX + 0xa0, 16000); put(LVX + 0x9c, 4096)
     cpu.wr(FLASH + 0x77, 1, 1); cpu.wr(FLASH + 0x84, 0, 1)
-    fill_px(pre_px)
+    fill_px(pre_px, grid)
     state['now_us'] = t0; frame()
     state['now_us'] = t0 + 16000; frame()
     state['now_us'] = t0 + 18000
     lv = level(0x40, 0xa)
     cpu.wr(FLASH + 0x6c, lv, 1); cpu.wr(FLASH + 0x84, lv - 1, 1)
     state['now_us'] = t0 + 20000; pulse()
-    fill_px(fl_px); state['now_us'] = t0 + 32000; frame()
-    fill_px(ot_px); state['now_us'] = t0 + 48000; frame()
+    fill_px(fl_px, grid); state['now_us'] = t0 + 32000; frame()
+    fill_px(ot_px, grid); state['now_us'] = t0 + 48000; frame()
     state['now_us'] = t0 + 200000
     out = x(bits(3.0))
-    fill_px(pre_px); cpu.wr(FLASH + 0x6c, 60, 1)
+    fill_px(pre_px, grid); cpu.wr(FLASH + 0x6c, 60, 1)
     state['now_us'] = t0 + 1000000; frame()
     host_cmp = host
     if FILES:
         w = state['written'][n] if len(state['written']) == n + 1 else b''
         blocks = state['blocks'][n] if len(state['blocks']) == n + 1 else b''
-        want = b''.join(struct.pack('<4096I', *([100 * v for v in px] + [0] * (4096 - 256))) for px in (pre_px, fl_px, ot_px))
+        want = b''.join(struct.pack('<4096I', *([100 * v for v in px] + [0] * (4096 - grid * grid))) for px in (pre_px, fl_px, ot_px))
         check(f'shot {n + 1}: the three frames after the record ({len(blocks)} bytes) are pre, fl and other, as the host build wrote them', blocks == want)
     else:
         rec = bytes(heap[cpu.rd(SLOT) - HEAP:cpu.rd(SLOT) - HEAP + LOG])
         w = rec if struct.unpack_from('<I', rec, 16)[0] == 0 and not state['written'] else b''
         host_cmp = host[:16] + bytes(4) + host[20:]
     src = struct.unpack_from('<I', w, 644)[0] if len(w) == LOG else None
-    what = ['selected face', 'face table', 'subject box', 'subject box, context word 0'][n - 5]
+    what = ['selected face', 'face table', 'subject box', 'subject box, context word 0', '64 x 64, backlit face', '64 x 64, pre-emission split over two frames', '64 x 64, subject box'][n - 5]
     check(f'shot {n + 1} ({what}): source {src}, level {lv}, X {struct.unpack("<f", struct.pack("<I", out))[0]:.3f} as the host build; record equals the host build\'s, byte for byte',
-          out == host_x_out and w == host_cmp and src == [1, 2, 3, 0][n - 5])
+          out == host_x_out and w == host_cmp and src == [1, 2, 3, 0, 1, 1, 3][n - 5])
     if n == 8: check('context word 0: not one word of subject recognition\'s counters read', state['pl_reads'] == reads0)
     else: check(f'shot {n + 1}: subject recognition\'s counters read ({state["pl_reads"] - reads0} reads)', state['pl_reads'] > reads0)
 cpu.wr(CTX + 44, SUBJ)
 check('all stub calls: registers r4-r11 and sp preserved, no write into the image', all_ok)
 check('operator new called once; the pointer is in the RAM slot', state['allocs'] == 1 and cpu.rd(SLOT) == HEAP)
 if FILES:
-    check('nine files: open(name, 0, &handle, 0), the record and the frames written, close each', len(state['opens']) == 9 and state['closes'] == 9 and len(state['blocks']) == 9 and
-          all(len(nm) == 15 and nm.startswith('C:\\FT') and nm.endswith('.BIN') and a == 0 and b == 0 for nm, a, b in state['opens']) and len({nm for nm, _, _ in state['opens']}) == 9)
+    check('twelve files: open(name, 0, &handle, 0), the record and the frames written, close each', len(state['opens']) == 12 and state['closes'] == 12 and len(state['blocks']) == 12 and
+          all(len(nm) == 15 and nm.startswith('C:\\FT') and nm.endswith('.BIN') and a == 0 and b == 0 for nm, a, b in state['opens']) and len({nm for nm, _, _ in state['opens']}) == 12)
 else:
     check('no file service: nothing opened, written or closed', not state['opens'] and not state['written'] and state['closes'] == 0)
 depth = SP0 - cpu.sp_min

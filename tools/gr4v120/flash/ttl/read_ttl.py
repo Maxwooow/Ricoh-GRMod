@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Read flash TTL's files (C:\\FTxxxxxx.BIN on the SD card, written by flttl.c after each pre-emission: version 10's 796-byte
+"""Read flash TTL's files (C:\\FTxxxxxx.BIN on the SD card, written by flttl.c after each pre-emission: version 10's 816-byte
 record, followed in test builds by the three frames' block values (pre, fl, other: 3 x 4096 words), or the earlier
 versions' 644, 636 and 368 bytes).
 
@@ -20,12 +20,13 @@ SOURCES = ['none', 'the camera\'s selected face', 'the largest face of the camer
 WHY = [(0x001, 'no AE snapshot'), (0x002, 'snapshot changed while read'), (0x004, 'focus mode without faces'), (0x008, 'selected face off screen'),
        (0x010, 'selected face is the subject box'), (0x020, 'no valid face on screen'), (0x040, 'subject counters misaligned'),
        (0x080, 'subject box changed while read'), (0x100, 'no subject box'), (0x200, 'subject box not taken by AF'), (0x400, 'network had no answer'),
-       (0x800, 'subject box off screen'), (0x1000, 'subject box too old')]
+       (0x800, 'subject box off screen'), (0x1000, 'subject box too old'), (0x2000, 'subject box read differently in the frame before')]
 VOID = [(0x01, 'no target'), (0x02, 'not measured'), (0x04, 'box mostly on rows the pre-emission did not reach'), (0x08, 'fewer than 4 blocks'),
-        (0x10, 'more than half clipped'), (0x20, 'a sum or gain zero'), (0x40, 'pre-emission not seen in the box'), (0x80, 'a common test failed')]
+        (0x10, 'more than half clipped'), (0x20, 'a sum or gain zero'), (0x40, 'pre-emission not seen in the box'), (0x80, 'a common test failed'),
+        (0x100, 'gain with its sign around the box too small: movement'), (0x200, 'the target\'s frame too old for the frame after')]
 V10 = ('tgt_src tgt_why bw bh bx by fs_faces fs_face_ae fs_focus fs_3b2 subj_id subj_used subj_gated subj_age_ms c0 r0 c1 r1 box_n box_lit box_clipped '
        'd_lo d_hi dfl_lo dfl_hi pre_lo pre_hi').split()
-LOG, BLOCKS = 796, 4096
+LOG, BLOCKS = 816, 4096
 KEYS = ('magic version size pulses files applied pulse_tick pulse_to_write_us flags pre_level pre_sent distance_mm columns rows count0 black blacks0 blacks1 '
         'pre_t_us pre_gain fl_t_us fl_gain base_gain pre_age_us fl_after_us frames_after n_all n_lit f_n saturated a_lo a_hi f_lo f_hi t_lo t_hi max_gain max_green '
         'ev_bits rec64_bits av_lv_bits bv_set_bits').split()
@@ -55,6 +56,8 @@ def read(path):
         o = 644 + 4 * len(V10)
         s['dv_face_ev'], s['dv_face_k'], s['dv_quarter_k'], s['dv_quarter'] = (v / 256 for v in struct.unpack_from('<4i', d, o))
         s['path'], s['face_void'], s['fl_index'], s['other_index'], s['other_t_us'], s['other_gain'], s['main_min'] = struct.unpack_from('<7I', d, o + 16)
+        sl, sh, pl, ph, s['tgt_age_us'] = struct.unpack_from('<5I', d, o + 44)
+        s['box_sig'] = struct.unpack('<q', struct.pack('<II', sl, sh))[0]; s['box_pos'] = pl | ph << 32
     if len(d) == LOG + 3 * 4 * BLOCKS:
         s['frames'] = [struct.unpack_from(f'<{BLOCKS}I', d, LOG + 4 * BLOCKS * k) for k in range(3)]
     return s
@@ -66,7 +69,8 @@ def box_sums(s):
     cols, rows = s['columns'], s['rows']
     use_other = s['other_index'] != 0xffffffff and s['other_t_us'] == s['pre_t_us']
     g = lambda a, k: max(0, (a[k] & 0x7fffffff) - pre[k])
-    row = [sum((g(fl, r * cols + c) + (g(ot, r * cols + c) if use_other else 0)) >> 6 for c in range(cols)) for r in range(rows)]
+    clip = lambda k: fl[k] >> 31 or (use_other and ot[k] >> 31)
+    row = [sum((g(fl, r * cols + c) + (g(ot, r * cols + c) if use_other else 0)) >> 6 for c in range(cols) if not clip(r * cols + c)) for r in range(rows)]
     top = max(row)
     d2 = d1 = p = lit = clipped = 0
     for r in range(s['r0'], s['r1'] + 1):
@@ -96,6 +100,8 @@ def target(s):
         if n > 0 and s['count0']:
             print(f'   box: before {p / n / s["count0"]:.1f} per pixel, the pre-emission added {d2 / n / s["count0"]:.1f} '
                   f'({d1 / n / s["count0"]:.1f} in the frame with most of it); Dv from it {s["dv_face_ev"]:+.2f} (with Ev), {s["dv_face_k"]:+.2f} (without)')
+        if s['box_pos']: print(f'   around the box: gain with its sign {s["box_sig"] / s["box_pos"]:.2f} of the gain (under 0.5: movement)')
+        print(f'   the target\'s frame {s["tgt_age_us"] / 1000:.1f} ms before the pulse')
     void = ', '.join(name for bit, name in VOID if s['face_void'] & bit)
     print(f'   used: ' + ['nothing (the camera\'s own output)', 'the quarter rule', 'the TARGET BOX'][min(s['path'], 2)] +
           f' (Dv {s["dv"]:+.2f}; quarter {s["dv_quarter"]:+.2f}, without Ev {s["dv_quarter_k"]:+.2f})' + (f'; box not used: {void}' if s['tgt_src'] and void else ''))
