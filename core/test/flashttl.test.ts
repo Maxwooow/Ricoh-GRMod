@@ -20,13 +20,14 @@ const file121 = process.env.GRMOD_GR4_121_FIRMWARE || P + 'official121.bin';
 
 // Per release: the six hooked calls (live view AE, pre-emission, free-live-view step, status store, X, output level) and
 // their targets; the natives of the context (alloc, timer holder, tick, elapsed, flash holder, AE holder, settings holder, flash mode).
-const releases: { version: string; path: string; SITES: [number, number][]; NATIVES: number[] }[] = [
+// FILES: the camera's file service holder that test builds (flashTtlFiles) put into the context's word 7.
+const releases: { version: string; path: string; SITES: [number, number][]; NATIVES: number[]; FILES: number }[] = [
   { version: '1.20', path: file120, SITES: [[0x5368b3d0, 0x536918c0], [0x53797070, 0x537964f8], [0x5368774c, 0x53684ca4], [0x53a9b70c, 0x537986e0], [0x536a5198, 0x5369ceb8], [0x536a562c, 0x536a3a04]],
-    NATIVES: [0x539084bc, 0x53919d68, 0x5391ca64, 0x5391ca74, 0x53797a30, 0x536ac0b8, 0x53750008, 0x5377ccc4] },
+    NATIVES: [0x539084bc, 0x53919d68, 0x5391ca64, 0x5391ca74, 0x53797a30, 0x536ac0b8, 0x53750008, 0x5377ccc4], FILES: 0x537cf950 },
   { version: '1.21', path: file121, SITES: [[0x5368bd10, 0x53692200], [0x53797d00, 0x53797188], [0x5368808c, 0x536855e4], [0x53a9ccd4, 0x53799370], [0x536a5ad8, 0x5369d7f8], [0x536a5f6c, 0x536a4344]],
-    NATIVES: [0x53909154, 0x5391aaa0, 0x5391d79c, 0x5391d7ac, 0x537986c0, 0x536ac9f8, 0x53750a58, 0x5377d954] },
+    NATIVES: [0x53909154, 0x5391aaa0, 0x5391d79c, 0x5391d7ac, 0x537986c0, 0x536ac9f8, 0x53750a58, 0x5377d954], FILES: 0x537d0668 },
 ];
-const MAGIC = 0x4c54464c, SLOT = 0x55839018, ZERO_FILL_END = 0x53000460;
+const MAGIC = 0x4c54464c, SLOT = 0x55839018, ZERO_FILL_END = 0x53000460, SUBJECT_COUNTERS = 0x55839080;
 
 function rtos(file: Uint8Array): Uint8Array {
   const d = new fw.Firmware(file).decoded, s = fw.sectionsOf(d).find((x) => x.name === 'RTOS')!;
@@ -38,7 +39,7 @@ const recordStart = (v: Uint8Array) => v.length - 16 - new DataView(v.buffer, v.
 const findWord = (b: Uint8Array, v: number) => { for (let i = 0; i + 4 <= b.length; i += 4) if (word(b, 0x53000000 + i) === v) return 0x53000000 + i; return -1; };
 const rgb = (v: number) => new Uint8Array(720 * 480 * 3).fill(v);
 
-for (const { version, path, SITES, NATIVES } of releases) describe.skipIf(!existsSync(path))(`flash TTL ${version}`, () => {
+for (const { version, path, SITES, NATIVES, FILES } of releases) describe.skipIf(!existsSync(path))(`flash TTL ${version}`, () => {
   const raw = existsSync(path) ? new Uint8Array(readFileSync(path)) : new Uint8Array();
   const module = Uint8Array.from(Buffer.from(FLTTL_CODE, 'base64'));
   const recipes: [string, (e: Engine) => BuildOptions][] = [
@@ -62,11 +63,13 @@ for (const { version, path, SITES, NATIVES } of releases) describe.skipIf(!exist
         expect(branchTarget(at, word(b, at)) - 0x53000000).toBeGreaterThanOrEqual(a.length);
       }
       expect(word(b, ZERO_FILL_END)).toBe(0x55839040);
-      // The context: magic, the state pointer's word, the natives; word 7 (file service) is a stub returning 0.
+      // The context: magic, the state pointer's word, the natives; word 7 (file service) is a stub returning 0; word 11
+      // (subject recognition's counters) 0 without subjectAf. Twelve words, the module after them.
       const ctx = findWord(b, MAGIC);
       expect(ctx - 0x53000000).toBeGreaterThanOrEqual(a.length);
       expect(word(b, ctx + 4)).toBe(SLOT);
       expect([2, 3, 4, 5, 6, 8, 9, 10].map((k) => word(b, ctx + 4 * k))).toEqual(NATIVES);
+      expect(word(b, ctx + 44)).toBe(0);
       const noFiles = word(b, ctx + 28);
       expect([word(b, noFiles), word(b, noFiles + 4)]).toEqual([0xe3a00000, 0xe12fff1e]); // mov r0,#0; bx lr
       const code = ctx + 0x30;
@@ -96,6 +99,27 @@ for (const { version, path, SITES, NATIVES } of releases) describe.skipIf(!exist
       if (plain) expect(summary).toMatchObject({ dateStamp: true, directFlash: true, hdrGainMap: true, adjSlots: 8, brightAuto: 'balanced', exposurePreview: true });
     }, 120000);
   }
+  it('with subjectAf the context names its counters; the test switch flashTtlFiles gives the module the camera\'s file service', async () => {
+    const e = await Engine.open(raw);
+    const module = Uint8Array.from(Buffer.from(FLTTL_CODE, 'base64'));
+    for (const files of [false, true]) {
+      const on = await e.buildFirmware([], [], [], { flashTtl: true, subjectAf: true, ...(files ? { flashTtlFiles: true } : {}) } as BuildOptions);
+      expect(Object.values(on.checks).every((v) => v === true)).toBe(true);
+      const b = rtos(on.file), ctx = findWord(b, MAGIC);
+      expect(word(b, ctx + 44)).toBe(SUBJECT_COUNTERS);
+      expect([2, 3, 4, 5, 6, 8, 9, 10].map((k) => word(b, ctx + 4 * k))).toEqual(NATIVES);
+      expect(Buffer.from(b.slice(ctx + 0x30 - 0x53000000, ctx + 0x30 - 0x53000000 + module.length)).equals(Buffer.from(module))).toBe(true);
+      const file = word(b, ctx + 28);
+      if (files) expect(file).toBe(FILES);
+      else expect([word(b, file), word(b, file + 4)]).toEqual([0xe3a00000, 0xe12fff1e]);
+      // A GR Mod build reads back as built; a test build is not one of them.
+      expect((await e.inspect(on.file)).verified).toBe(!files);
+    }
+    // Without flashTtl the switch changes nothing.
+    const a = await e.buildFirmware([], [], [], { dateStamp: true });
+    const b = await e.buildFirmware([], [], [], { dateStamp: true, flashTtlFiles: true } as BuildOptions);
+    expect(Buffer.from(a.file).equals(Buffer.from(b.file))).toBe(true);
+  }, 180000);
   it('omitted and false build the same bytes, and read back without it', async () => {
     const e = await Engine.open(raw);
     const a = await e.buildFirmware([], [], [], { dateStamp: true });
