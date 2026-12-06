@@ -270,7 +270,7 @@ diff --git a/tools/gr4v121/flash/ttl/README.md b/tools/gr4v121/flash/ttl/README.
  
  ## What the camera does by itself
  
-@@ -133,7 +134,7 @@
+@@ -143,7 +144,7 @@
  
  - `flttl.c`: the module (soft float, position independent, no data sections, no library calls), entry
    `flttl(ctx, which, a, b)`. The context: twelve words (struct ctx), the last one subject recognition's counters or 0.

@@ -46,7 +46,7 @@ Only when that red-eye pre-emission fires (the other two flash modes and the man
    stored for 600 ms (or the camera cancels the picture's flash).
 
 The module keeps one allocation of about 52 KB (three frames of block values and the scratch) from the first live view
-frame with a GF-2 class flash attached. It can write a 796-byte record of each shot (struct log in `flttl.c`), followed by
+frame with a GF-2 class flash attached. It can write an 816-byte record of each shot (struct log in `flttl.c`), followed by
 the three frames' block values (pre, fl, other: 3 x 4096 words, 48 KB), to the card; GR Mod builds give it no file
 service, so nothing is written. Test builds (`flashTtlFiles` in the test options) give it the camera's file service
 (`0x537d0668`), as the probe builds of the camera rounds had.
@@ -69,12 +69,16 @@ The target box, taken with every frame kept before the pulse (the red-eye modes)
 3. Else the box of subject recognition (option `subjectAf`; its counters, struct pl_static at `0x55839080`, are named in
    the context only with that option, and never read otherwise): used when the latest half-press produced a box
    (`box_tick` not 0), the camera's AF took it (`used_id == box_id`), the network had an answer (cell not 255), the box
-   lies on the screen, and this module first saw its id at most 8 s before. Subject recognition offers its box to the AF
-   as the selected face; a selected face equal to that box is therefore judged by these rules, not as a face.
+   lies on the screen, the frame before read the same id, tick and box (the AF task may be writing a new box under the
+   same tick), and the module has seen the id for at most 8 s: 0 when first seen, then the intervals between the frames
+   that saw it added up, a gap of more than 1 s and it is old (the camera's elapsed time of two equal counts is a whole
+   period, not 0). Subject recognition offers its box to the AF as the selected face: with a box of the latest
+   half-press taken by the AF and no face in the camera's table, the selected face is judged by these rules.
 4. Else none: the quarter rule.
 
 The snapshot is read twice (and the subject box's id and tick before and after its box) and taken only when both reads
-agree. The box goes into the record at the pulse.
+agree. The target of the last frame before the pulse goes into the record with the first frame after it, in the live
+view task (the pulse hook runs in another task, possibly while the target is being read).
 
 With a box, after the quarter rule (whose calculation is unchanged):
 
@@ -82,24 +86,30 @@ With a box, after the quarter rule (whose calculation is unchanged):
   (edges rounded outwards, at least 2 x 2 blocks).
 - Gain per block: the frame with the pre-emission (as before, the brightest frame after the pulse) plus the frame next to
   it, when that was exposed as the frame before (the emission can span two frames: the sensor reads rows one after the
-  other). Rows count as reached when their gain is at least a quarter of the largest row's; only those rows of the box
-  are used, and less than half of the box's rows reached: not used.
+  other). Rows count as reached when their gain (clipped blocks left out) is at least a quarter of the largest row's;
+  only those rows of the box are used. With both frames: less than half of the box's rows reached, not used. With only
+  the frame with the pre-emission so far (X can be asked for before the next frame comes): every row of the box and one
+  above and below it must be reached, else not used until the next frame is there.
+- Gain with its sign, around the box (2 blocks more on each side): at least half of the positive gain, else not used (a
+  subject moving between the two frames adds about as much light at one edge as it takes at the other; a pre-emission
+  only adds). Not used either when the quarter rule found a sum of 0, or, compared with a frame after the pulse, when
+  the target's frame was more than 100 ms before the pulse.
 - Clipped blocks are left out; fewer than 4 left or more than half clipped: not used; more than a quarter: 1 EV less.
 - "Seen": the box gained at least 1/8 of the whole frame's or of the box's own level before (the lower), and at least
   4 counts per pixel; else not used.
 - Two results: the formula above with r = box gain / whole frame before (`dv_face_ev`), and one without the scene Ev,
   `Dv' = (P - 52) / 8 - Av_lv + 0.75 g - log2 F + C` (g = log2(live view gain / base gain), F the gain per pixel,
-  C = 9.50 from the indoor records, `dv_face_k`). Within 1 EV of each other the second is used, else their mean.
+  C = 9.50 from the indoor records, `dv_face_k`). The second is used, plus half of their difference beyond 1 EV.
 - The validity tests (exposure, time, Ev, frame age) and the limits (-6 / +2 EV) are the same as for the quarter rule.
   The quarter rule's result is in the record either way (`dv_quarter_q8`, and `dv_quarter_k_q8`, its F in the formula
   without Ev, for comparison only).
 
 `MAIN_MIN` (a lowest main flash level, A0, when this module set X) is in the code and 0, off.
 
-Known limits, from the host test and the design: a near thing that clips in one row of the box makes that row far the
-brightest, the face's other rows fall under a quarter of it and the box is not used (the quarter rule then). The grid's
-vertical coverage of the picture (the records show about the middle 93.5 %) differs from the camera's linear mapping by
-about 2 rows at the edges [E]. Crop (35 / 50 mm) is not looked at: the 1.11 notes' crop class at `+ 0x3B2` is, in 1.20,
+Known limits: the box is mapped onto the grid linearly over the whole frame vertically, as the camera does, while the
+records show the grid covering about the middle 93.5 % of the picture: about 2 rows apart at the edges, about 1 row
+where faces usually are [E]; not corrected. Test builds write the record and the 48 KB of block values from the live
+view task's frame hook, synchronously; how long that takes on the camera is not measured. Crop (35 / 50 mm) is not looked at: the 1.11 notes' crop class at `+ 0x3B2` is, in 1.20,
 the size of the spot metering window (`0x5369ac40`), so the record keeps that word only [?]; whether faces and the grid
 still match in a crop is not known. The constant C and the 0.75 are from indoor shots; outdoors (gain near the base) is
 not checked [?].
@@ -138,25 +148,31 @@ module after it):
   no undefined symbols, the record's size).
 - `host_test.c`: the module on the computer against a plain floating-point version, five scenes (centre lit; only a band
   of rows lit; centre clipped; no return; subject much nearer than the focus point), 16 x 16 and 64 x 64 grids, the
-  rejection cases and the frame-after case; version 10: four 16 x 16 shots with a target (selected face, face table,
-  subject box, subject box with the context's word 0), and on 64 x 64: a small backlit face with the background 4 EV
+  rejection cases and the frame-after case; version 10: four 16 x 16 and three 64 x 64 shots with a target (selected
+  face, face table, subject box, subject box with the context's word 0; backlit face, pre-emission over two frames,
+  subject box), and on 64 x 64: a small backlit face with the background 4 EV
   brighter (result within 0.05 EV), something near in front of the face, clipped blocks in the box, the box on rows not
   reached and across their edge, the pre-emission over two frames, the subject box's rules (too old, no answer, not
   taken by the AF, no box, the context's word 0, offered as the selected face), a face filling the frame, a box off the
-  screen, a focus mode without faces, the face table, and the two reads of the snapshot disagreeing.
+  screen, a focus mode without faces, the face table, and the two reads of the snapshot disagreeing; no pre-emission
+  with the face's edge moved by 0.1, 0.2 and 1 block under 0.5 to 2 % noise (X as without a target) and the real one
+  under the same noise; X asked for between two frames that share the pre-emission; the pulse hook running inside
+  target(); a subject box seen for 3 s and for 9 s, read differently in two frames, off the screen, the context's word
+  misaligned; the FS pointer 0; no table entry on the screen; no pre-emission in the box; too few blocks; the
+  exposure changed; the frame after exposed differently; an old target with a frame after the pulse.
 - `test_arm.py` (with `armlite.py`): a built RTOS with the option, the six stubs entered as the camera enters them and the
-  appended module run instruction by instruction; the nine 16 x 16 shots must give the host build's X, levels and
-  records. The snapshot and subject recognition's counters are laid out in the emulated memory as on the camera; with
+  appended module run instruction by instruction; the twelve shots (16 x 16 and 64 x 64) must give the host build's
+  X, levels and records; the camera's elapsed() is emulated with its whole period for equal counts. The snapshot and subject recognition's counters are laid out in the emulated memory as on the camera; with
   the context's word 0 not one word of the counters may be read. For 1.21: the generated copy in `tools/gr4v121`.
 - `evidence.py`: re-checks the firmware facts above against the official 1.20 RTOS (the copy in `tools/gr4v121`: 1.21),
   and the layout of subject recognition's counters in its source.
-- `read_ttl.py`: reads the card files of every version (368, 636, 644, 796 bytes, and 796 with the block values: the
+- `read_ttl.py`: reads the card files of every version (368, 636, 644, 816 bytes, and 816 with the block values: the
   box's sums are then recomputed from them).
 
 ## Checks
 
     PY=python3   # with capstone, numpy, ziglang
-    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 12368 bytes
+    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 13900 bytes
     cc -O1 -DFLTTL_HOST -o host_test tools/gr4v121/flash/ttl/host_test.c -lm && ./host_test HOST_LOGS.bin
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl (and subjectAf)
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_121_RTOS.bin HOST_LOGS.bin
