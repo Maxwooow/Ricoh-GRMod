@@ -293,6 +293,7 @@ struct state {
     u32 pre[MAX_BLOCKS];
     u32 fl[MAX_BLOCKS]; /* the frame with the pre-emission: green less black, bit 31 = clipped */
     u32 other[MAX_BLOCKS]; /* the frame next to it (the emission can span two frames): the same; must follow fl (one write) */
+    u32 uni_hist[UNI_BINS + 1]; /* uniform()'s bins: here rather than on the hook's stack */
 };
 
 /* the compiler reads memory again after this (nothing kept in registers across it) */
@@ -493,9 +494,9 @@ static void take(struct state *s, const u32 *raw, u32 columns, u32 rows, u32 bla
    not clipped (or more), the frame as a whole changed.  First 1.21 round: the frames of the exposure still settling
    (shot at once after framing; the reported gain the same in one of them) 73 and 79 %, frames with a pre-emission
    27 % at most; the 8 x 8 grids of 49 earlier valid records 45 % at most.  Not judged with fewer than 64 blocks. */
-static u32 uniform(const u32 *pre, const u32 *x, u32 n, u32 count0)
+static u32 uniform(u32 *hist, const u32 *pre, const u32 *x, u32 n, u32 count0)
 {
-    u32 hist[UNI_BINS + 1], i, n_ok = 0, best = 0, lift = FACE_MIN_PIXEL * count0;
+    u32 i, n_ok = 0, best = 0, lift = FACE_MIN_PIXEL * count0;
     for (i = 0; i <= UNI_BINS; i++) hist[i] = 0;
     for (i = 0; i < n; i++) {
         u32 v = x[i] & 0x7fffffffu, p = pre[i], b;
@@ -629,7 +630,7 @@ static void measure(struct state *s, u32 flags, u32 ev_bits)
        pre-emission did not reach came out the same to 1 % while the gain differed by 2.6 to 8.6 % (first round, 4 shots). */
     dg = gain > s->pre_gain ? gain - s->pre_gain : s->pre_gain - gain;
     if (t_us != s->pre_t_us || dg > s->pre_gain >> 2) flags |= F_EXPOSURE;
-    if (uniform(s->pre, s->fl, columns * rows, g->count0)) flags |= F_EXPOSURE | F_UNIFORM;
+    if (uniform(s->uni_hist, s->pre, s->fl, columns * rows, g->count0)) flags |= F_EXPOSURE | F_UNIFORM;
     if (t_us < 2000u || t_us > 200000u) flags |= F_SHORT;
     if (!f_n || !(g->f_sum[0] | g->f_sum[1]) || !(g->a_sum[0] | g->a_sum[1])) flags |= F_EMPTY;
     else {
@@ -851,7 +852,7 @@ static void face(struct state *s)
     if (g->f_n && fq && count0 && g->fl_gain && g->base_gain)
         dv_qk = base - av + ((FACE_BETA * gq) >> 8) - (log2q8(g->f_sum[1], g->f_sum[0]) - log2q8(0, g->f_n) - lpix) + FACE_C_Q8;
     use_other = s->have_other && g->other_t_us == s->pre_t_us;
-    if (use_other && columns && rows && uniform(s->pre, s->other, columns * rows, count0)) {
+    if (use_other && columns && rows && uniform(s->uni_hist, s->pre, s->other, columns * rows, count0)) {
         /* the frame after the one with the pre-emission changed as a whole: neither way is used */
         flags = (flags | F_OTHER_UNIFORM) & ~F_VALID;
         why = V_INVALID;

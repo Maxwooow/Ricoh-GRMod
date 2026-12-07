@@ -218,7 +218,7 @@ module after it):
 ## Checks
 
     PY=python3   # with capstone, numpy, ziglang
-    $PY tools/gr4v120/flash/ttl/gen.py                                      # module 16408 bytes
+    $PY tools/gr4v120/flash/ttl/gen.py                                      # module 16372 bytes
     cc -O1 -DFLTTL_HOST -o host_test tools/gr4v120/flash/ttl/host_test.c -lm && ./host_test HOST_LOGS.bin
     $PY tools/gr4v120/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl (and subjectAf)
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_121_RTOS.bin HOST_LOGS.bin
