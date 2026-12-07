@@ -1344,7 +1344,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   const adjTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
   if (shift) installShiftFn(patch, shift);
   // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
-  if (features.movieSr) installMovieSr(patch, shift);
+  // With the movie AF as well, Movie SR keeps Sensor Shift alone (FHD and 4K).
+  if (features.movieSr) installMovieSr(patch, shift, { sensorOnly: !!features.videoAf });
   if (features.movie4k) installMovie4k(patch, { phaseAf: !!features.videoAf });
   // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
   if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});

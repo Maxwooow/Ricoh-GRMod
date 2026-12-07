@@ -62,6 +62,10 @@
  * Movie SR switched on while a live view without the margin runs (an Fn button's Shake Reduction, or Electronic
  * chosen without a new set-up): its window has no margin to move in until the next set-up, so 0x13 is on meanwhile
  * (the sensor shift stands in). The state is built again when a set-up changes the margin, so that 0x13 follows.
+ *
+ * With the movie AF in the build (`sensorOnly`) the list has one row, Sensor Shift, in FHD and 4K: Electronic's margin cuts the
+ * AF's phase data (5 blocks instead of 15; a 4K clip never locked) and Off has nothing over Sensor Shift. Whatever was set
+ * before (or Movie SR switched on by an Fn button) counts as Sensor Shift: no margin, 0x13 on, the icon of Sensor Shift.
  */
 import { FirmwareError } from '../../types';
 import { assembleWords, branchTarget, branchWord, movImmediate, movWord } from './arm';
@@ -181,7 +185,8 @@ export function installMovieSrAssets(patch: Patch, iconbin: Uint8Array): Uint8Ar
  * Before any addition that copies the list table is fine, and after: the record is changed where
  * the table is.
  */
-export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
+export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: { sensorOnly?: boolean } = {}): void {
+  const only = !!options.sensorOnly;
   const BYTE = `movw r3, #${lo(MOVIE_BYTE)}; movt r3, #${hi(MOVIE_BYTE)}`;
   const LIVE = `movw ip, #${lo(SETTINGS + MOVIE_SR_LIVE)}; movt ip, #${hi(SETTINGS + MOVIE_SR_LIVE)}; ldrb ip, [ip]`;
   // --- What this relies on.
@@ -217,8 +222,12 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
   expectWord(patch, SR_SET + 0x2c, branchWord(SR_SET + 0x2c, MOVIE_SR_SET));
 
   // --- The list: Off, Sensor Shift, Electronic (this = r0; draw: item = r1, row = r2; set, current: row = r1).
-  const count = patch.append((at) => assembleWords('mov r0, #3; bx lr', at), 16);
-  const draw = patch.append((at) => assembleWords(
+  const count = patch.append((at) => assembleWords(`mov r0, #${only ? 1 : 3}; bx lr`, at), 16);
+  const draw = only ? patch.append((at) => assembleWords(
+    `cmp r2, #0; bxne lr
+     mov r0, r1
+     movw r1, #${ICON_SR_ON}; movw r2, #${MOVIESR_TEXT_IDS.sensor}
+     b #${LIST_SET_ITEM}`, at), 16) : patch.append((at) => assembleWords(
     `cmp r2, #2; bxhi lr
      mov r0, r1
      movw r1, #${ICON_SR_OFF}; movw r3, #${TEXT_OFF}
@@ -228,10 +237,11 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
      mov r2, r3
      b #${LIST_SET_ITEM}`, at), 16);
   // set: the bit, then Movie SR through the camera's own setter (its property goes to the camera side), then the state for the unit.
+  // (Sensor Shift only: its one row is Sensor Shift.)
   const set = patch.append((at) => assembleWords(
-    `cmp r1, #2; bxhi lr
+    `cmp r1, #${only ? 0 : 2}; bxhi lr
      push {r4, lr}
-     mov r4, r1
+     mov r4, r1${only ? '; mov r4, #1' : ''}
      ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_SENSOR_SR_BIT}
      cmp r4, #1; orreq ip, ip, #${MOVIE_SENSOR_SR_BIT}
      strb ip, [r3]
@@ -247,16 +257,19 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
   const MODE = `${LIVE}; cmp ip, #0; movne r0, #2; bne have
      ${BYTE}; ldrb r0, [r3]; and r0, r0, #${MOVIE_SENSOR_SR_BIT}
      have:`;
-  const current = patch.append((at) => assembleWords(
-    `${MODE} cmp r0, r1; moveq r0, #1; movne r0, #0; bx lr`, at), 16);
+  const current = patch.append((at) => assembleWords(only
+    ? 'cmp r1, #0; moveq r0, #1; movne r0, #0; bx lr'
+    : `${MODE} cmp r0, r1; moveq r0, #1; movne r0, #0; bx lr`, at), 16);
   patch.setWord(record + 0x0c, count, 'movie shake reduction: three rows');
-  patch.setWord(record + 0x14, draw, 'movie shake reduction: Off, Sensor Shift, Electronic');
+  patch.setWord(record + 0x14, draw, only ? 'movie shake reduction: Sensor Shift only (movie AF)' : 'movie shake reduction: Off, Sensor Shift, Electronic');
   patch.setWord(record + 0x24, set, 'movie shake reduction: the row chosen');
   patch.setWord(record + 0x2c, current, 'movie shake reduction: the row current');
 
   // --- The icon of the setting: (resources + 4, Movie SR, variant).
-  const icon = patch.append((at) => assembleWords(
-    `cmp r2, #0; bne native
+  const icon = patch.append((at) => assembleWords(only
+    ? `cmp r2, #0; bne #${ICON_OF}
+     movw r0, #${ICON_SR_ON}; bx lr`
+    : `cmp r2, #0; bne native
      cmp r1, #0; movwne r0, #${MOVIESR_ICON_ID}; bxne lr
      ${BYTE}; ldrb r3, [r3]; tst r3, #${MOVIE_SENSOR_SR_BIT}
      movwne r0, #${ICON_SR_ON}; bxne lr
@@ -274,8 +287,12 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
      cmp r0, #0
      pop {r0, r1, r2, r3, ip, lr}
      movne r2, #0` : '';
-  const state = patch.append((at) => assembleWords(
-    `${BYTE}; ldrb r2, [r3]; and r2, r2, #${MOVIE_SENSOR_SR_BIT}
+  // (Sensor Shift only: on, unless the sensor is held.)
+  const state = patch.append((at) => assembleWords(only
+    ? `mov r2, #1
+     ${held}
+     bx lr`
+    : `${BYTE}; ldrb r2, [r3]; and r2, r2, #${MOVIE_SENSOR_SR_BIT}
      cmp r6, #0; beq have
      movw ip, #${lo(MOVIESR_LATCH)}; movt ip, #${hi(MOVIESR_LATCH)}; ldrb r2, [ip]; and r2, r2, #1
      have:
@@ -295,8 +312,8 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
   const LATCH = `movw r3, #${lo(MOVIESR_LATCH)}; movt r3, #${hi(MOVIESR_LATCH)}`;
   const setup = patch.append((at) => assembleWords(
     `push {r0, r1, r2, r3, ip, lr}
-     ldr r0, [r4, #0x3bc]; bl #${CAMERA_MOVIE_SR}
-     cmp r0, #0; moveq r1, #1; movne r1, #0
+     ${only ? 'mov r1, #1' : `ldr r0, [r4, #0x3bc]; bl #${CAMERA_MOVIE_SR}
+     cmp r0, #0; moveq r1, #1; movne r1, #0`}
      ${LATCH}; ldrb r2, [r3]; strb r1, [r3]
      eor r0, r1, #1; str r0, [sp, #0xc]
      cmp r1, r2; beq same
@@ -308,7 +325,7 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
     `${LATCH}; ldrb r3, [r3]
      eor r3, r3, #1
      bx lr`, at), 16);
-  patch.setWord(MARGIN_SETUP, branchWord(MARGIN_SETUP, setup, 14, true), 'movie shake reduction: the margin with Electronic only');
+  patch.setWord(MARGIN_SETUP, branchWord(MARGIN_SETUP, setup, 14, true), only ? 'movie shake reduction: no margin (Sensor Shift only)' : 'movie shake reduction: the margin with Electronic only');
   patch.setWord(MARGIN_UPDATE, branchWord(MARGIN_UPDATE, update, 14, true), 'movie shake reduction: the margin as decided at set-up');
 
   // --- The copies of the state for the unit (to = r0, from = r1, bytes = r2): 0x13 held at 0 while a change of still /
