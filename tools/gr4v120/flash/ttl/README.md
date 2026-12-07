@@ -18,7 +18,7 @@ in the firmware but the command that starts it (0x61C40807) is never sent in 1.2
 ## What this adds
 
 In the camera's menus those two modes are named after the same mode without red-eye reduction, with "TTL":
-"Flash On TTL" and "Slow-speed Sync TTL" ("强制闪光 TTL", "低速同步 TTL"; `viewmenu.ts`).
+"Flash On TTL" and "Slow-speed Sync TTL" (in Chinese "强制 TTL 闪光", "低速同步 TTL 闪光"; `viewmenu.ts`).
 
 Only when that red-eye pre-emission fires (the other two flash modes and the manual output are not touched):
 

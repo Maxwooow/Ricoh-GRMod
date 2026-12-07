@@ -27,7 +27,8 @@
  *  - Flash TTL (`flttl.ts`): texts 135 and 137, the Flash Modes "Flash On+Red-eye" and "Slow
  *    Sync+Red-eye" (menus, ADJ lever, Fn list), become the name of the same mode without red-eye
  *    reduction in the same language (texts 134 "Flash On" and 136 "Slow-speed Sync") and " TTL":
- *    "Flash On TTL", "Slow-speed Sync TTL", "强制闪光 TTL", "低速同步 TTL". 134 and 136 stay.
+ *    "Flash On TTL", "Slow-speed Sync TTL"; in Chinese "TTL" goes before the word flash: "强制 TTL 闪光",
+ *    "低速同步 TTL 闪光" (Traditional "強制 TTL 閃光", "低速同步 TTL 閃光"). 134 and 136 stay.
  */
 import { FirmwareError } from '../../types';
 import { assembleWords, branchWord, movImmediate, movWord } from './arm';
@@ -501,8 +502,17 @@ function readText(patch: Patch, descriptor: number): string {
 
 /**
  * The names of the Flash Modes flash TTL meters: in every language the name of the same mode without red-eye
- * reduction (134, 136) and " TTL" ("Flash On TTL", "Slow-speed Sync TTL"). 134 and 136 stay as they are.
+ * reduction (134, 136) and " TTL" ("Flash On TTL", "Slow-speed Sync TTL"); in the two Chinese rows "TTL" goes before
+ * the word flash (ttlName). 134 and 136 stay as they are.
  */
+export function ttlName(row: number, base: string): string {
+  const flash = CHINESE_FLASH[row];
+  if (flash === undefined) return `${base} TTL`;
+  // "强制闪光" -> "强制 TTL 闪光", "低速同步" -> "低速同步 TTL 闪光"
+  return `${base.endsWith(flash) ? base.slice(0, -flash.length) : base} TTL ${flash}`;
+}
+/** The program's language rows in Chinese (18 Traditional, 19 Simplified) and their word for flash. */
+const CHINESE_FLASH: Record<number, string> = { 18: '閃光', 19: '闪光' };
 export function installTtlFlashNames(patch: Patch): void {
   // Row 1 of the program's language rows is English.
   const english = [...TTL_FLASH_TEXTS, ...TTL_FLASH_BASE_TEXTS].map((id) => readText(patch, patch.word(patch.word(TEXT_CATALOG + 4) + id * 4)));
@@ -515,7 +525,7 @@ export function installTtlFlashNames(patch: Patch): void {
       if (old === 0 || base === 0) fail('unexpected-layout', 'flash mode text is missing');
       const text = readText(patch, base);
       if (text.length === 0) fail('unexpected-layout', 'flash mode text is empty');
-      const encoded = utf16z(`${text} TTL`);
+      const encoded = utf16z(ttlName(l, text));
       if (encoded.length / 2 >= 256) fail('internal', 'flash mode text too long');
       const address = patch.append(encoded, 4);
       const descriptor = patch.append(concat([Uint8Array.from([encoded.length / 2, 1, 0, 0]), u32le([address])]), 4);
