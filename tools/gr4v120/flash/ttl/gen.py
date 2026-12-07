@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Compile flttl.c for the camera (ARMv7-A, ARM mode, soft float) and write core/src/fw/gr4v120/aspect/flttl-code.ts.
 Checks: identical when linked at two addresses (position independent), no .data / .bss / .rodata / .got, no undefined symbol
-(no library calls), entry `flttl` at offset 0.  Needs `python -m ziglang`; the ELF is read here."""
+(no library calls), entry `flttl` at offset 0; the order of the two stores hook 4 reads (store_order()).  Needs
+`python -m ziglang` and capstone; the ELF is read here."""
 import base64, hashlib, os, struct, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -11,7 +12,7 @@ OUT = ROOT / 'core' / 'src' / 'fw' / 'gr4v120' / 'aspect'
 Z = [sys.executable, '-m', 'ziglang']
 FLAGS = ['-target', 'arm-freestanding-eabi', '-mcpu=cortex_a7', '-marm', '-mfloat-abi=soft', '-O2', '-fomit-frame-pointer', '-ffreestanding', '-fno-builtin',
          '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-nostdlib', '-fropi', '-frwpi', '-fno-jump-tables', '-Wall', '-Wextra', '-Werror']
-LOG_BYTES = 644
+LOG_BYTES = 852
 
 
 def run(cmd):
@@ -56,8 +57,34 @@ def build():
         return outs[0] + b'\0' * (-len(outs[0]) % 4)
 
 
+FLAGS_OFF, DV_OFF = 0x20, 0xb4   # struct log: flags, dv_q8 (flttl.c asserts these offsets)
+
+
+def store_order(code):
+    """face() stores Dv' and the flags around a dmb: valid, Dv' then the flags; not valid, the flags then Dv'. Every dmb of
+    the module must sit between such a pair (no other store of either between), and both orders must be there."""
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
+    ins = [(i.mnemonic, i.op_str) for i in Cs(CS_ARCH_ARM, CS_MODE_ARM).disasm(code, 0)]
+    def which(k):
+        m, o = ins[k]
+        if m != 'str': return None
+        return 'flags' if o.endswith(f', #{FLAGS_OFF:#x}]') else 'dv' if o.endswith(f', #{DV_OFF:#x}]') else None
+    def near(k, step):
+        for j in range(k + step, k + step * 13, step):   # 12 instructions: the masks of the flags take movw / movt pairs
+            if not 0 <= j < len(ins) or ins[j][0] in ('dmb', 'b', 'bx', 'pop'): return None
+            if which(j): return which(j)
+        return None
+    pairs = []
+    for k, (m, _) in enumerate(ins):
+        if m == 'dmb': pairs.append((near(k, -1), near(k, 1)))
+    if not pairs or any(p not in (('dv', 'flags'), (None, 'flags'), ('flags', 'dv')) for p in pairs) or ('dv', 'flags') not in pairs or ('flags', 'dv') not in pairs:
+        sys.exit(f'store order around the dmb not as written: {pairs}')
+    return len(pairs)
+
+
 def main():
     code = build()
+    barriers = store_order(code)
     src = hashlib.sha256((HERE / 'flttl.c').read_bytes()).hexdigest()
     (OUT / 'flttl-code.ts').write_text(
         '// SPDX-License-Identifier: GPL-2.0-only\n'
@@ -67,7 +94,7 @@ def main():
         f"export const FLTTL_CODE = '{base64.b64encode(code).decode()}';\n"
         f'export const FLTTL_CODE_LENGTH = {len(code)};\n'
         f'export const FLTTL_LOG_BYTES = {LOG_BYTES};\n')
-    print(f'module {len(code)} bytes')
+    print(f'module {len(code)} bytes; {barriers} barriers, stores of Dv\' and the flags in order')
 
 
 if __name__ == '__main__':

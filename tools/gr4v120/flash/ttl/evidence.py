@@ -156,5 +156,82 @@ check('per block: word 0 = pixel count (multiplies the black level), words 1..3 
       ins(0x5391fca8) == [('ldr', 'r2, [sl, r4, lsl #2]')] and ins(0x5391fcb0) == [('ldr', 'r6, [r5, #8]')] and ins(0x5391fcb4) == [('mul', 'r0, r0, r2')]
       and ins(0x5391f270) == [('ldrh', 'r3, [r5, #0x10]')] and ins(0x5391f274) == [('ldrh', 'r1, [r5, #0x12]')])
 
+# --- version 10, face first: the AE's settings snapshot FS = [object + 0x20] and its faces (flttl.c, target())
+from pathlib import Path
+mdd = Cs(CS_ARCH_ARM, CS_MODE_ARM)
+mdd.detail = True
+
+
+def untouched(reg, lo, hi):
+    """No instruction in [lo, hi) writes `reg`, other than a return that restores it with pc (calls keep it: r4..r11 are
+    callee-saved)."""
+    for i in mdd.disasm(b[lo - B:hi - B], lo):
+        written = [i.reg_name(r) for r in i.regs_access()[1]]
+        if reg in written and 'pc' not in written: return False
+    return True
+
+
+AE_FRAME, AE_BODY, FACE_AE, ONE_FACE = 0x536918c0, 0x53690ee8, 0x5369afb0, 0x53699920
+GET_FOCUS, GET_SEL_ON, GET_FIRST_VALID, GET_LAST, GET_TABLE, COPY_SEL, GET_FACE_AE, GET_3B2 = (
+    0x536a77d4, 0x536a7c08, 0x536a7c28, 0x536a7c30, 0x536a7c20, 0x536a7bc0, 0x536a78c4, 0x536a7964)
+SPOT, TO_GRID = 0x5369a300, 0x537a0dd8
+bl = lambda t: ('bl', f'#{t:#x}')
+check('hook 0 hands the module the object the live view AE gets: r0 = [r4 + 0x34] for 0x536918c0 (0x5368b3cc / 0x5368b3d0)',
+      ins(0x5368b3d0 - 4, 2) == [('ldr', 'r0, [r4, #0x34]'), bl(AE_FRAME)])
+check('0x536918c0 keeps that object in sb and passes it on to 0x53690ee8 as r0 (both calls; sb not written between)',
+      ins(AE_FRAME + 0x30) == [('mov', 'sb, r0')] and ins(AE_FRAME + 0x3f8, 3) == [('mov', 'r0, sb'), ('mov', 'r1, r4'), bl(AE_BODY)]
+      and ins(AE_FRAME + 0x664, 3) == [('mov', 'r0, sb'), ('mov', 'r1, r4'), bl(AE_BODY)] and untouched('sb', AE_FRAME + 0x34, AE_FRAME + 0x670))
+check('0x53690ee8: r5 = the object, r8 = r5 + 0x14, then 0x5369afb0(r8): the face-weighted metering gets object + 0x14',
+      ins(AE_BODY + 0x30) == [('mov', 'r5, r0')] and ins(AE_BODY + 0x104) == [('add', 'r8, r5, #0x14')] and ins(AE_BODY + 0x14c) == [('mov', 'r0, r8')]
+      and ins(AE_BODY + 0x154) == [bl(FACE_AE)] and untouched('r5', AE_BODY + 0x34, AE_BODY + 0x154) and untouched('r8', AE_BODY + 0x108, AE_BODY + 0x14c))
+check('0x5369afb0 reads FS = [its r0 + 0xC] = [object + 0x20] before each accessor; no faces when (byte)(FS + 0x11E - 2) <= 1',
+      ins(FACE_AE + 0x18) == [('mov', 'r6, r0')] and ins(FACE_AE + 0x30) == [('ldr', 'r0, [r6, #0xc]')] and ins(FACE_AE + 0x38) == [bl(GET_FOCUS)]
+      and ins(FACE_AE + 0x3c, 4) == [('sub', 'r0, r0, #2'), ('uxtb', 'r0, r0'), ('cmp', 'r0, #1'), ('bls', f'#{FACE_AE + 0xd4:#x}')])
+check('... then the selected face when FS + 0x5CC is not 0 (copied from FS + 0x594), else the table when FS + 0x17C is not 0, entries 0..9',
+      ins(FACE_AE + 0x4c, 9) == [('ldr', 'r0, [r6, #0xc]'), bl(GET_SEL_ON), ('mov', 'r4, r0'), ('ldr', 'r0, [r6, #0xc]'), bl(GET_FIRST_VALID),
+                                 ('cmp', 'r4, #0'), ('bne', f'#{FACE_AE + 0x148:#x}'), ('cmp', 'r0, #0'), ('beq', f'#{FACE_AE + 0xf8:#x}')]
+      and ins(FACE_AE + 0x74) == [bl(GET_LAST)] and ins(FACE_AE + 0x94) == [bl(ONE_FACE)]
+      and ins(FACE_AE + 0x148) == [('ldr', 'r0, [r6, #0xc]')] and ins(FACE_AE + 0x190) == [bl(COPY_SEL)])
+check('FS accessors: + 0x11E u16, + 0x5CC, + 0x17C, last index 9, table + 0x144, + 0x39C byte, + 0x3B2 u16',
+      ins(GET_FOCUS, 3) == [('movw', 'r3, #0x11e'), ('ldrh', 'r0, [r0, r3]'), ('bx', 'lr')] and ins(GET_SEL_ON, 2) == [('ldr', 'r0, [r0, #0x5cc]'), ('bx', 'lr')]
+      and ins(GET_FIRST_VALID, 2) == [('ldr', 'r0, [r0, #0x17c]'), ('bx', 'lr')] and ins(GET_LAST, 2) == [('mov', 'r0, #9'), ('bx', 'lr')]
+      and ins(GET_TABLE, 2) == [('add', 'r0, r0, #0x144'), ('bx', 'lr')] and ins(GET_FACE_AE, 2) == [('ldrb', 'r0, [r0, #0x39c]'), ('bx', 'lr')]
+      and ins(GET_3B2, 3) == [('movw', 'r3, #0x3b2'), ('ldrh', 'r0, [r0, r3]'), ('bx', 'lr')])
+check('the selected face is the 60 bytes from FS + 0x594 (3 x 16 + 12 copied)',
+      ins(COPY_SEL, 2) == [('add', 'ip, r0, #0x590'), ('add', 'ip, ip, #4')]
+      and [m for m, _ in ins(COPY_SEL + 0x10, 8)] == ['ldm', 'stm', 'ldm', 'stm', 'ldm', 'stm', 'ldm', 'stm'] and ins(COPY_SEL + 0x28) == [('ldm', 'ip, {r0, r1, r2}')])
+check('one face (0x53699920): entry i at FS + 0x144 + 60 i, used when its + 0x38 is not 0, {width, height, x, y} mapped onto the grid by '
+      '0x537a0dd8 against the 720 x 480 screen in 1/4096',
+      ins(ONE_FACE + 0x2c) == [('ldr', 'r0, [r0, #0xc]')] and ins(ONE_FACE + 0x38) == [bl(GET_TABLE)]
+      and ins(ONE_FACE + 0x58) == [('mov', 'r1, #0x2d0000')] and ins(ONE_FACE + 0x78) == [('mov', 'r2, #0x1e0000')]
+      and ins(ONE_FACE + 0xb0) == [('mov', 'r1, r6')] and ins(ONE_FACE + 0xb8, 3) == [bl(TO_GRID), ('ldr', 'r3, [r6, #0x38]'), ('cmp', 'r3, #0')]
+      and ins(ONE_FACE + 0x258, 3) == [('sub', 'r3, r4, #1'), ('mov', 'r8, #0x3c'), ('mul', 'r8, r8, r3')]
+      and ins(ONE_FACE + 0x278) == [('add', 'r1, r1, #0x3c')] and ins(ONE_FACE + 0x280) == [('ldr', 'r3, [r6, #0x74]')])
+mov_imm = lambda x: ((x >> 4) & 0xf000) | (x & 0xfff)
+grid = [mov_imm(w(ONE_FACE + 0x3c + 4 * k)) | mov_imm(w(ONE_FACE + 0x44 + 4 * k)) << 16 for k in (0, 1)]
+check('... onto the 64 x 64 grid (the words its movw / movt pairs point at)',
+      [m for m, _ in ins(ONE_FACE + 0x3c, 4)] == ['movw', 'movw', 'movt', 'movt'] and [w(a) for a in grid] == [64, 64], str([hex(a) for a in grid]))
+check('FS + 0x3B2 sizes the spot metering window (0x5369a300: 1 / 2 / else 4 blocks around the centre), not a crop margin: record only',
+      ins(SPOT + 0x20, 2) == [bl(GET_3B2), ('cmp', 'r0, #1')] and ins(SPOT + 0x44) == [('cmp', 'r0, #2')]
+      and ins(SPOT + 0x60, 4) == [('subeq', 'r0, r5, #2'), ('subeq', 'r8, lr, #2'), ('subne', 'r0, r5, #4'), ('subne', 'r8, lr, #4')])
+# subject recognition's counters (GR Mod's own module, not the camera's): the words flttl.c reads
+src = (Path(__file__).resolve().parents[2] / 'afplain' / 'runtime' / 'runtime.c').read_text()
+body = src[src.index('struct pl_static {'):]
+body = body[body.index('{') + 1:body.index('};')]
+names = []
+for line in body.split('\n'):
+    line = line.split('/*')[0]
+    for decl in line.split(';'):
+        decl = decl.strip()
+        if not decl: continue
+        assert decl.split()[0].replace('volatile', '').strip() in ('uint32_t', 'int32_t') or decl.startswith(('volatile uint32_t', 'uint32_t', 'int32_t')), decl
+        for v in decl.replace('volatile', '').split(None, 1)[1].split(','):
+            v = v.strip()
+            names += [v.split('[')[0]] * (int(v.split('[')[1].rstrip(']')) if '[' in v else 1)
+off = {n: 4 * names.index(n) for n in set(names)}
+check('struct pl_static (afplain/runtime/runtime.c, all 32-bit words): roi + 0x84, gated + 0x9C, box_id + 0xA4, box_tick + 0xA8, used_id + 0xAC; '
+      'at 0x55839080', [off['roi'], off['gated'], off['box_id'], off['box_tick'], off['used_id']] == [0x84, 0x9c, 0xa4, 0xa8, 0xac]
+      and 4 * len(names) <= 0x200 and '0x55839080' in src, str({k: hex(off[k]) for k in ('roi', 'gated', 'box_id', 'box_tick', 'used_id')}))
+
 print('ALL PASS' if ok else 'SOME CHECKS FAILED')
 sys.exit(0 if ok else 1)

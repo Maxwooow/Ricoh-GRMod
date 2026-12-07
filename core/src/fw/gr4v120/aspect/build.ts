@@ -271,6 +271,8 @@ export interface TestOptions {
   exposurePreviewOff?: boolean;
   /** The focus distance while autofocusing: the distance scale and a number (see `afdist.ts`). */
   afDistance?: boolean;
+  /** Flash TTL: the module writes its record of each shot to the card (the camera's file service; see `flttl.ts`). */
+  flashTtlFiles?: boolean;
 }
 
 /** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -1364,7 +1366,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (features.flashTtl) {
     // Its state pointer is the second of the HDR test counters (FLTTL_SLOT): one or the other.
     if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'flash TTL cannot be built together with the HDR diagnostics (same RAM word)');
-    installFlashTtl(patch);
+    installFlashTtl(patch, { subject: !!features.subjectAf, files: !!test.flashTtlFiles });
     installTtlFlashNames(patch);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.

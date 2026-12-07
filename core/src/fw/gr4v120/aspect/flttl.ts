@@ -29,8 +29,15 @@
  * start-up once the start-up zero fill reaches 0x55839040). `build.ts` refuses this option together with those test
  * counters.
  *
- * The module can write its record of each shot (644 bytes, struct log in flttl.c) to the card; this build gives it no file
- * service (the `file_holder` native is a stub that returns 0), so nothing is written. The record is still kept in RAM.
+ * Face first (version 10 of the module): before the pulse the module also takes a target box, the camera's selected face or
+ * the largest face of its face table (from the AE's settings snapshot it is handed with the live view exposure object),
+ * else the box of subject recognition (option subjectAf: the context's last word is then its counters' address, 0
+ * otherwise, and the module never reads there). Where the box shows the pre-emission the result is measured there,
+ * otherwise as before.
+ *
+ * The module can write its record of each shot (852 bytes, struct log in flttl.c, and the three frames' block values) to
+ * the card; a GR Mod build gives it no file service (the `file_holder` native is a stub that returns 0), so nothing is
+ * written. The record is still kept in RAM. Test builds (`TestOptions.flashTtlFiles`) hand it the camera's file service.
  *
  * GR IV 1.20 and 1.21 (not 1.11). 1.21 runs this through its address table: the hooked calls, their targets and the code
  * around them are the same there, moved, with only branches and movw/movt address constants relocated; the struct offsets the
@@ -73,6 +80,10 @@ function places() {
     aeHolder: adr(0x536ac0b8),
     settingsHolder: adr(0x53750008),
     flashMode: adr(0x5377ccc4),
+    /** Test builds: the camera's file service holder (+ 0x14: the file service), as the probe builds of the camera rounds had. */
+    fileService: adr(0x537cf950),
+    /** Subject recognition's counters (struct pl_static, `subjectaf.ts`); only with that option. */
+    subjectState: adr(0x55839080),
   };
 }
 
@@ -110,8 +121,15 @@ export function flashTtlSites(): number[] {
   return [a.frameCall, a.pulseCall, a.freeStepCall, a.statusCall, a.xCall, a.levelCall];
 }
 
+export interface FlashTtlOptions {
+  /** Subject recognition (option subjectAf) is built in: the module may read its counters. */
+  subject?: boolean;
+  /** Test builds only: the module writes its records to the card (the camera's file service in the context). */
+  files?: boolean;
+}
+
 /** Pre-flash metering for a GF-2 class flash (option flashTtl). */
-export function installFlashTtl(p: Patch): FlashTtlLayout {
+export function installFlashTtl(p: Patch, options: FlashTtlOptions = {}): FlashTtlLayout {
   const a = places();
   expectWord(p, a.frameCall - 4, 0xe5940034); // ldr r0, [r4, #0x34]
   callTo(p, a.frameCall, a.frameAe, 'live view AE call');
@@ -134,8 +152,10 @@ export function installFlashTtl(p: Patch): FlashTtlLayout {
   callTo(p, a.levelCall, a.levelSet, 'output level setter call');
   extendZeroFill(p);
   const module = flashTtlModule();
-  // ctx word 7 (`file_holder`) is set below to a stub that returns 0: no file service, the record stays in RAM.
-  const ctx = p.append(u32le([FLTTL_MAGIC, a.slot, a.alloc, a.timerHolder, a.tick, a.elapsed, a.flashHolder, 0, a.aeHolder, a.settingsHolder, a.flashMode]), 16);
+  // ctx word 7 (`file_holder`) is set below: a stub that returns 0 (no file service, the record stays in RAM), or in test
+  // builds the camera's file service holder. Word 11: subject recognition's counters, 0 without that option.
+  const ctx = p.append(u32le([FLTTL_MAGIC, a.slot, a.alloc, a.timerHolder, a.tick, a.elapsed, a.flashHolder, 0, a.aeHolder, a.settingsHolder, a.flashMode,
+    options.subject ? a.subjectState : 0]), 16);
   const code = p.append(module, 16);
   const loadCtx = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
   const frameStub = p.append((at) => assembleWords(
@@ -198,7 +218,8 @@ export function installFlashTtl(p: Patch): FlashTtlLayout {
      pop {r0-r3,r12,lr}
      b #${a.levelSet}`, at), 16);
   const noFiles = p.append((at) => assembleWords('mov r0,#0;bx lr', at), 16);
-  p.setWord(ctx + 28, noFiles, 'flash TTL: no file service (the record of each shot is not written to the card)');
+  if (options.files) p.setWord(ctx + 28, a.fileService, 'flash TTL (test build): the camera\'s file service, records written to the card');
+  else p.setWord(ctx + 28, noFiles, 'flash TTL: no file service (the record of each shot is not written to the card)');
   const bl = (at: number, to: number) => (0xeb000000 | (((to - (at + 8)) >> 2) & 0xffffff)) >>> 0;
   p.setWord(a.frameCall, bl(a.frameCall, frameStub), 'flash TTL: look at the frame after the live view AE');
   p.setWord(a.pulseCall, bl(a.pulseCall, pulseStub), 'flash TTL: stamp the pre-emission');
