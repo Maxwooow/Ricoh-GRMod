@@ -15,7 +15,8 @@ FLAGS = [(0x001, 'frame before the pulse'), (0x002, 'compared'), (0x004, 'VALID'
          (0x020, 'live view exposure changed'), (0x040, 'pre-emission not seen'), (0x080, 'live view time out of range'), (0x100, 'scene Ev out of range'),
          (0x200, 'limited (lower)'), (0x400, 'limited to +2 EV'), (0x800, 'frame before too old'), (0x1000, 'a sum is zero'),
          (0x2000, 'the camera had no usable distance: no lower limit'), (0x4000, 'compared with a frame after the pre-emission'),
-         (0x8000, 'the TARGET BOX\'s result'), (0x10000, 'X raised to the lowest main level'), (0x20000, 'box: clipped, 1 EV taken off')]
+         (0x8000, 'the TARGET BOX\'s result'), (0x10000, 'X raised to the lowest main level'), (0x20000, 'box: clipped, 1 EV taken off'),
+         (0x40000, 'nearly every block gained: exposure still changing'), (0x80000, 'the frame after: nearly every block gained, not added')]
 SOURCES = ['none', 'the camera\'s selected face', 'the largest face of the camera\'s face table', 'subject recognition\'s box']
 WHY = [(0x001, 'no AE snapshot'), (0x002, 'snapshot changed while read'), (0x004, 'focus mode without faces'), (0x008, 'selected face off screen'),
        (0x010, 'selected face is the subject box'), (0x020, 'no valid face on screen'), (0x040, 'subject counters misaligned'),
@@ -71,7 +72,7 @@ def box_sums(s):
     """The box's sums from the block values, as flttl.c's face() makes them: (gain both frames, gain fl, before, blocks lit, clipped)."""
     pre, fl, ot = s['frames']
     cols, rows = s['columns'], s['rows']
-    use_other = s['other_index'] != 0xffffffff and s['other_t_us'] == s['pre_t_us']
+    use_other = s['other_index'] != 0xffffffff and s['other_t_us'] == s['pre_t_us'] and not s['flags'] & 0x80000
     g = lambda a, k: max(0, (a[k] & 0x7fffffff) - pre[k])
     clip = lambda k: fl[k] >> 31 or (use_other and ot[k] >> 31)
     row = [sum((g(fl, r * cols + c) + (g(ot, r * cols + c) if use_other else 0)) >> 6 for c in range(cols) if not clip(r * cols + c)) for r in range(rows)]
@@ -79,6 +80,9 @@ def box_sums(s):
     d2 = d1 = p = lit = clipped = 0
     for r in range(s['r0'], s['r1'] + 1):
         if not top or row[r] < top >> 2: continue
+        # and the row's own blocks in the box gained 1/8 of their level (1/4 with both frames), as in face()
+        rg = sum(g(fl, r * cols + c) + (g(ot, r * cols + c) if use_other else 0) for c in range(s['c0'], s['c1'] + 1))
+        if rg * (4 if use_other else 8) < sum(pre[r * cols + c] for c in range(s['c0'], s['c1'] + 1)): continue
         for c in range(s['c0'], s['c1'] + 1):
             k = r * cols + c
             lit += 1

@@ -73,7 +73,7 @@ def store_order(code):
         if m != 'str': return None
         return 'flags' if o.endswith(f', #{FLAGS_OFF:#x}]') else 'dv' if o.endswith(f', #{DV_OFF:#x}]') else None
     def near(k, step):
-        for j in range(k + step, k + step * 9, step):
+        for j in range(k + step, k + step * 13, step):   # 12 instructions: the masks of the flags take movw / movt pairs
             if not 0 <= j < len(ins) or ins[j][0] in ('dmb', 'b', 'bx', 'pop'): return None
             if which(j): return which(j)
         return None

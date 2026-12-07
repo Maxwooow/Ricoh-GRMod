@@ -61,10 +61,12 @@ static u32 pixel(int pattern, int lit, u32 row, u32 col, u32 rows, u32 columns)
     int centre = row >= rows / 4 && row < rows * 3 / 4 && col >= columns / 4 && col < columns * 3 / 4;
     if (!lit) return v;
     switch (pattern) {
-    case 1: return v + (centre ? 600 : 50);
+    /* what the pre-emission adds goes with distance and reflectance: outside the centre it varies from block to block
+       (a change of exposure would multiply every block alike, uniform() in flttl.c) */
+    case 1: return v + (centre ? 600 : 10 + (row * 13 + col * 7) % 80);
     case 2: return v + (row >= rows / 4 && row < rows * 5 / 8 ? 400 : 0);
-    case 3: return v + (centre ? 3800 : 50);
-    case 5: return v + 1500;
+    case 3: return v + (centre ? 3800 : 10 + (row * 13 + col * 7) % 80);
+    case 5: return v + 800 + (row * 13 + col * 7) % 1400;
     case 4: return v + 5;
     case 6: return v + (row == rows / 2 && col % 5 == 0 ? 3000 : 0);   /* no pre-emission, a few blocks changed a lot */
     case 7: return v + (row < rows / 4 && col % 4 == 0 ? 80 : 0);      /* a quarter of the blocks of some rows, 10 % of the scene over those rows */
@@ -293,8 +295,10 @@ static void paint(const struct paint *p)
     for (row = 0; row < 64; row++)
         for (col = 0; col < 64; col++) {
             u32 k = row * 64 + col, face = row >= p->fr0 && row <= p->fr1 && col >= p->fc0 && col <= p->fc1, gain;
-            px_pre[k] = face ? p->face_pre + (row + col) % 8 : p->bg + (row * 7 + col * 3) % 16;
-            gain = face ? ((i++ * p->clip) % 64 < p->clip ? 3500u : p->face_gain) : p->spill;
+            /* the face's level varies from block to block by half to 1.4 times and the spill by a quarter to 1.7 times (by column: the same in every row), so
+               that the blocks' ratios spread as a pre-emission's do (uniform() in flttl.c) */
+            px_pre[k] = face ? p->face_pre * (8 + (row * 5 + col * 3) % 16) / 16 + (row + col) % 8 : p->bg + (row * 7 + col * 3) % 16;
+            gain = face ? ((i++ * p->clip) % 64 < p->clip ? 3500u : p->face_gain) : p->spill * (4 + (col * 7) % 24) / 16;
             px_fl[k] = px_pre[k] + (row >= p->lit0 && row < p->lit1 ? gain : 0);
             px_ot[k] = px_pre[k] + (row >= p->olit0 && row < p->olit1 ? gain : 0);
         }
@@ -971,6 +975,33 @@ int main(int argc, char **argv)
         run_px(&c, NEXT, &t, 64, 64);
         ot_t_set = 0;
         CHECK(written.path != 2 && (written.face_void & V_ROWS) && written.box_d[0] == written.box_dfl[0] && written.other_t_us != written.pre_t_us);
+
+        /* 2b. the live view's exposure still settling at the same reported gain (first 1.21 round, shot 5): the frame after
+           the pulse 1.38 times the frame before everywhere, the pre-emission in the next one: neither way is used */
+        p = A1; p.lit1 = 0; p.olit0 = 0; p.olit1 = 64; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
+        for (k = 0; k < 4096; k++) px_fl[k] = px_pre[k] * 138 / 100;
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK((written.flags & (F_UNIFORM | F_EXPOSURE | F_VALID)) == (F_UNIFORM | F_EXPOSURE) && written.path == 0 && (written.face_void & V_INVALID) && x1 == bits(t.x));
+        printf("exposure settling (the frame after the pulse 1.38 times everywhere): flags %05x, box %03x, X %.3f as the camera's\n", written.flags, written.face_void, flt(x1));
+        /* ... (shot 2) both frames after 1.48 times everywhere, the pre-emission on top of the first: the frame after it
+           settled the same way, so the frame before is not to be trusted either: neither way */
+        p = A1; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
+        for (k = 0; k < 4096; k++) {
+            px_fl[k] = px_pre[k] * 148 / 100 + (px_fl[k] - px_pre[k]);
+            px_ot[k] = px_pre[k] * 148 / 100;
+        }
+        x1 = run_px(&c, NEXT, &t, 64, 64);
+        CHECK((written.flags & (F_OTHER_UNIFORM | F_VALID)) == F_OTHER_UNIFORM && written.path == 0 && (written.face_void & V_INVALID) && x1 == bits(t.x));
+        printf("exposure settling (both frames after 1.48 times, the pre-emission on top): flags %05x, box %03x, X %.3f as the camera's\n", written.flags, written.face_void, flt(x1));
+        /* ... a common change under 3/16 EV (1.10 times everywhere, the pre-emission on top) is not taken for one */
+        p = A1; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();
+        for (k = 0; k < 4096; k++) {
+            px_fl[k] = px_pre[k] * 110 / 100 + (px_fl[k] - px_pre[k]);
+            px_ot[k] = px_pre[k] * 110 / 100;
+        }
+        run_px(&c, NEXT, &t, 64, 64);
+        CHECK(!(written.flags & (F_UNIFORM | F_OTHER_UNIFORM)) && written.path == 2);
+        printf("the whole frame 1.10 times, the pre-emission on top: flags %05x, path %u, Dv %.3f\n", written.flags, written.path, written.dv_q8 / 256.0);
 
         /* 3. the pulse hook (another task) while the live view task is in target(): the shot keeps the whole target */
         p = A1; PAINT(p); FACE_BOX(p); fs_clear(); SELECT();

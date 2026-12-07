@@ -142,6 +142,8 @@ struct ctx {
 #define FACE_BETA 192          /* beta in 1/256 */
 #define FACE_BIAS_Q8 0         /* added to the face result; for tuning */
 #define FACE_MIN_PIXEL 4       /* a box must have gained this much per pixel, in counts */
+#define UNI_BINS 96            /* uniform(): 1/16 EV bins of the blocks' ratios (6 EV), the last taking what is more ... */
+#define UNI_FIRST 3            /* ... and windows from 3/16 EV: a smaller common change is less than 0.2 EV of error */
 #define MAIN_MIN 0             /* lowest main flash level (A0) when this module set X; 0 = off */
 
 #define SRC_SELECTED 1
@@ -196,6 +198,10 @@ struct ctx {
 #define F_FACE 0x8000u        /* version 10: the result is the target box's (face()), not the quarter's */
 #define F_MAIN_MIN 0x10000u   /* X was raised so that A0 is at least MAIN_MIN */
 #define F_FACE_CLIPPED 0x20000u /* more than a quarter of the box's blocks clipped: 1 EV taken off the box's result */
+#define F_UNIFORM 0x40000u    /* the frame with the pre-emission changed as a whole (uniform()): the live view's exposure was still
+                                 settling, which the gain the frame reports does not always show; F_EXPOSURE is set with it */
+#define F_OTHER_UNIFORM 0x80000u /* the same for the frame after it: the exposure was settling, the frame before is not to be
+                                    trusted either: neither way is used (F_VALID cleared, the camera's own output) */
 #define KEEP_X (F_APPLIED | F_LOWER | F_RAISE | F_FAR | F_MAIN_MIN) /* set by hook 4 */
 
 struct log {
@@ -481,6 +487,33 @@ static void take(struct state *s, const u32 *raw, u32 columns, u32 rows, u32 bla
     s->log.max_green = max_green;
 }
 
+/* A change of the live view's exposure multiplies every block by the same factor; a pre-emission adds light by distance
+   and reflectance, so the ratios of the blocks spread.  The ratio frame / frame before of each block that gained at
+   least FACE_MIN_PIXEL per pixel, in 1/16 EV bins: when two neighbouring bins from 3/16 EV up hold half of the blocks
+   not clipped (or more), the frame as a whole changed.  First 1.21 round: the frames of the exposure still settling
+   (shot at once after framing; the reported gain the same in one of them) 73 and 79 %, frames with a pre-emission
+   27 % at most; the 8 x 8 grids of 49 earlier valid records 45 % at most.  Not judged with fewer than 64 blocks. */
+static u32 uniform(const u32 *pre, const u32 *x, u32 n, u32 count0)
+{
+    u32 hist[UNI_BINS + 1], i, n_ok = 0, best = 0, lift = FACE_MIN_PIXEL * count0;
+    for (i = 0; i <= UNI_BINS; i++) hist[i] = 0;
+    for (i = 0; i < n; i++) {
+        u32 v = x[i] & 0x7fffffffu, p = pre[i], b;
+        s32 lr;
+        if (x[i] >> 31) continue;
+        n_ok++;
+        if (!p || v <= p || v - p < lift) continue;
+        lr = log2q8(0, v) - log2q8(0, p);
+        b = lr < 0 ? 0 : (u32)lr >> 4;
+        if (b > UNI_BINS - 1) b = UNI_BINS - 1;
+        hist[b]++;
+    }
+    if (n_ok < 64) return 0;
+    for (i = UNI_FIRST; i < UNI_BINS; i++)
+        if (hist[i] + hist[i + 1] > best) best = hist[i] + hist[i + 1];
+    return best * 2 >= n_ok;
+}
+
 /* compare the frame with the pre-emission (s->fl) with the one without (s->pre) */
 static void measure(struct state *s, u32 flags, u32 ev_bits)
 {
@@ -596,6 +629,7 @@ static void measure(struct state *s, u32 flags, u32 ev_bits)
        pre-emission did not reach came out the same to 1 % while the gain differed by 2.6 to 8.6 % (first round, 4 shots). */
     dg = gain > s->pre_gain ? gain - s->pre_gain : s->pre_gain - gain;
     if (t_us != s->pre_t_us || dg > s->pre_gain >> 2) flags |= F_EXPOSURE;
+    if (uniform(s->pre, s->fl, columns * rows, g->count0)) flags |= F_EXPOSURE | F_UNIFORM;
     if (t_us < 2000u || t_us > 200000u) flags |= F_SHORT;
     if (!f_n || !(g->f_sum[0] | g->f_sum[1]) || !(g->a_sum[0] | g->a_sum[1])) flags |= F_EMPTY;
     else {
@@ -817,10 +851,15 @@ static void face(struct state *s)
     if (g->f_n && fq && count0 && g->fl_gain && g->base_gain)
         dv_qk = base - av + ((FACE_BETA * gq) >> 8) - (log2q8(g->f_sum[1], g->f_sum[0]) - log2q8(0, g->f_n) - lpix) + FACE_C_Q8;
     use_other = s->have_other && g->other_t_us == s->pre_t_us;
+    if (use_other && columns && rows && uniform(s->pre, s->other, columns * rows, count0)) {
+        /* the frame after the one with the pre-emission changed as a whole: neither way is used */
+        flags = (flags | F_OTHER_UNIFORM) & ~F_VALID;
+        why = V_INVALID;
+    }
 
-    if (!g->tgt_src) why = V_NONE;
-    else if (!s->measured || !columns || !rows) why = V_NOT_MEASURED;
-    if (why) goto out;
+    if (!g->tgt_src) why |= V_NONE;
+    else if (!s->measured || !columns || !rows) why |= V_NOT_MEASURED;
+    if (why & (V_NONE | V_NOT_MEASURED)) goto out;
 
     /* the box in blocks: the camera's grid is linear over the whole screen (0x537a0dd8 does the same); in 1/64 pixel,
        so that a box on block edges is those blocks (x * columns stays below 2^32: x <= 46080, columns <= 4096) */

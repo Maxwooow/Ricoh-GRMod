@@ -1,7 +1,6 @@
 # Flash TTL (GR IV 1.21 copy of the 1.20 tools, GF-2 class flash)
 
-Build option `flashTtl` (`core/src/fw/gr4v120/aspect/flttl.ts`). Off unless asked for; GR IV 1.20 and 1.21. On 1.21 the same module runs
-through the address table; the camera rounds below were all on 1.20.
+Build option `flashTtl` (`core/src/fw/gr4v120/aspect/flttl.ts`). Off unless asked for; 1.20 and 1.21 (1.21 through its address table, `tools/gr4v121`).
 
 ## What the camera does by itself
 
@@ -39,7 +38,15 @@ Only when that red-eye pre-emission fires (the other two flash modes and the man
 3. Not used (the camera's own output stays) when the comparison is not in order: no pre-emission seen (the lit rows
    gained less than 1/8 of the scene, or are less than 1/8 of the frame), live view exposure time different between the
    two frames or gain different by more than a quarter, live view exposure out of 2 .. 200 ms, scene Ev out of
-   -3 .. 18, a sum of zero, result older than 1.2 s.
+   -3 .. 18, a sum of zero, result older than 1.2 s. Also when the frame with the pre-emission changed as a whole: the
+   live view's exposure was still settling (shot at once after framing), which the gain the frame reports does not
+   always show. A change of exposure multiplies every block by the same factor, a pre-emission adds light by distance and
+   reflectance; so of the blocks that gained at least 4 counts per pixel the ratio to the frame before goes into 1/16 EV
+   bins, and when two neighbouring bins from 3/16 EV up hold half of the blocks not clipped, the frame is taken as an
+   exposure change (`uniform()`; F_UNIFORM with F_EXPOSURE). The same in the frame after it (version 10, the box) means
+   the exposure was settling around the pre-emission: neither way is used (F_OTHER_UNIFORM). First 1.21 round: such
+   frames 73 and 79 %, frames with a pre-emission 27 % at most; 49 valid records of the 1.20 rounds 45 % at most on their
+   8 x 8 grids (which read higher than the blocks).
 4. When the frame before the pulse is older than 100 ms or was exposed differently, the second frame after the one with
    the pre-emission is used instead (the emission can span two frames; the second one after has none of it).
 5. The pre-emission is made weaker for near subjects so that the live view frame does not clip: the camera's own formula
@@ -47,6 +54,11 @@ Only when that red-eye pre-emission fires (the other two flash modes and the man
 6. For this to work the release plan's "free live view" step starts 150 ms later in the two red-eye modes (so the frame
    with the pre-emission still arrives), and the flash's "not ready" while it recharges after the pre-emission is not
    stored for 600 ms (or the camera cancels the picture's flash).
+7. Not with the self-timer: the camera then builds another release plan (kind 9 of the plan builder's dispatch instead of kind 2),
+   which fires the red-eye pre-emission after the live view has been released and has no "free live view" step to
+   delay [C]; no frame comes after the pulse, nothing is measured and the picture gets the camera's own output (first
+   1.21 round: 8 of 8 with the 2 s self-timer; the pre-emission is still made weaker by distance, step 5). The 10 s
+   self-timer and the interval modes are taken to go the same way [I].
 
 The module keeps one allocation of about 52 KB (three frames of block values and the scratch) from the first live view
 frame with a GF-2 class flash attached. It can write an 852-byte record of each shot (struct log in `flttl.c`), followed by
@@ -56,8 +68,8 @@ service, so nothing is written. Test builds (`flashTtlFiles` in the test options
 
 ## Face and subject (version 10)
 
-**Checked on the computer only (host test, the ARM emulation of a built RTOS, the firmware facts below); not on the
-camera yet.** Without a target box everything above is as before: the host test's five scenes give the same X, levels
+Checked on the computer (host test, the ARM emulation of a built RTOS, the firmware facts below) and in one camera
+round on 1.21 (below). Without a target box everything above is as before: the host test's five scenes give the same X, levels
 and record fields (only the version, the size and the new fields differ).
 
 The target box, taken with every frame kept before the pulse (the red-eye modes), in this order:
@@ -122,7 +134,18 @@ With a box, after the quarter rule (whose calculation is unchanged):
 
 `MAIN_MIN` (a lowest main flash level, A0, when this module set X) is in the code and 0, off.
 
-Known limits: the box is mapped onto the grid linearly over the whole frame vertically, as the camera does, while the
+In the 1.21 round the selected face (source 1) was the camera's own face in every portrait: its box differed in size
+from shot to shot, and the two cat shots, where the AF did take subject recognition's box, show it as source 3 with no
+selected face. The camera's face table was empty in 5 of the 8 portraits while its selected face was set. The face table
+(source 2) and "selected face is the subject box" did not occur in that round.
+
+Known limits: the selected face is not checked for age: when no new focusing happens between two shots it can be the
+previous shot's (first 1.21 round, shot 3, one second later, the face had moved: 0.10 EV apart from the quarter rule).
+A dark subject is lit to its own level, up to the +2 EV limit (a tabby cat by a window, +1.93 EV against the camera's
+distance, the cat right and the bright surroundings brighter): that is what "face first" means. A near even wall
+filling the frame looks like a change of exposure to `uniform()`: the camera's own output then. The frame after the one
+with the pre-emission can come after X was asked for; what it would change (the box's sum, or the exposure test above)
+does not reach that picture. The box is mapped onto the grid linearly over the whole frame vertically, as the camera does, while the
 records show the grid covering about the middle 93.5 % of the picture: about 2 rows apart at the edges, about 1 row
 where faces usually are [E]; not corrected. Test builds write the record and the 48 KB of block values from the live
 view task's frame hook, synchronously; how long that takes on the camera is not measured. Crop (35 / 50 mm) is not looked at: the 1.11 notes' crop class at `+ 0x3B2` is, in 1.20,
@@ -141,6 +164,7 @@ module after it):
 | 2 | 2 | 14 | 10 | 2 of the 10 took noise for the pre-emission (+0.6, +0.9 EV); stricter "seen" test in version 3 |
 | 3 | 3 | 17 | 17 | One shot with no focus distance (body planned for 30 m) still 6 EV too bright: the 4 EV limit; version 4 drops it there |
 | 4 | 4 | 22 | 12 | 6 not used because the frame before the pulse was 0.3 .. 1.2 s old; version 5 compares with a frame after instead |
+| 5 (1.21) | 10 | 18 | 7 | 8 with the 2 s self-timer: no frame after the pulse (item 7 above). 10 single shots, portraits by a bright floor lamp at night and a cat: 7 used, all on the target box (5 faces, 2 cat heads through subject recognition), 0.10 .. 0.80 EV less than the camera on faces; 3 not used (exposure changed twice, the frame before 0.76 s old once). One used shot (5) had the exposure still settling at an unchanged reported gain, 0.44 EV too little flash; the exposure test of item 3 was added after it |
 
 - Where the subject was at the focus distance with nothing nearer, the measured distance agreed with the body's focus
   distance within 0.25 EV (round 3: +0.23, +0.07, -0.06 EV); that is the two methods agreeing, not an independent
@@ -149,7 +173,7 @@ module after it):
 - In about 1 shot in 10 (8 of 74 in the four rounds) no live view frame within 140 ms caught the pre-emission, although
   the flash reported recharging after it. Why is not known. Those shots get the camera's own output, as without this
   option.
-- Version 5 (this one) has been in the firmware of daily use since then, but has not had a dedicated test round: the
+- Version 5 has been in the firmware of daily use since then, but has not had a dedicated test round: the
   comparison with the frame after the pulse and the minimum pre-emission level of 20 are checked on the computer only.
   Its premise, that the main flash's X is asked for after that later frame (55 .. 125 ms after the pulse), is not
   verified; if X is asked for earlier, the shot gets the camera's output, as before.
@@ -163,7 +187,8 @@ module after it):
 - `gen.py`: compiles it with zig and writes `core/src/fw/gr4v120/aspect/flttl-code.ts` (checks position independence,
   no undefined symbols, the record's size).
 - `host_test.c`: the module on the computer against a plain floating-point version, five scenes (centre lit; only a band
-  of rows lit; centre clipped; no return; subject much nearer than the focus point), 16 x 16 and 64 x 64 grids, the
+  of rows lit; centre clipped; no return; subject much nearer than the focus point; what the pre-emission adds outside
+  the centre varies from block to block, as it does with distance), 16 x 16 and 64 x 64 grids, the
   rejection cases and the frame-after case; version 10: four 16 x 16 and three 64 x 64 shots with a target (selected
   face, face table, subject box, subject box with the context's word 0; backlit face, pre-emission over two frames,
   subject box), and on 64 x 64: a small backlit face with the background 4 EV
@@ -178,7 +203,9 @@ module after it):
   does not see on a small backlit face, alone and with the scene 5 % brighter;
   a subject box seen for 3 s and for 9 s, read differently in two frames, off the screen, the context's word
   misaligned; the FS pointer 0; no table entry on the screen; no pre-emission in the box; too few blocks; the
-  exposure changed; the frame after exposed differently; an old target with a frame after the pulse.
+  exposure changed; the frame after exposed differently; an old target with a frame after the pulse; the exposure still
+  settling at the same reported gain (the frame after the pulse 1.38 times everywhere, the pre-emission in the next one;
+  both frames 1.48 times with the pre-emission on top: neither way) and a common change of 1.10 times (not taken for one).
 - `test_arm.py` (with `armlite.py`): a built RTOS with the option, the six stubs entered as the camera enters them and the
   appended module run instruction by instruction; the twelve shots (16 x 16 and 64 x 64) must give the host build's
   X, levels and records; the camera's elapsed() is emulated with its whole period for equal counts. The snapshot and subject recognition's counters are laid out in the emulated memory as on the camera; with
@@ -191,7 +218,7 @@ module after it):
 ## Checks
 
     PY=python3   # with capstone, numpy, ziglang
-    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 15460 bytes
+    $PY tools/gr4v121/flash/ttl/gen.py                                      # module 16408 bytes
     cc -O1 -DFLTTL_HOST -o host_test tools/gr4v121/flash/ttl/host_test.c -lm && ./host_test HOST_LOGS.bin
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_RTOS.bin HOST_LOGS.bin    # RTOS section of a build with flashTtl (and subjectAf)
     $PY tools/gr4v121/flash/ttl/test_arm.py BUILT_121_RTOS.bin HOST_LOGS.bin

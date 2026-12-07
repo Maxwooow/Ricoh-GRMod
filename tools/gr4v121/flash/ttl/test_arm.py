@@ -156,11 +156,11 @@ def pixel(pattern, lit, row, col, rows=16, columns=16):
     v = 200 + (row * 7 + col * 3) % 16
     centre = rows // 4 <= row < rows * 3 // 4 and columns // 4 <= col < columns * 3 // 4
     if not lit: return v
-    if pattern == 1: return v + (600 if centre else 50)
+    if pattern == 1: return v + (600 if centre else 10 + (row * 13 + col * 7) % 80)
     if pattern == 2: return v + (400 if rows // 4 <= row < rows * 5 // 8 else 0)
-    if pattern == 3: return v + (3800 if centre else 50)
+    if pattern == 3: return v + (3800 if centre else 10 + (row * 13 + col * 7) % 80)
     if pattern == 4: return v + 5
-    if pattern == 5: return v + 1500
+    if pattern == 5: return v + 800 + (row * 13 + col * 7) % 1400
     return v
 def fill(pattern, lit):
     raw = bytearray()
@@ -244,9 +244,9 @@ def paint(bg, face_pre, face_gain, spill, fc0, fc1, fr0, fr1, lit0, lit1, olit0,
     for row in range(64):
         for col in range(64):
             face = fr0 <= row <= fr1 and fc0 <= col <= fc1
-            v = face_pre + (row + col) % 8 if face else bg + (row * 7 + col * 3) % 16
+            v = face_pre * (8 + (row * 5 + col * 3) % 16) // 16 + (row + col) % 8 if face else bg + (row * 7 + col * 3) % 16
             if face: gain = 3500 if (i * clip) % 64 < clip else face_gain; i += 1
-            else: gain = spill
+            else: gain = spill * (4 + (col * 7) % 24) // 16
             pre.append(v); fl.append(v + (gain if lit0 <= row < lit1 else 0)); ot.append(v + (gain if olit0 <= row < olit1 else 0))
     return pre, fl, ot
 A1 = (150, 30, 300, 3, 28, 35, 20, 27, 0, 64, 0, 0, 0)        # host_test.c's A1: a small backlit face

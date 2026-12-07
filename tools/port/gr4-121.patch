@@ -260,18 +260,17 @@ diff --git a/tools/gr4v121/directflash/settings_check.py b/tools/gr4v121/directf
 diff --git a/tools/gr4v121/flash/ttl/README.md b/tools/gr4v121/flash/ttl/README.md
 --- a/tools/gr4v121/flash/ttl/README.md
 +++ b/tools/gr4v121/flash/ttl/README.md
-@@ -1,6 +1,7 @@
--# Flash TTL (GR IV 1.20, GF-2 class flash)
+@@ -1,6 +1,6 @@
+-# Flash TTL (GR IV 1.20 and 1.21, GF-2 class flash)
 -
--Build option `flashTtl` (`core/src/fw/gr4v121/aspect/flttl.ts`). Off unless asked for; 1.20 only.
+-Build option `flashTtl` (`core/src/fw/gr4v121/aspect/flttl.ts`). Off unless asked for; 1.20 and 1.21 (1.21 through its address table, `tools/gr4v121`).
 +# Flash TTL (GR IV 1.21 copy of the 1.20 tools, GF-2 class flash)
 +
-+Build option `flashTtl` (`core/src/fw/gr4v120/aspect/flttl.ts`). Off unless asked for; GR IV 1.20 and 1.21. On 1.21 the same module runs
-+through the address table; the camera rounds below were all on 1.20.
++Build option `flashTtl` (`core/src/fw/gr4v120/aspect/flttl.ts`). Off unless asked for; 1.20 and 1.21 (1.21 through its address table, `tools/gr4v121`).
  
  ## What the camera does by itself
  
-@@ -156,7 +157,7 @@
+@@ -184,7 +184,7 @@
  
  - `flttl.c`: the module (soft float, position independent, no data sections, no library calls), entry
    `flttl(ctx, which, a, b)`. The context: twelve words (struct ctx), the last one subject recognition's counters or 0.
@@ -279,7 +278,7 @@ diff --git a/tools/gr4v121/flash/ttl/README.md b/tools/gr4v121/flash/ttl/README.
 +- `gen.py`: compiles it with zig and writes `core/src/fw/gr4v120/aspect/flttl-code.ts` (checks position independence,
    no undefined symbols, the record's size).
  - `host_test.c`: the module on the computer against a plain floating-point version, five scenes (centre lit; only a band
-   of rows lit; centre clipped; no return; subject much nearer than the focus point), 16 x 16 and 64 x 64 grids, the
+   of rows lit; centre clipped; no return; subject much nearer than the focus point; what the pre-emission adds outside
 diff --git a/tools/gr4v121/flash/ttl/evidence.py b/tools/gr4v121/flash/ttl/evidence.py
 --- a/tools/gr4v121/flash/ttl/evidence.py
 +++ b/tools/gr4v121/flash/ttl/evidence.py
