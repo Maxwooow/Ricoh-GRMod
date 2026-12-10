@@ -699,7 +699,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -46,29 +55,45 @@
+@@ -46,29 +55,46 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
@@ -718,7 +718,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +import { installMovieExposure } from './movieexp';
 +import { installLockProtect } from './lockprotect';
 +import { installAfDistance } from './afdist';
-+import { MOVIE_4K_BIT, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
++import { MOVIE_4K_BIT, MOVIE4K_LATCH, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
++import { VIDEOAF_FRESH, installMovie4kAf } from './movie4kaf';
 +import { installMovieSr, installMovieSrAssets } from './moviesr';
 +import { installDistanceFeet } from './units';
 +import { installShiftAdj, installShiftAssets, installShiftCore, installShiftFn, shiftAdjFunction } from './shift';
@@ -753,7 +754,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -91,10 +116,10 @@
+@@ -91,10 +117,10 @@
    return id;
  }
  
@@ -767,7 +768,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -153,19 +178,23 @@
+@@ -153,19 +179,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -794,7 +795,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,54 +204,77 @@
+@@ -175,54 +205,77 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -805,7 +806,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  /** Pre-flash (TTL) metering for a GF-2 class flash in the two red-eye flash modes (`flttl.ts`); 1.20 and 1.21. Off unless asked for. */
    flashTtl?: boolean;
 -  /** GR IV 1.20 and 1.21 (`fw/gr4v120/aspect/videoaf.ts`; not built on 1.11): movie AF driven by the phase data. */
-+  /** Movie AF driven by the phase data (`videoaf.ts`); 1.20 and 1.21. Off unless asked for. */
++  /** Movie AF driven by the phase data (`videoaf.ts`); 1.20 and 1.21. Off unless asked for. With `movie4k` also in 4K (`movie4kaf.ts`). */
    videoAf?: boolean;
 -  /** GR IV 1.20 and 1.21 (`fw/gr4v120/aspect/awb2.ts`; not built on 1.11): a learned auto white balance for the three Auto modes. */
 +  /** A learned auto white balance for the three Auto modes (`awb2.ts`); 1.20 and 1.21. Off unless asked for. */
@@ -889,7 +890,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -385,7 +437,7 @@
+@@ -385,7 +438,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -898,7 +899,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -397,8 +449,15 @@
+@@ -397,8 +450,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -916,7 +917,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -429,7 +488,10 @@
+@@ -429,7 +489,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -928,7 +929,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -521,7 +583,7 @@
+@@ -521,7 +584,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -937,7 +938,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -650,7 +712,7 @@
+@@ -650,7 +713,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -946,7 +947,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -713,7 +775,7 @@
+@@ -713,7 +776,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -955,7 +956,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -734,8 +796,8 @@
+@@ -734,8 +797,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -966,7 +967,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -821,7 +883,7 @@
+@@ -821,7 +884,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -975,7 +976,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -955,7 +1017,7 @@
+@@ -955,7 +1018,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -984,7 +985,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1093,6 +1155,18 @@
+@@ -1093,6 +1156,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1003,7 +1004,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1102,9 +1176,16 @@
+@@ -1102,9 +1177,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
@@ -1021,7 +1022,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1114,9 +1195,22 @@
+@@ -1114,9 +1196,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1046,7 +1047,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1130,33 +1224,83 @@
+@@ -1130,33 +1225,83 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1138,7 +1139,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1164,9 +1308,10 @@
+@@ -1164,9 +1309,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1151,7 +1152,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1174,7 +1319,7 @@
+@@ -1174,7 +1320,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1160,7 +1161,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1185,19 +1330,76 @@
+@@ -1185,19 +1331,80 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1177,8 +1178,9 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  const adjTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
 +  if (shift) installShiftFn(patch, shift);
 +  // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
-+  if (features.movieSr) installMovieSr(patch, shift);
-+  if (features.movie4k) installMovie4k(patch);
++  // With the movie AF as well, Movie SR keeps Sensor Shift alone (FHD and 4K).
++  if (features.movieSr) installMovieSr(patch, shift, { sensorOnly: !!features.videoAf });
++  if (features.movie4k) installMovie4k(patch, { phaseAf: !!features.videoAf });
    // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
 -  if (adjSlots > 0) installAdjSlots(patch, adjSlots);
 +  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
@@ -1205,7 +1207,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    installTtlFlashNames(patch);
 +  }
 +  // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
-+  if (features.videoAf) installVideoAf(patch);
++  // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
++  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : {});
 +  // The learned auto white balance: last of the additions (its tables are large), so that everything appended
 +  // before it stays where it is in builds without it.
 +  if (features.awbLearn) installAwbLearn(patch);
@@ -1237,6 +1240,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
 +    if (features.modernTheme) icons = installUiSkin(patch, icons);
 +  }
++  // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
++  if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
    if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
    if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
 -  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
@@ -6702,7 +6707,7 @@ diff --git a/core/src/fw/gr4v120/aspect/movie4k.ts b/core/src/fw/gr4v120/aspect/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/movie4k.ts
-@@ -0,0 +1,277 @@
+@@ -0,0 +1,314 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * 4K movies (GR IV firmware 1.20 and 1.21): the movie menu's Frame Rate line becomes
@@ -6745,6 +6750,14 @@ new file mode 100644
 + * After the resolution is changed the camera therefore takes it at the next start of the live
 + * view (the shooting mode changed, or the camera switched on).
 + *
++ * With the movie AF in the build as well (`phaseAf`), a live view started with 4K takes the latch 0x3F instead of 1 (bits 1 .. 5:
++ * the phase data, the restart rule, the position window, the repack, channel B alone; `movie4kaf.ts`), and in such a live view process
++ * type 3's recipe + 0xBC0 is 1, as type 2's (FHD) is: the frame routine 0x5365E9E4 hands the phase buffer to the AF (0x53674684,
++ * message 0x60C40806 SET_ZAF_DATA_BUFFER) only when it is 1, and the recipe's SRO set-up (0x53668418, run after the row is copied)
++ * turns on the front end's phase pixel output with it. Only this live view's recipe changes: the constant rows stay the official
++ * ones. (Setting the constant row's byte instead froze the camera within seconds in a 4K live view; with the buffers made larger,
++ * the position areas inside the 4K read-out and the repack, `movie4kaf.ts`, the camera ran 4K recordings in every round since.)
++ *
 + * Going back to a firmware without this: the bit means nothing there.
 + */
 +import { FirmwareError } from '../../types';
@@ -6752,7 +6765,7 @@ new file mode 100644
 +import { LANGUAGES, Patch, expectWord, widenTextRows } from './build';
 +import { LIST_CONTROLLER_ID, SUBMENU_CONTROLLER_ID, TOP_SET_TITLE, addListRecords, addSubmenuRecord, hookControllerFactory, installTexts, listTable, readTexts, submenuTemplate } from './datestamp-menu';
 +import { menuItemWords } from './menuwide';
-+import { adr } from '../target';
++import { adr, byRelease } from '../target';
 +
 +/** Byte 0x771 of the user settings (0x775 of the settings object): bit 0 the movie shake reduction by sensor shift (`moviesr.ts`), bit 1 4K. */
 +export const MOVIE_BYTE = adr(0x550832a8) + 4 + 0x771;
@@ -6762,6 +6775,13 @@ new file mode 100644
 +export const MOVIE4K_TEXT_IDS = { title: 1044, resolution: 1045, fhd: 1046, uhd: 1047, uhd30: 1048, uhd24: 1049 } as const;
 +export const FRAME_RATE_MENU_ID = 0x020001e0;
 +export const RESOLUTION_LIST_ID = 0x020001e1;
++
++/** The 4K latch in a live view started with 4K when the movie AF is in the build (`movie4kaf.ts`, movie4kaf.c). */
++export const LATCH_4K_AF = 0x3f;
++/** The live view's process types' rows (8 bytes each, copied to the recipe at + 0xBBC by 0x53667A3C); 0x536680EC (the recipe's set-up by
++ * process type) calls it here, the type in r1. */
++const SET_RECIPE_MANAGE = byRelease({ '1.20': 0x53667a3c, '1.21': 0x5366837c });
++const RECIPE_ROW_CALL = byRelease({ '1.20': 0x53668118, '1.21': 0x53668a58 });
 +
 +const SWITCH = adr(0x538ad500); // the "debug 4K movie" switch
 +const SWITCH_CALLS = [adr(0x53652dd8), adr(0x53656934), adr(0x53656a20), adr(0x538b3788)] as const;
@@ -6820,7 +6840,7 @@ new file mode 100644
 + * addition that copies the submenu or the list table (it adds records the same way), and after the
 + * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
 + */
-+export function installMovie4k(patch: Patch): void {
++export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): void {
 +  if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
 +  // --- The switch and its four callers.
 +  expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -6866,7 +6886,7 @@ new file mode 100644
 +  // --- The switch: 4K chosen, as it was when this live view was started (the call there has only r0 for the function).
 +  const latch = patch.append((at) => assembleWords(
 +    `${BYTE}; ldrb r3, [r3]
-+     ands r3, r3, #${MOVIE_4K_BIT}; movne r3, #1
++     ands r3, r3, #${MOVIE_4K_BIT}; movne r3, #${options.phaseAf ? LATCH_4K_AF : 1}
 +     movw ip, #${lo(MOVIE4K_LATCH)}; movt ip, #${hi(MOVIE4K_LATCH)}; strb r3, [ip]
 +     b #${MOVIE_SIZE}`, at), 16);
 +  patch.setWord(START_SIZE_CALL, branchWord(START_SIZE_CALL, latch, 14, true), '4K movies: the Resolution setting is taken when the live view is started');
@@ -6979,6 +6999,252 @@ new file mode 100644
 +    patch.setWord(at.draw, line, '4K movies: Frame Rate / Resolution, line of a submenu');
 +    patch.setWord(at.id, FRAME_RATE_MENU_ID, '4K movies: Frame Rate / Resolution opens the submenu');
 +  }
++  if (options.phaseAf) installMovie4kPhase(patch);
++}
++
++/**
++ * The phase data in a 4K live view of the movie AF (latch bit 1): process type 3's row is copied to the recipe as officially and then
++ * its + 0xBC0 is set to 1, as type 2's (FHD) is. Other live views are as without it.
++ */
++function installMovie4kPhase(patch: Patch): void {
++  expectWord(patch, RECIPE_ROW_CALL, branchWord(RECIPE_ROW_CALL, SET_RECIPE_MANAGE, 14, true));
++  expectWord(patch, RECIPE_ROW_CALL - 4, 0xe1a06001); // mov r6, r1 (the type is in r1)
++  const stub = patch.append((at) => assembleWords(
++    `push {r4, r5, r6, lr}
++     mov r4, r0; mov r5, r1
++     bl #${SET_RECIPE_MANAGE}
++     mov r6, r0
++     cmp r5, #3; bne done
++     movw r3, #${lo(MOVIE4K_LATCH)}; movt r3, #${hi(MOVIE4K_LATCH)}; ldrb r3, [r3]
++     tst r3, #2; beq done
++     mov r3, #1; strb r3, [r4, #0xbc0]
++     done: mov r0, r6
++     pop {r4, r5, r6, pc}`, at), 16);
++  patch.setWord(RECIPE_ROW_CALL, branchWord(RECIPE_ROW_CALL, stub, 14, true), '4K movies: in a 4K live view with the movie AF, process type 3\'s recipe + 0xBC0 = 1');
++}
+diff --git a/core/src/fw/gr4v120/aspect/movie4kaf.ts b/core/src/fw/gr4v120/aspect/movie4kaf.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/movie4kaf.ts
+@@ -0,0 +1,219 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * Phase data for the movie AF in 4K (GR IV 1.20 and 1.21): with both 4K movies (`movie4k.ts`) and the movie AF (`videoaf.ts`) in the
++ * build. Research and camera rounds: tools/movie4kaf/README.md.
++ *
++ * Officially a 4K movie live view (process type 3) never hands its phase buffer to the AF, so the movie AF had nothing to read in 4K.
++ * In a live view started with Resolution 4K the 4K latch is then 0x3F instead of 1 (`movie4k.ts`), and:
++ *  - `movie4k.ts`: process type 3's recipe + 0xBC0 is set to 1 in that live view only (the frame routine then hands the phase buffer
++ *    to the AF, as in FHD), and the phase buffers are 16 x [+ 0x220] x [+ 0x25C] bytes instead of 10 x (614 400 bytes each in 4K: the
++ *    PDSP's 4K position window is wider than the official rows; the last 0x60000 .. of block 4 is the repack's scratch);
++ *  - MakePos's output for PDSP mode 0 (the 4K read-out): its position areas moved inside the read-out and the lines cut to those inside
++ *    (the module, which 5);
++ *  - the live view's frame routine, at its test of + 0xBC0 (before its own cache clean and the hand-over): plane 1 rewritten into the
++ *    FHD layout the AF reads when its middle record is new, else the AF's part cleared; the byte VIDEOAF_FRESH says which (which 0);
++ *  - after each frame's set-up of the phase write channels: channel B started again when it has stopped while recording; once, at the
++ *    8th standby call after a recording, a channel that had an error in it (which 15); the SEN DMA error notes the channel (which 16);
++ *  - the live view's start counts live views and clears the byte; CafProcess's periodic function notes its object (the recording flag).
++ * In FHD and the still view nothing of this runs or is written (the larger phase buffers aside, which the camera allocates once for every
++ * live view); with only 4K movies in the build (no movie AF) none of it is installed.
++ *
++ * RAM: AREA_BYTES before the camera's heap, after every other addition's (the heap's first block and the end of the start-up zero fill
++ * moved, as the subject recognition and Handheld Night do): zero at start-up. Last of all the additions.
++ */
++import { FirmwareError } from '../../types';
++import { assembleWords, branchTarget, branchWord, movWord } from './arm';
++import { Patch, u32le } from './build';
++import { MOVIE4KAF_CODE, MOVIE4KAF_CODE_LENGTH } from './movie4kaf-code';
++import { adr, byRelease } from '../target';
++
++export const MOVIE4KAF_MAGIC = 0x46413446; // "F4AF"
++/** The module's state (movie4kaf.c struct state). */
++export const MOVIE4KAF_AREA_BYTES = 0x200;
++/** The phase buffers' factor (officially 10, `mov r6, #0xa` in the buffer manager's set-up). */
++export const MOVIE4KAF_PHASE_MUL = 16;
++/** "This frame's plane 1 is new and repacked", the byte the movie AF reads in 4K (context words 18, 19 of `videoaf.ts`): the sbrk arena's
++ * byte after the 4K latch and the movie SR's record (`moviesr.ts` 0x55839044 .. + 2). */
++export const VIDEOAF_FRESH = adr(0x55839044) + 3;
++
++const fail = (message: string): never => { throw new FirmwareError('unexpected-layout', '4K movie AF: ' + message); };
++const lo = (v: number): number => v & 0xffff;
++const hi = (v: number): number => v >>> 16;
++
++function places() {
++  return {
++    /** the phase buffers' size: `mov r6, #0xa` (the 10 of 10 x [+ 0x220] x [+ 0x25C]) in the buffer manager's set-up 0x5364FF38 */
++    phaseMul: byRelease({ '1.20': 0x53650080, '1.21': 0x536509c0 }),
++    /** the CapturePpuPdspService holder: its getter (its movw / movt name the initialised flag and the object) */
++    pdspGetter: byRelease({ '1.20': 0x53a8a604, '1.21': 0x53a8bbcc }),
++    pdspFlag: byRelease({ '1.20': 0x553a4da4, '1.21': 0x553a4dac }), pdspObject: byRelease({ '1.20': 0x553a4d98, '1.21': 0x553a4da0 }),
++    /** CapturePpuPdspService's set-up: its call of MakePos (r1 the position set-up, r3 the PDSP mode, [sp] the line offset) */
++    makePosCall: byRelease({ '1.20': 0x53a868f0, '1.21': 0x53a87eb8 }), makePos: byRelease({ '1.20': 0x53a86690, '1.21': 0x53a87c58 }),
++    /** the cache maintenance object and its clean + invalidate of a range (the frame routine runs them on the phase block after the test) */
++    cacheObj: byRelease({ '1.20': 0x53918010, '1.21': 0x53918d48 }), cacheOp: byRelease({ '1.20': 0x5391801c, '1.21': 0x53918d54 }),
++    frameCacheCall: byRelease({ '1.20': 0x5365ea88, '1.21': 0x5365f3c8 }),
++    /** the elapsed timer (as the movie AF reads it: its holder, raw tick, microseconds between two ticks) */
++    timerHolder: adr(0x53919d68), tick: adr(0x5391ca64), elapsed: adr(0x5391ca74),
++    /** CafProcess's periodic function (r0 = the CafProcess object): its first words */
++    cafPeriodic: byRelease({ '1.20': 0x53621f6c, '1.21': 0x536228ac }),
++    /** the live view's per-frame call of the next recipe's set-up (the phase write channels' PWSA among it); the LV interrupt callback's
++     * id 0xB (SEN DMA ERROR) branch's first word (`movw r2, #..`, the status in r5); BuildPackage's ldr of the write channels' first
++     * register base, 0x2800C800 (movie4kaf.c PWCH = it + 4 x 0x100) */
++    pwsaCall: byRelease({ '1.20': 0x53664f28, '1.21': 0x53665868 }), pwsaFn: byRelease({ '1.20': 0x53664a34, '1.21': 0x53665374 }),
++    senErr: byRelease({ '1.20': 0x5365d660, '1.21': 0x5365dfa0 }), senErrWord: byRelease({ '1.20': 0xe30521f8, '1.21': 0xe3062888 }),
++    buildPackageLdr: byRelease({ '1.20': 0x53a1e5bc, '1.21': 0x53a1fb84 }),
++    /** the frame routine's test of the recipe's + 0xBC0 (`ldrb r3, [r5, #0xbc0]`, r4 = the live view process object, r5 = the recipe) */
++    gate: byRelease({ '1.20': 0x5365ea54, '1.21': 0x5365f394 }),
++    /** where the live view is started: `bl` to the 4K latch stub (`movie4k.ts`) */
++    startCall: adr(0x5365ba0c),
++    /** the heap's first block (`movw r3, #lo` / `movt r3, #0x5583`) and the start-up zero fill's end (a literal) */
++    heapStart: adr(0x53ad3684), zeroFillEnd: adr(0x53000460),
++  };
++}
++
++/** an address in the appended part (after either release's official image, below the RAM) */
++const appended = (x: number): boolean => x >= 0x54400000 && x < 0x55000000;
++function movwOf(w: number): number | undefined {
++  return (w & 0x0ff00000) === 0x03000000 ? ((w >>> 4) & 0xf000) | (w & 0xfff) : undefined;
++}
++
++/** Every word changed in the official image (for tests). */
++export function movie4kAfSites(): number[] {
++  const a = places();
++  return [a.phaseMul, a.makePosCall, a.cafPeriodic, a.pwsaCall, a.senErr, a.gate, a.startCall, a.heapStart, a.zeroFillEnd];
++}
++
++export interface Movie4kAfLayout { ctx: number; code: number; area: number; gateStub: number; startStub: number; cafStub: number; makePosStub: number; pwsaStub: number; errStub: number }
++
++/** The 4K part of the movie AF. `latch`: the 4K latch byte (`movie4k.ts` MOVIE4K_LATCH). Last of the additions (it moves the heap start). */
++export function installMovie4kAf(p: Patch, latch: number): Movie4kAfLayout {
++  const a = places();
++  // --- what must be the official code (or the 4K latch's call)
++  if (p.word(a.phaseMul) !== 0xe3a0600a || p.word(a.phaseMul + 4) !== 0xe00a0296) fail('unexpected words at the phase buffers\' size (mov r6, #0xa; mul sl, r6, r2)');
++  if (p.word(a.pdspGetter + 8) !== movWord(4, lo(a.pdspFlag)) || p.word(a.pdspGetter + 12) !== movWord(4, hi(a.pdspFlag), true)
++    || p.word(a.pdspGetter + 0x20) !== movWord(0, lo(a.pdspObject)) || p.word(a.pdspGetter + 0x24) !== movWord(0, hi(a.pdspObject), true)) fail('the CapturePpuPdspService getter does not name its flag and object as expected');
++  if (p.word(a.makePosCall) !== branchWord(a.makePosCall, a.makePos, 14, true) || p.word(a.makePosCall - 0x10) !== 0xe1a03005 || p.word(a.makePos) !== 0xe1a0c00d) fail('unexpected words at the call of MakePos');
++  if (p.word(a.frameCacheCall) !== branchWord(a.frameCacheCall, a.cacheOp, 14, true) || p.word(a.frameCacheCall - 12) !== branchWord(a.frameCacheCall - 12, a.cacheObj, 14, true)
++    || ((p.word(a.cacheObj) & 0xfff0f000) >>> 0) !== 0xe3000000 || ((p.word(a.cacheObj + 4) & 0xfff0f000) >>> 0) !== 0xe3400000 || p.word(a.cacheOp) !== 0xe1a0c00d) fail('unexpected words at the cache maintenance the frame routine runs');
++  {
++    const lit = a.buildPackageLdr + 8 + (p.word(a.buildPackageLdr) & 0xfff);
++    if (p.word(a.pwsaCall) !== branchWord(a.pwsaCall, a.pwsaFn, 14, true) || p.word(a.pwsaCall - 4) !== 0xe1a00004 || p.word(a.pwsaCall + 4) !== 0xe5950000
++      || p.word(a.senErr) !== a.senErrWord || ((p.word(a.buildPackageLdr) & 0xfffff000) >>> 0) !== 0xe59f5000 || p.word(lit) !== 0x2800c800) fail('unexpected words at the per-frame set-up call, the SEN DMA error branch or the write channels\' register base');
++  }
++  if (p.word(a.timerHolder) !== 0xe1a0c00d || p.word(a.tick) !== 0xe5900004 || p.word(a.tick + 0xc) !== 0xe12fff13 || p.word(a.elapsed) !== 0xe1510002) fail('unexpected words at the elapsed timer\'s functions');
++  if (p.word(a.cafPeriodic) !== 0xe1a0c00d || p.word(a.cafPeriodic + 4) !== 0xe92ddbf0 || p.word(a.cafPeriodic + 0x1c) !== 0xe59122e0 || p.word(a.cafPeriodic + 0x20) !== 0xe1a04000) fail('unexpected words at CafProcess\'s periodic function');
++  if (p.word(a.gate) !== 0xe5d53bc0) fail('unexpected word at the frame routine\'s test (ldrb r3, [r5, #0xbc0])');
++  if (p.word(a.gate - 4) !== 0x1a000012 || p.word(a.gate + 4) !== 0xe3560000 || p.word(a.gate + 8) !== 0x03a03000) fail('unexpected words round the frame routine\'s test');
++  const start = p.word(a.startCall);
++  if (start >>> 24 !== 0xeb) fail('the live view start call is not a bl');
++  const startTarget = branchTarget(a.startCall, start);
++  if (!appended(startTarget)) fail('the live view start call does not go to the 4K latch stub');
++  // --- the RAM
++  const hw = p.word(a.heapStart), ht = p.word(a.heapStart + 4);
++  const heap = ((movwOf(hw) ?? fail('heap start: not a movw')) | (0x5583 << 16)) >>> 0;
++  if (ht !== movWord(3, 0x5583, true) || (hw >>> 12 & 15) !== 3 || ![0x55839080, 0x55839280, 0x55839300].map(adr).includes(heap)) fail('the heap does not start where it was expected');
++  const fill = p.word(a.zeroFillEnd);
++  if (![0x55839080, 0x55839280, 0x55839300].map(adr).includes(fill)) fail('unexpected end of the start-up zero fill');
++  const area = heap, after = heap + MOVIE4KAF_AREA_BYTES;
++  if (hi(after) !== 0x5583) fail('internal: area');
++  p.setWord(a.heapStart, movWord(3, lo(after)), '4K movie AF: the heap starts later, the module\'s state before it');
++  p.setWord(a.zeroFillEnd, after, '4K movie AF: the start-up zero fill also clears the module\'s state');
++  // --- the module and its context (movie4kaf.c struct ctx); the state's word 0 counts the live views, word 1 is the CafProcess object
++  const module = Uint8Array.from(atob(MOVIE4KAF_CODE), (c) => c.charCodeAt(0));
++  if (module.length !== MOVIE4KAF_CODE_LENGTH) throw new FirmwareError('internal', '4K movie AF: embedded module length');
++  const ctx = p.append(u32le([MOVIE4KAF_MAGIC, area, latch, VIDEOAF_FRESH, a.timerHolder, a.tick, a.elapsed, a.cacheObj, a.cacheOp, a.pdspFlag, a.pdspObject, MOVIE4KAF_PHASE_MUL]), 16);
++  const code = p.append(module, 16);
++  const loadCtx = `movw r0,#${lo(ctx)};movt r0,#${hi(ctx)}`;
++  // reached by a `b` (lr is the routine's own); in: r4 = live view process object, r5 = recipe; out: r3 = recipe + 0xBC0, every
++  // other register and the flags as they were; back to the word after the test (eight words pushed: the stack stays 8-byte aligned)
++  const gateStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r7,ip,lr}
++     mrs ip,apsr
++     push {r3,ip}
++     ${loadCtx}
++     mov r1,#0
++     mov r2,r4
++     mov r3,r5
++     bl #${code}
++     pop {r3,ip}
++     msr apsr_nzcvq,ip
++     pop {r0,r1,r2,r7,ip,lr}
++     ldrb r3,[r5,#0xbc0]
++     b #${a.gate + 4}`, at), 16);
++  // the live view's start: one more live view, the byte cleared; then the 4K latch stub (r3, ip free, as it uses them)
++  const startStub = p.append((at) => assembleWords(
++    `movw ip,#${lo(area)};movt ip,#${hi(area)}
++     ldr r3,[ip]
++     add r3,r3,#1
++     str r3,[ip]
++     movw ip,#${lo(VIDEOAF_FRESH)};movt ip,#${hi(VIDEOAF_FRESH)}
++     mov r3,#0
++     strb r3,[ip]
++     b #${startTarget}`, at), 16);
++  // CafProcess's periodic function: its object (r0) noted, then its own `mov ip, sp` and back (ip is free at a function's entry)
++  const cafStub = p.append((at) => assembleWords(
++    `movw ip,#${lo(area + 4)};movt ip,#${hi(area + 4)}
++     str r0,[ip]
++     mov ip,sp
++     b #${a.cafPeriodic + 4}`, at), 16);
++  // after MakePos has written a PDSP mode 0 position set-up (the 4K read-out) in a 4K AF live view (latch bits 2 .. 3), the areas moved
++  // into the read-out; MakePos is called from the stub with the caller's arguments, its fifth (the caller's [sp]) copied
++  const makePosStub = p.append((at) => assembleWords(
++    `push {r4,r5,r6,r7,r8,lr}
++     sub sp,sp,#8
++     mov r4,r1
++     mov r5,r3
++     mov r6,r2
++     ldr ip,[sp,#32]
++     str ip,[sp]
++     bl #${a.makePos}
++     mov r8,r0
++     cmp r5,#0
++     bne done
++     movw ip,#${lo(latch)};movt ip,#${hi(latch)};ldrb ip,[ip]
++     tst ip,#12
++     beq done
++     mov r3,r6
++     mov r2,r4
++     ${loadCtx}
++     mov r1,#5
++     bl #${code}
++     done: mov r0,r8
++     add sp,sp,#8
++     pop {r4,r5,r6,r7,r8,pc}`, at), 16);
++  // after the next recipe's set-up (this frame's PWSA written): the write channels (which 15)
++  const pwsaStub = p.append((at) => assembleWords(
++    `push {r4,lr}
++     bl #${a.pwsaFn}
++     ${loadCtx}
++     mov r1,#15
++     mov r2,#0
++     mov r3,#0
++     bl #${code}
++     pop {r4,pc}`, at), 16);
++  // the LV interrupt callback's SEN DMA ERROR (id 0xB): the status (r5) noted, every register and the flags kept, then its own movw and back
++  const errStub = p.append((at) => {
++    const body = assembleWords(
++      `push {r0,r1,r2,r3,r7,ip,lr}
++       mrs ip,apsr
++       push {ip}
++       mov r2,r5
++       ${loadCtx}
++       mov r1,#16
++       mov r3,#0
++       bl #${code}
++       pop {ip}
++       msr apsr_nzcvq,ip
++       pop {r0,r1,r2,r3,r7,ip,lr}`, at);
++    const here = at + 4 * body.length;
++    return [...body, a.senErrWord, branchWord(here + 4, a.senErr + 4)];
++  }, 16);
++  p.setWord(a.phaseMul, (0xe3a06000 | MOVIE4KAF_PHASE_MUL) >>> 0, '4K movie AF: the live view\'s phase buffers 16 x [+ 0x220] x [+ 0x25C] bytes (officially 10 x)');
++  p.setWord(a.makePosCall, branchWord(a.makePosCall, makePosStub, 14, true), '4K movie AF: the PDSP position areas moved into the 4K read-out after MakePos');
++  p.setWord(a.cafPeriodic, branchWord(a.cafPeriodic, cafStub), '4K movie AF: CafProcess\'s object noted (its recording flag)');
++  p.setWord(a.pwsaCall, branchWord(a.pwsaCall, pwsaStub, 14, true), '4K movie AF: a stopped phase write channel started again while recording');
++  p.setWord(a.senErr, branchWord(a.senErr, errStub), '4K movie AF: the SEN DMA error\'s channel noted');
++  p.setWord(a.gate, branchWord(a.gate, gateStub), '4K movie AF: plane 1 repacked into the FHD layout before the hand-over');
++  p.setWord(a.startCall, branchWord(a.startCall, startStub, 14, true), '4K movie AF: live view starts counted');
++  return { ctx, code, area, gateStub, startStub, cafStub, makePosStub, pwsaStub, errStub };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/movieexp.ts b/core/src/fw/gr4v120/aspect/movieexp.ts
 new file mode 100644
@@ -7235,7 +7501,7 @@ diff --git a/core/src/fw/gr4v120/aspect/moviesr.ts b/core/src/fw/gr4v120/aspect/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/moviesr.ts
-@@ -0,0 +1,349 @@
+@@ -0,0 +1,366 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Shake reduction for movies by sensor shift (GR IV firmware 1.20 and 1.21): the movie menu's
@@ -7300,6 +7566,10 @@ new file mode 100644
 + * Movie SR switched on while a live view without the margin runs (an Fn button's Shake Reduction, or Electronic
 + * chosen without a new set-up): its window has no margin to move in until the next set-up, so 0x13 is on meanwhile
 + * (the sensor shift stands in). The state is built again when a set-up changes the margin, so that 0x13 follows.
++ *
++ * With the movie AF in the build (`sensorOnly`) the list has one row, Sensor Shift, in FHD and 4K: Electronic's margin cuts the
++ * AF's phase data (5 blocks instead of 15; a 4K clip never locked) and Off has nothing over Sensor Shift. Whatever was set
++ * before (or Movie SR switched on by an Fn button) counts as Sensor Shift: no margin, 0x13 on, the icon of Sensor Shift.
 + */
 +import { FirmwareError } from '../../types';
 +import { assembleWords, branchTarget, branchWord, movImmediate, movWord } from './arm';
@@ -7419,7 +7689,8 @@ new file mode 100644
 + * Before any addition that copies the list table is fine, and after: the record is changed where
 + * the table is.
 + */
-+export function installMovieSr(patch: Patch, shift: ShiftCode | null): void {
++export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: { sensorOnly?: boolean } = {}): void {
++  const only = !!options.sensorOnly;
 +  const BYTE = `movw r3, #${lo(MOVIE_BYTE)}; movt r3, #${hi(MOVIE_BYTE)}`;
 +  const LIVE = `movw ip, #${lo(SETTINGS + MOVIE_SR_LIVE)}; movt ip, #${hi(SETTINGS + MOVIE_SR_LIVE)}; ldrb ip, [ip]`;
 +  // --- What this relies on.
@@ -7455,8 +7726,12 @@ new file mode 100644
 +  expectWord(patch, SR_SET + 0x2c, branchWord(SR_SET + 0x2c, MOVIE_SR_SET));
 +
 +  // --- The list: Off, Sensor Shift, Electronic (this = r0; draw: item = r1, row = r2; set, current: row = r1).
-+  const count = patch.append((at) => assembleWords('mov r0, #3; bx lr', at), 16);
-+  const draw = patch.append((at) => assembleWords(
++  const count = patch.append((at) => assembleWords(`mov r0, #${only ? 1 : 3}; bx lr`, at), 16);
++  const draw = only ? patch.append((at) => assembleWords(
++    `cmp r2, #0; bxne lr
++     mov r0, r1
++     movw r1, #${ICON_SR_ON}; movw r2, #${MOVIESR_TEXT_IDS.sensor}
++     b #${LIST_SET_ITEM}`, at), 16) : patch.append((at) => assembleWords(
 +    `cmp r2, #2; bxhi lr
 +     mov r0, r1
 +     movw r1, #${ICON_SR_OFF}; movw r3, #${TEXT_OFF}
@@ -7466,10 +7741,11 @@ new file mode 100644
 +     mov r2, r3
 +     b #${LIST_SET_ITEM}`, at), 16);
 +  // set: the bit, then Movie SR through the camera's own setter (its property goes to the camera side), then the state for the unit.
++  // (Sensor Shift only: its one row is Sensor Shift.)
 +  const set = patch.append((at) => assembleWords(
-+    `cmp r1, #2; bxhi lr
++    `cmp r1, #${only ? 0 : 2}; bxhi lr
 +     push {r4, lr}
-+     mov r4, r1
++     mov r4, r1${only ? '; mov r4, #1' : ''}
 +     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_SENSOR_SR_BIT}
 +     cmp r4, #1; orreq ip, ip, #${MOVIE_SENSOR_SR_BIT}
 +     strb ip, [r3]
@@ -7485,16 +7761,19 @@ new file mode 100644
 +  const MODE = `${LIVE}; cmp ip, #0; movne r0, #2; bne have
 +     ${BYTE}; ldrb r0, [r3]; and r0, r0, #${MOVIE_SENSOR_SR_BIT}
 +     have:`;
-+  const current = patch.append((at) => assembleWords(
-+    `${MODE} cmp r0, r1; moveq r0, #1; movne r0, #0; bx lr`, at), 16);
++  const current = patch.append((at) => assembleWords(only
++    ? 'cmp r1, #0; moveq r0, #1; movne r0, #0; bx lr'
++    : `${MODE} cmp r0, r1; moveq r0, #1; movne r0, #0; bx lr`, at), 16);
 +  patch.setWord(record + 0x0c, count, 'movie shake reduction: three rows');
-+  patch.setWord(record + 0x14, draw, 'movie shake reduction: Off, Sensor Shift, Electronic');
++  patch.setWord(record + 0x14, draw, only ? 'movie shake reduction: Sensor Shift only (movie AF)' : 'movie shake reduction: Off, Sensor Shift, Electronic');
 +  patch.setWord(record + 0x24, set, 'movie shake reduction: the row chosen');
 +  patch.setWord(record + 0x2c, current, 'movie shake reduction: the row current');
 +
 +  // --- The icon of the setting: (resources + 4, Movie SR, variant).
-+  const icon = patch.append((at) => assembleWords(
-+    `cmp r2, #0; bne native
++  const icon = patch.append((at) => assembleWords(only
++    ? `cmp r2, #0; bne #${ICON_OF}
++     movw r0, #${ICON_SR_ON}; bx lr`
++    : `cmp r2, #0; bne native
 +     cmp r1, #0; movwne r0, #${MOVIESR_ICON_ID}; bxne lr
 +     ${BYTE}; ldrb r3, [r3]; tst r3, #${MOVIE_SENSOR_SR_BIT}
 +     movwne r0, #${ICON_SR_ON}; bxne lr
@@ -7512,8 +7791,12 @@ new file mode 100644
 +     cmp r0, #0
 +     pop {r0, r1, r2, r3, ip, lr}
 +     movne r2, #0` : '';
-+  const state = patch.append((at) => assembleWords(
-+    `${BYTE}; ldrb r2, [r3]; and r2, r2, #${MOVIE_SENSOR_SR_BIT}
++  // (Sensor Shift only: on, unless the sensor is held.)
++  const state = patch.append((at) => assembleWords(only
++    ? `mov r2, #1
++     ${held}
++     bx lr`
++    : `${BYTE}; ldrb r2, [r3]; and r2, r2, #${MOVIE_SENSOR_SR_BIT}
 +     cmp r6, #0; beq have
 +     movw ip, #${lo(MOVIESR_LATCH)}; movt ip, #${hi(MOVIESR_LATCH)}; ldrb r2, [ip]; and r2, r2, #1
 +     have:
@@ -7533,8 +7816,8 @@ new file mode 100644
 +  const LATCH = `movw r3, #${lo(MOVIESR_LATCH)}; movt r3, #${hi(MOVIESR_LATCH)}`;
 +  const setup = patch.append((at) => assembleWords(
 +    `push {r0, r1, r2, r3, ip, lr}
-+     ldr r0, [r4, #0x3bc]; bl #${CAMERA_MOVIE_SR}
-+     cmp r0, #0; moveq r1, #1; movne r1, #0
++     ${only ? 'mov r1, #1' : `ldr r0, [r4, #0x3bc]; bl #${CAMERA_MOVIE_SR}
++     cmp r0, #0; moveq r1, #1; movne r1, #0`}
 +     ${LATCH}; ldrb r2, [r3]; strb r1, [r3]
 +     eor r0, r1, #1; str r0, [sp, #0xc]
 +     cmp r1, r2; beq same
@@ -7546,7 +7829,7 @@ new file mode 100644
 +    `${LATCH}; ldrb r3, [r3]
 +     eor r3, r3, #1
 +     bx lr`, at), 16);
-+  patch.setWord(MARGIN_SETUP, branchWord(MARGIN_SETUP, setup, 14, true), 'movie shake reduction: the margin with Electronic only');
++  patch.setWord(MARGIN_SETUP, branchWord(MARGIN_SETUP, setup, 14, true), only ? 'movie shake reduction: no margin (Sensor Shift only)' : 'movie shake reduction: the margin with Electronic only');
 +  patch.setWord(MARGIN_UPDATE, branchWord(MARGIN_UPDATE, update, 14, true), 'movie shake reduction: the margin as decided at set-up');
 +
 +  // --- The copies of the state for the unit (to = r0, from = r1, bytes = r2): 0x13 held at 0 while a change of still /
@@ -12382,7 +12665,7 @@ diff --git a/core/src/fw/gr4v120/aspect/videoaf.ts b/core/src/fw/gr4v120/aspect/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/videoaf.ts
-@@ -0,0 +1,379 @@
+@@ -0,0 +1,396 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Movie AF driven by the phase data (GR IV 1.20 and 1.21; tools/gr4v120/videoaf: README.md, vafquick.c).
@@ -12425,7 +12708,7 @@ new file mode 100644
 + * 0x55839080, which build.ts makes it do). The module can write a record of each recording to the card; this build gives
 + * it no file service (the `file_holder` native is a stub that returns 0), so nothing is written. The record is kept in RAM.
 + *
-+ * The module bytes are those of the build its camera rounds were made with (module version 13, README.md).
++ * The module bytes are those of the build its last camera round was made with (module version 36, README.md).
 + * GR IV 1.20 and 1.21 (not 1.11). 1.21 runs this through its address table: the hooked code and everything the context
 + * checks below names is the same there, moved, with only branches and movw/movt address constants relocated; the struct
 + * offsets the module reads are those of the same instructions. The addresses are looked up (adr) when the option is installed.
@@ -12437,6 +12720,10 @@ new file mode 100644
 +import { adr } from '../target';
 +
 +export const VIDEOAF_MAGIC = 0x51414656; // "VFAQ"
++/** The ends of the lens's travel as the lens position (0x5360E934) gives them: far -159 and near +400 in every FHD record of the
++ * camera; a phase result that puts the focus 40 units beyond one is not believed (module version 22). */
++const LENS_FAR_END = -159, LENS_NEAR_END = 400;
++
 +/** Module flags (struct ctx in vafquick.c): step size, direction, the record, standby, keeping the focus without a search. */
 +const FLAGS = 0x1f;
 +/** Units/s asked per unit of a marked move, and the most a marked move asks (the lens's own ordinary limit). */
@@ -12639,8 +12926,18 @@ new file mode 100644
 +  return [a.cap, a.cap + 4, a.cap + 8, a.cap + 12, a.cap + 16, a.areaSize, a.areaType, a.wobbleCall, a.stopSlot, a.voteCall, a.monitorCall, a.speedWord, a.lensTest, a.keepPhase, a.askCall];
 +}
 +
++/** With 4K movies in the build (`movie4k.ts`): what tells the module that a live view is set up for 4K, and whether the phase data of
++ * this frame is new there. */
++export interface VideoAfOptions {
++  /** The 4K latch of `movie4k.ts` (bit 0: this live view is set up for 4K; 0x3F: and for the movie AF's phase data, `movie4k-af.ts`). */
++  latch?: number;
++  /** A byte `movie4k-af.ts` renews every frame of a 4K live view (bit 0: plane 1 of this frame's phase buffer is new and repacked), and
++   *  its bits: new when ((byte ^ (zafBits >> 8)) & (zafBits & 0xFF || 0xFF)) != 0. Without it the input counts as new. */
++  zafFlag?: number; zafBits?: number;
++}
++
 +/** Movie AF driven by the phase data (option videoAf). */
-+export function installVideoAf(p: Patch): VideoAfLayout {
++export function installVideoAf(p: Patch, options: VideoAfOptions = {}): VideoAfLayout {
 +  const a = places();
 +  callTo(p, a.wobbleCall, a.wobbleStep, 'wobbling step call');
 +  if (p.word(a.stopSlot) !== a.stopCallback) fail('unexpected movie-state-0 callback');
@@ -12659,7 +12956,10 @@ new file mode 100644
 +  p.setWord(a.areaType, a.areaType3, 'movie AF: focus mode 8 (MovieRecording) gets area type 1 (one frame) instead of 5 (auto area)');
 +  const module = videoAfModule();
 +  // ctx word 7 (`file_holder`) is set below to a stub that returns 0: no file service, the record stays in RAM.
-+  const ctx = p.append(u32le([VIDEOAF_MAGIC, a.slot, FLAGS, a.alloc, a.timerHolder, a.tick, a.elapsed, 0, a.wobbleStep, a.lensPosition, a.ask, a.lensState, a.wobbleMove, a.lensTake, a.lensGiveBack]), 16);
++  // words 18, 19 (module version 23): the byte saying whether this frame's phase data is new in 4K (`movie4k-af.ts`), and its bits (0: no byte, always new)
++  // words 16, 17 (module version 22): the ends of the lens's travel as the lens position reads (-159, 400 in every recording so far)
++  // word 15 (module version 17): the 4K latch (0: none; the word was the context's padding before): a 4K live view without its phase data is left to the camera
++  const ctx = p.append(u32le([VIDEOAF_MAGIC, a.slot, FLAGS, a.alloc, a.timerHolder, a.tick, a.elapsed, 0, a.wobbleStep, a.lensPosition, a.ask, a.lensState, a.wobbleMove, a.lensTake, a.lensGiveBack, options.latch ?? 0, LENS_FAR_END >>> 0, LENS_NEAR_END, options.zafFlag ?? 0, options.zafBits ?? (options.zafFlag !== undefined ? 1 : 0)]), 16);
 +  const code = p.append(module, 16);
 +  const loadCtx = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
 +  const wobbleStub = p.append((at) => assembleWords(

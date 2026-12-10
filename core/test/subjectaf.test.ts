@@ -80,8 +80,10 @@ for (const { version, path, HOOKS, FACE, HEAP, code } of releases) describe.skip
       }
       expect(FACE_BEFORE.map((_, i) => word(a, FACE + 4 * i))).toEqual(FACE_BEFORE);
       expect(FACE_AFTER.map((_, i) => word(b, FACE + 4 * i))).toEqual(FACE_AFTER);
-      expect([word(a, HEAP), word(b, HEAP), word(b, HEAP + 4)]).toEqual([0xe3093080, 0xe3093280, 0xe3453583]);
-      expect(word(b, ZERO_FILL_END)).toBe(HEAP_END);
+      // (with 4K movies and the movie AF, `movie4kaf.ts` puts its 512 bytes after these and the heap after them)
+      const after4k = o.movie4k && o.videoAf ? 0x200 : 0;
+      expect([word(a, HEAP), word(b, HEAP), word(b, HEAP + 4)]).toEqual([0xe3093080, 0xe3093280 + after4k, 0xe3453583]);
+      expect(word(b, ZERO_FILL_END)).toBe(HEAP_END + after4k);
       // The module (this release's compile), the model, the context.
       expect(module.length).toBe(code.SUBJECTAF_CODE_LENGTH);
       expect([model.length, sha(model)]).toEqual([SUBJECTAF_MODEL_LENGTH, SUBJECTAF_MODEL_SHA256]);
@@ -97,13 +99,17 @@ for (const { version, path, HOOKS, FACE, HEAP, code } of releases) describe.skip
       expect(findWord(b, MAGIC, a.length)).toBe(c);
       if (plain) {
         // Within the official image, against the same build without it, only the declared words differ.
-        const own = new Set([...HOOKS.map((h) => h[1]), FACE, FACE + 4, FACE + 8, HEAP, ZERO_FILL_END]);
+        // (with 4K movies and the movie AF: the branches to `movie4kaf.ts`'s and `movie4k.ts`'s stubs, appended after this addition's, move with it)
+        const m4k = !after4k ? [] : version === '1.20' ? [0x53a868f0, 0x53621f6c, 0x53664f28, 0x5365d660, 0x5365ea54, 0x5365ba0c, 0x53668118] : [0x53a87eb8, 0x536228ac, 0x53665868, 0x5365dfa0, 0x5365f394, 0x5365c34c, 0x53668a58];
+        const own = new Set([...HOOKS.map((h) => h[1]), FACE, FACE + 4, FACE + 8, HEAP, ZERO_FILL_END, ...m4k]);
         const q = rtos(plain.file);
         const changed: string[] = [];
         for (let i = 0; i < a.length - 16; i += 4) if (!own.has(0x53000000 + i) && word(q, 0x53000000 + i) !== word(b, 0x53000000 + i)) changed.push((0x53000000 + i).toString(16));
         expect(changed).toEqual([]);
         // Everything the other additions build stays where it was: subject recognition is appended after them.
-        const end = recordStart(q);
+        // (`movie4kaf.ts` is appended after every addition, subject recognition too: the comparison ends where it begins in the build without)
+        const m4kAt = after4k ? findWord(q, 0x46413446, a.length) - 0x53000000 : -1;
+        const end = m4kAt > 0 ? m4kAt : recordStart(q);
         let first = end;
         for (let i = a.length; i < end; i += 4) {
           const x = 0x53000000 + i;
