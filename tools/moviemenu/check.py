@@ -30,7 +30,13 @@ build with them (the calls they make out replaced by recorders):
      and the next HOLD - 1 say 0x13 = 0, every other byte the same; never a change of still / movie with 0x13 = 1 on
      both sides.
 
-    python3 check.py 1.20|1.21 BUILT-WITHOUT-RTOS BUILT-WITH-RTOS [shift]      (shift: Sensor Shift is in both builds)
+With the movie AF in both builds (`af`; videoaf.ts) Movie SR has no Electronic: B a movie reports field 0x13 for "Sensor Shift"
+and for Movie SR on, whatever the margin; C no movie live view has the margin, and the first set-up builds the state; E two rows
+(Off, Sensor Shift), both leave Movie SR off, Movie SR on shows as Sensor Shift in the list and in the icons; A the places of the
+4K phase data (movie4kaf.ts, checked by tools/movie4kaf/check.py) differ as well; F a live view started with 4K takes the latch 0x3F.
+
+    python3 check.py 1.20|1.21 BUILT-WITHOUT-RTOS BUILT-WITH-RTOS [shift] [af]
+    (shift: Sensor Shift is in both builds; af: the movie AF is in both builds)
 """
 import itertools
 import random
@@ -41,6 +47,7 @@ from unicorn.arm_const import *
 
 release, without_path, with_path = sys.argv[1:4]
 with_shift = 'shift' in sys.argv[4:]
+with_af = 'af' in sys.argv[4:]
 if release not in ('1.20', '1.21'): sys.exit('release: 1.20 or 1.21')
 B = lambda a120, a121: a121 if release == '1.21' else a120
 BASE = 0x53000000
@@ -136,6 +143,9 @@ sr_record = select + 62 * 0x4c
 named = {SR_STATE_MOVIE, SR_PROPERTY, MARGIN_SETUP, MARGIN_UPDATE, LINE_ICON_CALL, SCREEN_ICON_TAIL, SWITCH, START_SIZE_CALL, COPY_SENT, COPY_PERIODIC}
 if sr_record < OFFICIAL_END: named |= {sr_record + o for o in (0x0c, 0x14, 0x24, 0x2c)}
 named |= {MOVIE_MENU + 0x8c + 12 * 8, MOVIE_MENU + 0x1bc + 12 * 4}
+# with the movie AF: the 4K phase data's places (movie4kaf.ts, and movie4k.ts's recipe row), the heap's start and the zero fill's end
+if with_af: named |= {B(0x53650080, 0x536509c0), B(0x53a868f0, 0x53a87eb8), B(0x53621f6c, 0x536228ac), B(0x53664f28, 0x53665868), B(0x5365d660, 0x5365dfa0),
+                      B(0x5365ea54, 0x5365f394), B(0x53668118, 0x53668a58), B(0x53ad3684, 0x53ad4c4c), 0x53000460}
 # may differ: the menus' shared places (the controller factory, the two "current menu" functions, the end of the official
 # list records), which another addition's menu changes as well; Movie SR's record in the official table when the table is copied later
 shared = {B(0x531871bc, 0x531871bc), B(0x531d7860, 0x531d7e68), B(0x531e361c, 0x531e3c24), B(0x531d87a0, 0x531d8da8)} | {B(0x53dcd470, 0x53dceb08) + 62 * 0x4c + o for o in (0x0c, 0x14, 0x24, 0x2c)}
@@ -180,11 +190,11 @@ for mode, still, movie, bit, live, held, latch in itertools.product((0, 1), (0, 
     if mode == 0: assert got == state(ep, mode, still, movie, bit, live, held), ('still', got)
     else:
         # Movie SR as the camera side has it, whatever the settings' byte says: off, Sensor Shift; on, a live view without the margin
-        mech = 0 if held else (latch if movie else bit & 1)
+        mech = 0 if held else ((1 if with_af else latch) if movie else bit & 1)
         assert got == [(0x13, mech), (0x14, 1 if movie else 0)], (mode, still, movie, bit, live, held, latch, got)
         assert state(ep, mode, still, movie, bit, live, held) == [(0x13, 0), (0x14, 1 if movie else 0)]
     n += 1
-print(f'B. the state for the unit: {n} combinations; a movie reports the sensor shift for "Sensor Shift" and for Movie SR on while the live view has no margin' + (', not while the composition adjustment holds the sensor' if with_shift else ''))
+print(f'B. the state for the unit: {n} combinations; a movie reports the sensor shift for "Sensor Shift" and for Movie SR on' + ('' if with_af else ' while the live view has no margin') + (', not while the composition adjustment holds the sensor' if with_shift else ''))
 
 
 # ---- C: the margin
@@ -209,15 +219,16 @@ for flags, f97a4, msr in itertools.product((0, 1, 2, 3), (0, 1), (0, 1, 5)):
     # before any set-up: as without the options
     assert margin(ew, MARGIN_UPDATE_FN, MARGIN_UPDATE_END, flags, f97a4, msr) == official(MARGIN_UPDATE_FN, MARGIN_UPDATE_END)
     got = margin(ew, MARGIN_SETUP_FN, MARGIN_SETUP_END, flags, f97a4, msr); want = official(MARGIN_SETUP_FN, MARGIN_SETUP_END)
-    assert got[1:] == want[1:] and got[0] == ((1 if msr else 0) if on_path else want[0]), (flags, f97a4, msr, got[0])
-    assert ew.built == ([SCR + 0x3000] if on_path and not msr else []) and ep.built == [], (flags, f97a4, msr, ew.built)   # the latch was 0
+    wide = 1 if msr and not with_af else 0          # the margin: Movie SR at set-up; never with the movie AF
+    assert got[1:] == want[1:] and got[0] == (wide if on_path else want[0]), (flags, f97a4, msr, got[0])
+    assert ew.built == ([SCR + 0x3000] if on_path and not wide else []) and ep.built == [], (flags, f97a4, msr, ew.built)   # the latch was 0
     if on_path:                                     # set up again with the same: not built again
         margin(ew, MARGIN_SETUP_FN, MARGIN_SETUP_END, flags, f97a4, msr); assert ew.built == []
     for later in (0, 1):                            # while the live view runs, whatever Movie SR becomes
         got = margin(ew, MARGIN_UPDATE_FN, MARGIN_UPDATE_END, flags, f97a4, later); want = official(MARGIN_UPDATE_FN, MARGIN_UPDATE_END, later)
-        assert got[1:] == want[1:] and got[0] == ((1 if msr else 0) if on_path else want[0]), (flags, f97a4, msr, later, got[0])
+        assert got[1:] == want[1:] and got[0] == (wide if on_path else want[0]), (flags, f97a4, msr, later, got[0])
     n += 1
-print(f'C. the margin: {n} combinations; for a movie live view it is Movie SR at set-up, kept while the live view runs; the state built again when a set-up changes it')
+print(f'C. the margin: {n} combinations; for a movie live view ' + ('there is none (the movie AF)' if with_af else 'it is Movie SR at set-up, kept while the live view runs') + '; the state built again when a set-up changes it')
 
 
 # ---- D: the unit's property handler
@@ -247,11 +258,12 @@ print(f'D. property handler: 0xFA builds the state; the other {n - 1} properties
 H = {k: u32(img, sr_record + o) for k, o in (('count', 0x0c), ('draw', 0x14), ('set', 0x24), ('current', 0x2c))}
 assert all(v >= OFFICIAL_END for v in H.values())
 assert u32(img, sr_record) == 0x00010000 and u32(img, sr_record + 4) & 0xffff == 415
-assert ew.call(H['count'], [SCR]) == 3
+LAST = 1 if with_af else 2                          # the list's last row: Sensor Shift with the movie AF, else Electronic
+assert ew.call(H['count'], [SCR]) == LAST + 1
 rows = []
 ew.stubs[LIST_SET_ITEM] = lambda e: rows.append((e.r(0), e.r(1), e.r(2))) or None
 for i in range(5): ew.call(H['draw'], [SCR, SCR + 0x700, i])
-assert rows == [(SCR + 0x700, ICON_OFF, T['off']), (SCR + 0x700, ICON_ON, T['sensor']), (SCR + 0x700, ICON_E, T['electronic'])], rows
+assert rows == [(SCR + 0x700, ICON_OFF, T['off']), (SCR + 0x700, ICON_ON, T['sensor']), (SCR + 0x700, ICON_E, T['electronic'])][:LAST + 1], rows
 n = 0
 for i, bit, live in itertools.product(range(4), (0, 1, 2, 3), (0, 1)):
     ew.w8(MOVIE_BYTE, bit); ew.w8(SR_LIVE, live); log = []
@@ -260,11 +272,11 @@ for i, bit, live in itertools.product(range(4), (0, 1, 2, 3), (0, 1)):
     ew.stubs[MOVIE_SR_SET] = lambda e: log.append(('set', e.r(0), e.r(1))) or 1
     ew.stubs[SR_STATE] = lambda e: log.append(('state', e.r(0))) or None
     ew.call(H['set'], [SCR, i]); assert ew.kept()
-    if i > 2: assert log == [] and ew.r8(MOVIE_BYTE) == bit
+    if i > LAST: assert log == [] and ew.r8(MOVIE_BYTE) == bit
     else:
         assert log == [('settings', 0x5e00a000), ('set', S, 1 if i == 2 else 0), ('state', SCR + 0x3000)], (i, log)
         assert ew.r8(MOVIE_BYTE) == (bit & ~1) | (1 if i == 1 else 0)
-    ew.w8(MOVIE_BYTE, bit); mode = 2 if live else (bit & 1)
+    ew.w8(MOVIE_BYTE, bit); mode = LAST if live else (bit & 1)
     for j in range(4): assert ew.call(H['current'], [SCR, j]) == int(j == mode), (bit, live, j)
     n += 1
 del ew.stubs[SR_STATE]
@@ -276,11 +288,11 @@ for site, tail in ((LINE_ICON_CALL, False), (SCREEN_ICON_TAIL, True)):
         ew.w8(MOVIE_BYTE, bit)
         got = ew.call(site, [SCR, v, variant], stops=[site + 4] if not tail else [])
         want = ep.call(site, [SCR, v, variant], stops=[site + 4] if not tail else [])
-        if variant == 0 and v != 0: want = ICON_E
+        if variant == 0 and v != 0: want = ICON_ON if with_af else ICON_E
         elif variant == 0 and (bit & 1): want = ICON_ON
         assert got == want, (hex(site), v, variant, bit, got, want)
         n += 1
-print(f'E. Movie SR: the list (Off / Sensor Shift / Electronic), its set and current, the icons ({n})')
+print(f'E. Movie SR: the list (' + ('Off / Sensor Shift; Movie SR on counts as Sensor Shift' if with_af else 'Off / Sensor Shift / Electronic') + f'), its set and current, the icons ({n})')
 
 # ---- F: 4K
 def start(e, byte, before):
@@ -304,16 +316,17 @@ def drive(e, fps):
 
 
 n = 0
+UHD_LATCH = 0x3f if with_af else 1                 # the latch of a live view started with 4K (movie4k.ts: LATCH_4K_AF with the movie AF)
 assert target(plain, START_SIZE_CALL) == MOVIE_SIZE
 for fps, byte, before in itertools.product((0, 1, 2), (0, 1, 2, 3, 0xfd, 0xff), (0, 1)):
     uhd = bool(byte & 2)
     ep.w8(MOVIE_BYTE, byte); ep.w8(LATCH_4K, before)
     assert drive(ep, fps) == ((4, 3, 2)[fps], 2, 0)
-    assert start(ew, byte, before) == int(uhd), (byte, before)
+    assert start(ew, byte, before) == (UHD_LATCH if uhd else 0), (byte, before)
     for later in (byte, byte ^ 2, 0, 0xff):                    # the setting changed while the live view runs: the answers stay those of its start
         ew.w8(MOVIE_BYTE, later)
         assert drive(ew, fps) == ((4, 6 if uhd else 3, 5 if uhd else 2)[fps], 1 if uhd and fps else 2, int(uhd)), (fps, byte, later, drive(ew, fps))
-        assert ew.r8(LATCH_4K) == int(uhd) and ew.r8(MOVIE_BYTE) == later
+        assert ew.r8(LATCH_4K) == (UHD_LATCH if uhd else 0) and ew.r8(MOVIE_BYTE) == later
         n += 1
 ew.w8(LATCH_4K, 0); ew.w8(MOVIE_BYTE, 0xff)                    # from start-up to the first live view: FHD
 assert drive(ew, 1) == (3, 2, 0)
