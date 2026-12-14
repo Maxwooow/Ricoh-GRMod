@@ -71,8 +71,10 @@ for (const { version, path, HOOKS, HEAP, code } of releases) describe.skipIf(!ex
         if (kind !== 'vtable') expect(word(b, site) >>> 24, what).toBe(kind === 'entry' ? 0xea : 0xeb);
         expect(stub - 0x53000000, what).toBeGreaterThanOrEqual(q.length - 0x1000);
       }
-      expect([word(b, HEAP), word(b, HEAP + 4)]).toEqual([0xe3093300, 0xe3453583]);
-      expect(word(b, ZERO_FILL_END)).toBe(HEAP_AFTER);
+      // (with 4K movies and the movie AF, `movie4kaf.ts` puts its 512 bytes after the state word and the heap after them)
+      const after4k = o.movie4k && o.videoAf ? 0x200 : 0;
+      expect([word(b, HEAP), word(b, HEAP + 4)]).toEqual([0xe3093300 + after4k, 0xe3453583]);
+      expect(word(b, ZERO_FILL_END)).toBe(HEAP_AFTER + after4k);
       // The module (this release's compile) once, after everything else the other additions appended; its context before it.
       expect(module.length).toBe(code.MF_CODE_LENGTH);
       const at = Buffer.from(b).indexOf(Buffer.from(module));

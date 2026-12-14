@@ -142,7 +142,8 @@ export function setTheme(theme: 'original' | 'modern'): void {
 export function modernThemeOn(s: State = state): boolean { return s.theme === 'modern' && !!s.info?.features.modernTheme; }
 export function setVideoAf(videoAf: boolean): void {
   if (videoAf && !state.info?.features.videoAf) return;
-  set({ videoAf }); scheduleSave();
+  // With the movie AF, Movie SR keeps Sensor Shift alone (moviesr.ts): choosing it brings Movie SR along where there is one.
+  set(videoAf && state.info?.features.movieSr ? { videoAf, movieSr: true } : { videoAf }); scheduleSave();
 }
 export function videoAfOn(s: State = state): boolean { return !!s.videoAf && !!s.info?.features.videoAf; }
 export function setDimLightAf(dimLightAf: boolean): void {

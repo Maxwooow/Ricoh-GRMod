@@ -476,12 +476,12 @@ diff --git a/tools/gr4v121/videoaf/README.md b/tools/gr4v121/videoaf/README.md
 @@ -1,7 +1,10 @@
  # Movie AF driven by the phase data (GR IV 1.20 / 1.21)
  
--Build option `videoAf` (`core/src/fw/gr4v121/aspect/videoaf.ts`). Off unless asked for; 1.20 and 1.21 (1.21 through its
-+Build option `videoAf` (`core/src/fw/gr4v120/aspect/videoaf.ts`). Off unless asked for; 1.20 and 1.21 (1.21 through its
- address table, checked in the emulator only); not offered on 1.11.
+-Build option `videoAf` (`core/src/fw/gr4v121/aspect/videoaf.ts`). Off unless asked for; 1.20 and 1.21; not offered on 1.11.
++Build option `videoAf` (`core/src/fw/gr4v120/aspect/videoaf.ts`). Off unless asked for; 1.20 and 1.21; not offered on 1.11.
+ With 4K movies (`movie4k`) in the build as well, the module also drives the lens in 4K: `tools/movie4kaf/README.md`.
 +
 +This is the 1.21 copy of `tools/gr4v120/videoaf` (`tools/port/gr4-121.json`): the addresses below are 1.21's. The module is
-+shared with 1.20 (`gen.py` compiles the 1.20 source); the camera rounds were all made on 1.20.
++shared with 1.20 (`gen.py` compiles the 1.20 source).
  
  ## What the camera does by itself while recording
  
