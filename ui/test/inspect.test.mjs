@@ -103,7 +103,8 @@ describe('compare two firmware files', () => {
     expect(v.other).toMatchObject({ name: 'b.bin', busy: false, summary: b });
     const rows = compare.compareRows(v.summary, v.other.summary, store.getState().lang);
     const diff = rows.filter((r) => r.differs).map((r) => r.label);
-    expect(diff).toEqual(expect.arrayContaining([i18n.t('inspectKind'), i18n.t('inspectRatios'), i18n.t('navDate'), i18n.t('navMovie4k'), `${i18n.t('inspectSlots')} · ${i18n.t('slotShortCY')}`]));
+    expect(diff).toEqual(expect.arrayContaining([i18n.t('inspectKind'), i18n.t('inspectRatios'), i18n.t('navDate'), i18n.t('navVideoPlus'), `${i18n.t('inspectSlots')} · ${i18n.t('slotShortCY')}`]));
+    expect(rows.find((r) => r.label === i18n.t('navVideoPlus'))).toMatchObject({ a: i18n.t('inspectNo'), b: `${i18n.t('inspectYes')} · ${i18n.t('navMovie4k')}` });
     expect(rows.find((r) => r.label === i18n.t('inspectVerified'))).toMatchObject({ differs: false });
     expect(rows.find((r) => r.label === i18n.t('inspectRatios'))).toMatchObject({ a: i18n.t('inspectNone'), b: 'Wide (16:9)' });
     expect(rows.filter((r) => !r.differs).length).toBeGreaterThan(5);
@@ -138,9 +139,9 @@ describe('the dialog renders', () => {
     const out = await html();
     expect(out).toContain('mod.bin');
     expect(out).toContain(i18n.t('inspectKindModified'));
-    expect(out).toContain(`${i18n.t('navMovieSr')}: ${i18n.t('inspectYes')}`);
+    // a firmware of an earlier version with one of the three: Video Recording Enhancements, with the part it has
+    expect(out).toContain(`${i18n.t('navVideoPlus')}: ${i18n.t('inspectYes')} · ${i18n.t('navMovieSr')}`);
     expect(out).toContain(`${i18n.t('navAdjSlots')}: ${i18n.t('inspectYes')} · 7`);
-    expect(out).toContain(`${i18n.t('navMovie4k')}: ${i18n.t('inspectNo')}`);
     expect(out).toContain('Yellow');
     store.closeInspect();
     await store.inspectFile(file('x.bin', 5));
@@ -164,8 +165,13 @@ describe('the features 0.9.2 reports all show', () => {
       movie4k: true, movieSr: true, distanceFeet: true, adjSlots: 8, ratioShade: true, ratioShadeTone: 'light' };
     const rows = compare.featureRows(sum(flags), 'gr4');
     expect(rows.filter((r) => !r.on).map((r) => r.label)).toEqual([]);
-    expect(rows.map((r) => r.label)).toEqual(['navSoft', 'navDate', 'navMono', 'navBrightAuto', 'navFlash', 'navHdr', 'navPreview', 'navBattery', 'navGrid', 'navShadow', 'navGrain', 'navFlashTtl', 'navVideoAf', 'navAwb', 'navMovieExp', 'navLamp', 'navShift', 'navMovie4k', 'navMovieSr', 'navUnits', 'navAdjSlots', 'ratioLive'].map((k) => i18n.t(k)));
+    expect(rows.map((r) => r.label)).toEqual(['navSoft', 'navDate', 'navMono', 'navBrightAuto', 'navFlash', 'navHdr', 'navPreview', 'navBattery', 'navGrid', 'navShadow', 'navGrain', 'navFlashTtl', 'navVideoPlus', 'navAwb', 'navMovieExp', 'navLamp', 'navShift', 'navUnits', 'navAdjSlots', 'ratioLive'].map((k) => i18n.t(k)));
     expect(rows.find((r) => r.label === i18n.t('navAdjSlots')).detail).toBe('8');
+    // the three video additions are one row: no detail when all are there, the parts named when a firmware of an earlier version has some
+    expect(rows.find((r) => r.label === i18n.t('navVideoPlus')).detail).toBeUndefined();
+    const part = compare.featureRows(sum({ movie4k: true, videoAf: true }), 'gr4').find((r) => r.label === i18n.t('navVideoPlus'));
+    expect(part).toMatchObject({ on: true, detail: `${i18n.t('navMovie4k')} + ${i18n.t('navVideoAf')}` });
+    expect(compare.featureRows(sum({ sensorShift: true }), 'gr4').find((r) => r.label === i18n.t('navVideoPlus')).on).toBe(false);
     expect(rows.find((r) => r.label === i18n.t('navUnits')).detail).toBe(i18n.t('unitsFeet'));
     // framing guides (1.20 / 1.21) take the custom grid's place, under the same name as in the build summary
     expect(compare.featureRows(sum({ framing: { palette: [], presets: [{ elements: [] }, { elements: [] }] } }), 'gr4').filter((r) => r.on).map((r) => r.label)).toEqual([i18n.t('navGrid')]);

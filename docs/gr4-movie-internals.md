@@ -400,6 +400,8 @@ with Movie SR off** (the margin flag, live view +0x874C, is set for every movie 
 - **The sensor-shift option removes it.** In this project's Movie SR (Off, Sensor Shift, Electronic; `moviesr.ts`) only Electronic keeps the margin,
   decided when the live view is set up. Off and Sensor Shift record the whole read-out and keep 15 blocks (7 clips); Electronic had 5 blocks (3
   clips) and the 4K clip never locked. [E]
+  With the movie AF in the build the list is Off / Sensor Shift, without Electronic, so that no movie live view has the margin
+  (`installMovieSr`'s `electronic: false`).
 - A bigger frame gives 15 blocks with the margin too: 72 x 60 did, but the opening search then took 3.1 / 9.1 / 5.0 s (the three SR settings), where
   64 x 52 with Sensor Shift took 0.9 .. 2.4 s. [E]
 

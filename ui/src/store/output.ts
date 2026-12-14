@@ -251,14 +251,16 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
     if (afDistance) lines.push(t('navAfDistance'));
     if (handheldNight) lines.push(t('navNight'));
     if (modernTheme) lines.push(t('themeLine'));
-    if (videoAf) lines.push(t('navVideoAf'));
+    // Video Recording Enhancements: the three go together (store/features.ts)
+    if (videoAf && movie4k && movieSr) lines.push(t('navVideoPlus'));
+    else if (videoAf) lines.push(t('navVideoAf'));
     if (dimLightAf) lines.push(t('navDimAf'));
     if (awbLearn) lines.push(t('navAwb'));
     if (movieExposure) lines.push(t('navMovieExp'));
     if (constantLight) lines.push(t('navLamp'));
     if (sensorShift) lines.push(t('navShift'));
-    if (movie4k) lines.push(t('navMovie4k'));
-    if (movieSr) lines.push(t('navMovieSr'));
+    if (movie4k && !(videoAf && movieSr)) lines.push(t('navMovie4k'));
+    if (movieSr && !(videoAf && movie4k)) lines.push(t('navMovieSr'));
     if (distanceFeet) lines.push(t('unitsLine'));
     if (wbPerLook) lines.push(t('navWbLook'));
     if (customsBeforeFilms) lines.push(t('navCustomsFirst'));

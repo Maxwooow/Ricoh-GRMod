@@ -69,14 +69,15 @@ function FirmwareLine({ info, builds, lang, name }: { info: CopyInfo | undefined
           {s.afDistance && <span className="chip tiny" title={t('afDistanceLine')}><b>{t('navAfDistance')}</b></span>}
           {s.handheldNight && <span className="chip tiny" title={t('nightLine')}><b>{t('navNight')}</b></span>}
           {s.theme === 'modern' && <span className="chip tiny" title={t('themeLine')}><b>{t('themeModern')}</b></span>}
-          {s.videoAf && <span className="chip tiny" title={t('videoAfLine')}><b>{t('navVideoAf')}</b></span>}
+          {s.videoAf && s.movie4k && s.movieSr && <span className="chip tiny" title={t('videoPlusLine')}><b>{t('navVideoPlus')}</b></span>}
+          {s.videoAf && !(s.movie4k && s.movieSr) && <span className="chip tiny" title={t('videoAfLine')}><b>{t('navVideoAf')}</b></span>}
           {s.dimLightAf && <span className="chip tiny" title={t('dimAfLine')}><b>{t('navDimAf')}</b></span>}
           {s.awbLearn && <span className="chip tiny" title={t('awbLine')}><b>{t('navAwb')}</b></span>}
           {s.movieExposure && <span className="chip tiny" title={t('movieExpLine')}><b>{t('navMovieExp')}</b></span>}
           {s.constantLight && <span className="chip tiny" title={t('lampLine')}><b>{t('navLamp')}</b></span>}
           {s.sensorShift && <span className="chip tiny" title={t('shiftLine')}><b>{t('navShift')}</b></span>}
-          {s.movie4k && <span className="chip tiny" title={t('movie4kLine')}><b>{t('navMovie4k')}</b></span>}
-          {s.movieSr && <span className="chip tiny" title={t('movieSrLine')}><b>{t('navMovieSr')}</b></span>}
+          {s.movie4k && !(s.videoAf && s.movieSr) && <span className="chip tiny" title={t('movie4kLine')}><b>{t('navMovie4k')}</b></span>}
+          {s.movieSr && !(s.videoAf && s.movie4k) && <span className="chip tiny" title={t('movieSrLine')}><b>{t('navMovieSr')}</b></span>}
           {s.distanceFeet && <span className="chip tiny" title={t('unitsLine')}><b>{t('navUnits')}</b><span className="ellipsis">{t('unitsFeet')}</span></span>}
           {s.wbPerLook && <span className="chip tiny" title={t('wbLookLine')}><b>{t('navWbLook')}</b></span>}
           {s.customsBeforeFilms && <span className="chip tiny" title={t('customsFirstLine')}><b>{t('navCustomsFirst')}</b></span>}

@@ -431,6 +431,8 @@ export interface BuildOptions {
    * focus is kept by steps straight to where the sensor's phase data says, at the lens's ordinary speed, and the
    * camera's own contrast searches are refused while that data is usable; where it says nothing the camera's own
    * search runs as before. The focus area while recording (no touch) is the middle frame. Off unless asked for.
+   * With `movie4k` a 4K movie has the phase data too (`gr4v120/aspect/movie4kaf.ts`); with `movieSr` Movie SR has no
+   * Electronic (its margin cuts the AF's phase data). The app adds the three together (Video Recording Enhancements).
    */
   videoAf?: boolean;
   /**
@@ -477,7 +479,7 @@ export interface BuildOptions {
   /**
    * Shake reduction for movies by sensor shift (GR IV 1.20 and 1.21, `features.movieSr`): Movie SR offers Off, Sensor Shift
    * (the shake reduction unit, the whole picture) and Electronic (the camera's own, cropped); Off no longer crops
-   * (`gr4v120/aspect/moviesr.ts`).
+   * (`gr4v120/aspect/moviesr.ts`). With `videoAf` in the build: Off and Sensor Shift only.
    */
   movieSr?: boolean;
   /**

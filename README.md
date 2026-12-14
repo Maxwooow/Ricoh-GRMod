@@ -56,10 +56,8 @@ Use only firmware intended for your camera model and a base version listed above
 - **Exposure preview and display options:** access additional preview and automatic screen-brightness settings on supported GR IV firmware.
 - **Shadow Correction, learned Auto:** Auto lifts the shadows by an amount estimated from the scene, on the GR IV (firmware 1.11, 1.20 and 1.21).
 - **Film grain:** an optimized film grain in place of the camera's Grain Effect, on GR IV 1.20 / 1.21.
-- **Phase Detect AF for Video:** while recording, the sensor's phase data drives the lens, with less focus hunting, on GR IV 1.20 / 1.21.
+- **Video Recording Enhancements:** one switch for three additions, on GR IV 1.20 / 1.21. 4K recording: the movie menu's Framerate becomes Framerate / Resolution, with 4K (3840×2160) at 30p and 24p. Phase-detect AF: while recording, the sensor's phase data drives the lens, in FHD and in 4K, with less focus hunting. Sensor-shift shake reduction: Movie SR offers Off and Mechanical (sensor shift), and the whole picture is recorded, without the electronic shake reduction's crop.
 - **Exposure Control in Video Mode:** movies are recorded in the mode dial's exposure mode (P / Av / Tv / M) instead of always in P, with aperture, shutter speed and ISO shown and adjustable, on GR IV 1.20 / 1.21.
-- **4K Video:** the movie menu's Framerate becomes Framerate / Resolution; 4K (3840×2160) at 30p and 24p, on GR IV 1.20 / 1.21.
-- **Sensor-Shift SR in Video Mode:** Movie SR offers Off, Mechanical (sensor shift) and Electronic; Off and Mechanical record the whole picture without the electronic shake reduction's crop, on GR IV 1.20 / 1.21.
 - **Learned auto white balance:** Auto, Warmth Priority and White Priority estimate the light with a learned model, on GR IV 1.20 / 1.21.
 - **Subject Recognition:** at a half-press a small neural network finds people or pets in the frame and puts the AF area on the subject, on GR IV 1.20 / 1.21.
 - **Focus Distance Display:** while autofocusing, the distance scale and the focus distance (for example 1.8M or INF) appear under the focus frame, on GR IV 1.20 / 1.21.
@@ -102,10 +100,8 @@ Use only firmware intended for your camera model and a base version listed above
 | Auto screen brightness | ✓ | ✓ |  |  |
 | Shadow Correction, learned Auto | ✓ | ✓ |  |  |
 | Film grain | 1.20, 1.21 | ✓ |  |  |
-| Phase Detect AF for Video | 1.20, 1.21 | ✓ |  |  |
+| Video Recording Enhancements (4K, phase-detect AF, sensor-shift SR) | 1.20, 1.21 | ✓ |  |  |
 | Exposure Control in Video Mode | 1.20, 1.21 | ✓ |  |  |
-| 4K Video | 1.20, 1.21 | ✓ |  |  |
-| Sensor-Shift SR in Video Mode | 1.20, 1.21 | ✓ |  |  |
 | Learned auto white balance | 1.20, 1.21 | ✓ |  |  |
 | Subject Recognition | 1.20, 1.21 | ✓ |  |  |
 | Focus Distance Display | 1.20, 1.21 | ✓ |  |  |
