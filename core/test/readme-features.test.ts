@@ -54,10 +54,9 @@ const ROWS: [string, Has][] = [
   ['Auto screen brightness', f('brightAuto')],
   ['Shadow Correction, learned Auto', f('shadowLearn')],
   ['Film grain', f('filmGrain')],
-  ['Phase Detect AF for Video', f('videoAf')],
+  // one switch of the app for the engine's three (4K movies, the movie AF, the sensor-shift shake reduction for movies)
+  ['Video Recording Enhancements (4K, phase-detect AF, sensor-shift SR)', (i) => !!i.features.videoAf && !!i.features.movie4k && !!i.features.movieSr],
   ['Exposure Control in Video Mode', f('movieExposure')],
-  ['4K Video', f('movie4k')],
-  ['Sensor-Shift SR in Video Mode', f('movieSr')],
   ['Learned auto white balance', f('awbLearn')],
   ['Subject Recognition', f('subjectAf')],
   ['Focus Distance Display', f('afDistance')],

@@ -2,7 +2,7 @@
 /**
  * The two movie menu additions (GR IV 1.20 and 1.21): 4K movies (`src/fw/gr4v120/aspect/movie4k.ts`,
  * Frame Rate / Resolution) and the shake reduction for movies by sensor shift (`moviesr.ts`, Movie SR
- * with Off / Sensor Shift / Electronic). Needs the official files (GRMOD_GR4_120_FIRMWARE,
+ * with Off / Sensor Shift / Electronic; Off / Sensor Shift with the movie AF). Needs the official files (GRMOD_GR4_120_FIRMWARE,
  * GRMOD_GR4_121_FIRMWARE). What the firmware does with them is checked in an emulator by
  * `tools/moviemenu/check.py`.
  */
@@ -88,6 +88,31 @@ describe.each(files)('The movie menu additions: GR IV %s', (release, path) => {
     const s = await eng.inspect(b.file);
     expect(s.verified).toBe(true);
     expect(readExtensionFeatures(rtosOf(b.file))).toMatchObject({ movie4k: true, movieSr: true, sensorShift: true, constantLight: true, movieExposure: true, videoAf: true });
+  });
+
+  // Movie SR's list record (62 of the list table, whose address the two MOVW / MOVT of the list's "select" hold): its row count.
+  const rowsOf = (rtos: Uint8Array): number => {
+    const v = new DataView(rtos.buffer, rtos.byteOffset, rtos.byteLength);
+    const word = (at: number): number => v.getUint32(at - 0x53000000, true);
+    const imm = (w: number): number => ((w >>> 4) & 0xf000) | (w & 0xfff);
+    const [low, high] = release === '1.21' ? [0x531d8864, 0x531d8874] : [0x531d825c, 0x531d826c];
+    const table = ((imm(word(high)) << 16) | imm(word(low))) >>> 0;
+    const count = word(table + 62 * 0x4c + 0x0c);
+    expect(word(count + 4)).toBe(0xe12fff1e); // bx lr
+    expect(word(count) >>> 8).toBe(0xe3a000); // mov r0, #n
+    return word(count) & 0xff;
+  };
+
+  it('Movie SR has three rows; with the movie AF in the build two (no Electronic)', async () => {
+    const eng = await Engine.open(official);
+    const plain = await eng.buildFirmware([], [], [], { movieSr: true });
+    expect(rowsOf(rtosOf(plain.file))).toBe(3);
+    for (const more of [{}, { movie4k: true }, { movie4k: true, sensorShift: true }] as const) {
+      const b = await eng.buildFirmware([], [], [], { movieSr: true, videoAf: true, ...more });
+      expect(Object.values(b.checks).every((v) => v === true)).toBe(true);
+      expect((await eng.inspect(b.file)).verified).toBe(true);
+      expect(rowsOf(rtosOf(b.file))).toBe(2);
+    }
   });
 
   it('every character of the texts is in the camera\'s own texts of that language', () => {

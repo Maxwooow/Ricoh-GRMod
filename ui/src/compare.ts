@@ -13,6 +13,7 @@ import { toneLabel } from './store/ratios';
  */
 export function featureRows(s: FirmwareSummary, family?: string): { label: string; on: boolean; detail?: string }[] {
   const bright = s.brightAuto === 'balanced' ? t('brightAutoBalanced') : s.brightAuto ? t('brightAutoBright') : '';
+  const videoParts = [s.movie4k ? t('navMovie4k') : '', s.videoAf ? t('navVideoAf') : '', s.movieSr ? t('navMovieSr') : ''].filter((x) => x);
   return [
     { label: t('navSoft'), on: s.adjSoftFocus || (s.softFocus?.length ?? 0) > 0, detail: s.softFocus?.length ? softText(s.softFocus) : s.adjSoftFocus ? 'ADJ' : undefined },
     { label: t('navDate'), on: s.dateStamp },
@@ -26,13 +27,12 @@ export function featureRows(s: FirmwareSummary, family?: string): { label: strin
     { label: t('navShadow'), on: !!s.shadowLearn },
     { label: t('navGrain'), on: !!s.filmGrain },
     { label: t('navFlashTtl'), on: !!s.flashTtl },
-    { label: t('navVideoAf'), on: !!s.videoAf },
+    // Video Recording Enhancements: the three together; a firmware of an earlier version may hold some of them, which are then named
+    { label: t('navVideoPlus'), on: videoParts.length > 0, detail: videoParts.length > 0 && videoParts.length < 3 ? videoParts.join(' + ') : undefined },
     { label: t('navAwb'), on: !!s.awbLearn },
     { label: t('navMovieExp'), on: !!s.movieExposure },
     { label: t('navLamp'), on: !!s.constantLight },
     { label: t('navShift'), on: !!s.sensorShift },
-    { label: t('navMovie4k'), on: !!s.movie4k },
-    { label: t('navMovieSr'), on: !!s.movieSr },
     { label: t('navUnits'), on: !!s.distanceFeet, detail: s.distanceFeet ? t('unitsFeet') : undefined },
     { label: t('navAdjSlots'), on: !!s.adjSlots, detail: s.adjSlots ? String(s.adjSlots) : undefined },
     { label: t('ratioLive'), on: !!s.ratioShade, detail: s.ratioShade ? toneLabel(s.ratioShadeTone ?? 'dark') : undefined },

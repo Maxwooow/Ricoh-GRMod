@@ -54,5 +54,5 @@ for wdir, rowdir, stock, c88, climb, d42, ramp, lead in itertools.product((0, 1)
     kinds[key] = kinds.get(key, 0) + 1
 print(f'{cases} frames over direction of travel x row direction x the vote\'s result x sub-state (module + 0xC88) x steps of the climb x module + 0xD42 x ramp x young / old travel; crashes {crashes}')
 print('outcomes:', kinds)
-print('PROBLEMS' if bad or crashes else 'every fast move is the 111 units named, in the row\'s direction, never on the first step of a climb; every other move at 120; the camera\'s limit and the name are restored in every case')
+print('PROBLEMS' if bad or crashes else 'no move at the fast speed in any case (version 36: the module names none); every move at 120; the camera\'s limit and the name are restored in every case')
 sys.exit(1 if bad or crashes else 0)

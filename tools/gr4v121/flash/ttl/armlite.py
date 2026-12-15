@@ -210,6 +210,11 @@ class Arm:
             v = self.get(self.reg(o[1].reg), pc); self.r[self.reg(o[0].reg)] = 32 - v.bit_length()
         elif d == ARM_INS_UBFX:
             v = self.get(self.reg(o[1].reg), pc); self.r[self.reg(o[0].reg)] = (v >> o[2].imm) & ((1 << o[3].imm) - 1)
+        elif d == ARM_INS_DMB: self.barriers = getattr(self, 'barriers', 0) + 1   # one core: memory order is program order
+        elif d == ARM_INS_SBFX:
+            v = (self.get(self.reg(o[1].reg), pc) >> o[2].imm) & ((1 << o[3].imm) - 1)
+            if v >> (o[3].imm - 1): v -= 1 << o[3].imm
+            self.r[self.reg(o[0].reg)] = v & M
         elif d == ARM_INS_BFI:
             t = self.reg(o[0].reg); lsb, width = o[2].imm, o[3].imm; mask = ((1 << width) - 1) << lsb
             self.r[t] = (self.r[t] & ~mask & M) | ((self.get(self.reg(o[1].reg), pc) << lsb) & mask)

@@ -85,7 +85,7 @@ for (const { version, path, CALLS, STOP, WORDS, CAP, AREA, NATIVES } of releases
       expect([3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14].map((k) => word(b, ctx + 4 * k))).toEqual(NATIVES);
       const noFiles = word(b, ctx + 28);
       expect([word(b, noFiles), word(b, noFiles + 4)]).toEqual([0xe3a00000, 0xe12fff1e]); // mov r0,#0; bx lr
-      const code = ctx + 0x40;
+      const code = ctx + 0x50;                                             // (the context: 20 words since module version 23)
       expect(module.length).toBe(VAFQUICK_CODE_LENGTH);
       expect(Buffer.from(b.slice(code - 0x53000000, code - 0x53000000 + module.length)).equals(Buffer.from(module))).toBe(true);
       if (plain) {

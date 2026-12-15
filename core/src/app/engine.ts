@@ -372,6 +372,8 @@ export interface BuildOptions {
   hdrDiag?: boolean;
   /** Test builds only (GR IV 1.20): exposure preview always off (issue #17). */
   exposurePreviewOff?: boolean;
+  /** Test builds only (GR IV 1.20 / 1.21, with flashTtl): the flash TTL module writes its record of each shot to the card. */
+  flashTtlFiles?: boolean;
   /**
    * GR IV 1.11 / 1.20 / 1.21 (`features.batteryPercent`): the battery icon shows the charge in steps of 10 % (a
    * number inside the battery) instead of the bars (see `aspect/battery.ts`).
@@ -431,6 +433,8 @@ export interface BuildOptions {
    * focus is kept by steps straight to where the sensor's phase data says, at the lens's ordinary speed, and the
    * camera's own contrast searches are refused while that data is usable; where it says nothing the camera's own
    * search runs as before. The focus area while recording (no touch) is the middle frame. Off unless asked for.
+   * With `movie4k` a 4K movie has the phase data too (`gr4v120/aspect/movie4kaf.ts`); with `movieSr` Movie SR has no
+   * Electronic (its margin cuts the AF's phase data). The app adds the three together (Video Recording Enhancements).
    */
   videoAf?: boolean;
   /**
@@ -477,7 +481,7 @@ export interface BuildOptions {
   /**
    * Shake reduction for movies by sensor shift (GR IV 1.20 and 1.21, `features.movieSr`): Movie SR offers Off, Sensor Shift
    * (the shake reduction unit, the whole picture) and Electronic (the camera's own, cropped); Off no longer crops
-   * (`gr4v120/aspect/moviesr.ts`).
+   * (`gr4v120/aspect/moviesr.ts`). With `videoAf` in the build: Off and Sensor Shift only.
    */
   movieSr?: boolean;
   /**
@@ -1448,6 +1452,7 @@ export class Engine {
       ...(options && options.halationDiag ? { halationDiag: true } : {}),
       ...(options && options.hdrDiag ? { hdrDiag: true } : {}),
       ...(options && options.exposurePreviewOff ? { exposurePreviewOff: true } : {}),
+      ...(flashTtl && options.flashTtlFiles ? { flashTtlFiles: true } : {}),
       ...(batteryPercent && options.batteryDiag ? { batteryDiag: true } : {}),
     };
     const { decoded: _decoded, ...rest } = await this.g4.buildFirmware(this.raw, edits, ratios, clarity, features, test);

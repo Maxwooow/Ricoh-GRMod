@@ -5,7 +5,7 @@ import { FirmwareHero } from '../firmware';
 import { t } from '../i18n';
 import {
   useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
-  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoAf, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setMovie4k, setMovieSr, setDistanceFeet, setBrightAuto, setCustomGrid,
+  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setDistanceFeet, setBrightAuto, setCustomGrid,
 } from '../store';
 import { isFirmware } from './files';
 import { GridDetail, GridThumb, closeGrid, openGrid, useGridArrival } from './grid';
@@ -100,8 +100,8 @@ function ExtrasList() {
   const nightOk = useStore((s) => !!s.info?.features.handheldNight);
   const theme = useStore((s) => s.theme);
   const themeOk = useStore((s) => !!s.info?.features.modernTheme);
-  const vaf = useStore((s) => s.videoAf);
-  const vafOk = useStore((s) => !!s.info?.features.videoAf);
+  const vplus = useStore((s) => videoPlusOn(s));
+  const vplusOk = useStore((s) => videoPlusOk(s));
   const dimAf = useStore((s) => s.dimLightAf);
   const dimAfOk = useStore((s) => !!s.info?.features.dimLightAf);
   const mexp = useStore((s) => s.movieExposure);
@@ -112,10 +112,6 @@ function ExtrasList() {
   const lampOk = useStore((s) => !!s.info?.features.constantLight);
   const shift = useStore((s) => s.sensorShift);
   const shiftOk = useStore((s) => !!s.info?.features.sensorShift);
-  const m4k = useStore((s) => s.movie4k);
-  const m4kOk = useStore((s) => !!s.info?.features.movie4k);
-  const msr = useStore((s) => s.movieSr);
-  const msrOk = useStore((s) => !!s.info?.features.movieSr);
   const feet = useStore((s) => s.distanceFeet);
   const unitsOk = useStore((s) => !!s.info?.features.distanceFeet);
   const wbLook = useStore((s) => s.wbPerLook);
@@ -148,11 +144,9 @@ function ExtrasList() {
       {safOk && <FeatureCapsule icon={Ico.subject} title={t('navSubjectAf')} sub={t('subjectAfSub')} on={saf} onChange={setSubjectAf} tour="ex-f-saf" />}
       {afDistOk && <FeatureCapsule icon={Ico.afDist} title={t('navAfDistance')} sub={t('afDistanceSub')} on={afDist} onChange={setAfDistance} tour="ex-f-afdist" />}
       {nightOk && <FeatureCapsule icon={Ico.night} title={t('navNight')} sub={t('nightSub')} on={night} onChange={setHandheldNight} tour="ex-f-night" />}
-      {vafOk && <FeatureCapsule icon={Ico.movie} title={t('navVideoAf')} sub={t('videoAfSub')} on={vaf} onChange={setVideoAf} tour="ex-f-vaf" />}
+      {vplusOk && <FeatureCapsule icon={Ico.movie} title={t('navVideoPlus')} sub={t('videoPlusSub')} on={vplus} onChange={setVideoPlus} tour="ex-f-vplus" />}
       {dimAfOk && <FeatureCapsule icon={Ico.af} title={t('navDimAf')} on={dimAf} onChange={setDimLightAf} tour="ex-f-dimaf" />}
       {mexpOk && <FeatureCapsule icon={Ico.movieExp} title={t('navMovieExp')} sub={t('movieExpSub')} on={mexp} onChange={setMovieExposure} tour="ex-f-mexp" />}
-      {m4kOk && <FeatureCapsule icon={Ico.movie4k} title={t('navMovie4k')} sub={t('movie4kSub')} on={m4k} onChange={setMovie4k} tour="ex-f-4k" />}
-      {msrOk && <FeatureCapsule icon={Ico.movieSr} title={t('navMovieSr')} sub={t('movieSrSub')} on={msr} onChange={setMovieSr} tour="ex-f-msr" />}
       {awbOk && <FeatureCapsule icon={Ico.wb} title={t('navAwb')} sub={t('awbSub')} on={awb} onChange={setAwbLearn} tour="ex-f-awb" />}
       {lampOk && <FeatureCapsule icon={Ico.lamp} title={t('navLamp')} sub={t('lampSub')} on={lamp} onChange={setConstantLight} tour="ex-f-lamp" />}
       {shiftOk && <FeatureCapsule icon={Ico.shift} title={t('navShift')} sub={t('shiftSub')} on={shift} onChange={setSensorShift} tour="ex-f-shift" />}

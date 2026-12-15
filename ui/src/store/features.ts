@@ -140,11 +140,20 @@ export function setTheme(theme: 'original' | 'modern'): void {
   set(theme === 'modern' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
 }
 export function modernThemeOn(s: State = state): boolean { return s.theme === 'modern' && !!s.info?.features.modernTheme; }
-export function setVideoAf(videoAf: boolean): void {
-  if (videoAf && !state.info?.features.videoAf) return;
-  set({ videoAf }); scheduleSave();
+/**
+ * Video Recording Enhancements: one switch for three additions of the engine, which a firmware has together (GR IV 1.20 / 1.21):
+ * 4K movies (`movie4k`), the movie AF by phase data (`videoAf`, in 4K too when 4K is in the build) and the shake reduction for
+ * movies by sensor shift (`movieSr`; with the movie AF its list is Off / Sensor Shift, and the AF needs a live view without the
+ * electronic shake reduction's margin). The store keeps the engine's three names, as the saved state of earlier versions has
+ * them; any of them set there counts as the switch on, and the three are built together.
+ */
+export function videoPlusOk(s: State = state): boolean { const f = s.info?.features; return !!f?.videoAf && !!f?.movie4k && !!f?.movieSr; }
+export function videoPlusOn(s: State = state): boolean { return videoPlusOk(s) && (!!s.videoAf || !!s.movie4k || !!s.movieSr); }
+export function setVideoPlus(on: boolean): void {
+  if (on && !videoPlusOk()) return;
+  set({ videoAf: on, movie4k: on, movieSr: on }); scheduleSave();
 }
-export function videoAfOn(s: State = state): boolean { return !!s.videoAf && !!s.info?.features.videoAf; }
+export function videoAfOn(s: State = state): boolean { return videoPlusOn(s); }
 export function setDimLightAf(dimLightAf: boolean): void {
   if (dimLightAf && !state.info?.features.dimLightAf) return;
   set({ dimLightAf }); scheduleSave();
@@ -188,16 +197,8 @@ export function setSensorShift(sensorShift: boolean): void {
   set({ sensorShift }); scheduleSave();
 }
 export function sensorShiftOn(s: State = state): boolean { return !!s.sensorShift && !!s.info?.features.sensorShift; }
-export function setMovie4k(movie4k: boolean): void {
-  if (movie4k && !state.info?.features.movie4k) return;
-  set({ movie4k }); scheduleSave();
-}
-export function movie4kOn(s: State = state): boolean { return !!s.movie4k && !!s.info?.features.movie4k; }
-export function setMovieSr(movieSr: boolean): void {
-  if (movieSr && !state.info?.features.movieSr) return;
-  set({ movieSr }); scheduleSave();
-}
-export function movieSrOn(s: State = state): boolean { return !!s.movieSr && !!s.info?.features.movieSr; }
+export function movie4kOn(s: State = state): boolean { return videoPlusOn(s); }
+export function movieSrOn(s: State = state): boolean { return videoPlusOn(s); }
 /** Distances in feet (Snap Focus Distance, the manual focus scale) instead of metres. */
 export function setDistanceFeet(distanceFeet: boolean): void {
   if (distanceFeet && !state.info?.features.distanceFeet) return;

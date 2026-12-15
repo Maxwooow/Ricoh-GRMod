@@ -25,7 +25,8 @@ tools/gr4v120/datestamp/menu_check.py), next to the official image:
      their own (g3: Custom Grid 1, g4: Custom Grid 2); 4 as for --grid, their names "Custom Grid 1 / 2"; the
      palette check of 3 leaves out the guides' colours (0xE0..0xE7, checked by tools/gr4v120/framing/check.py).
  --ttl:
-  5. Texts 135 and 137: the official text with " (TTL)" ("（TTL）" in Japanese and Chinese), every row.
+  5. Texts 135 and 137: the official text 134 / 136 (the same mode without red-eye reduction) and " TTL", every row;
+     in Chinese (rows 18, 19) "TTL" before the word flash (强制 TTL 闪光, 低速同步 TTL 闪光).
  Always: 6. texts and icons the options add (sizes, the lookup bounds).
 """
 import json
@@ -226,12 +227,13 @@ def official_text(img, l, tid):
 
 
 def check_ttl(new, off):
-    for tid in (135, 137):
+    for tid, base in ((135, 134), (137, 136)):
         for l in range(21):
-            o = official_text(off, l, tid)
-            want = o + ('（TTL）' if any('぀' <= ch <= 'ヿ' or '一' <= ch <= '鿿' for ch in o) else ' (TTL)')
+            b = official_text(off, l, base)
+            flash = {18: '閃光', 19: '闪光'}.get(l)   # Chinese: "TTL" before the word flash
+            want = b + ' TTL' if flash is None else (b[:-len(flash)] if b.endswith(flash) else b) + ' TTL ' + flash
             check(dm.text(new, l, tid) == want, f'text {tid} row {l}: {dm.text(new, l, tid)!r}')
-    print('  flash modes:', [dm.text(new, l, t) for t in (135, 137) for l in (1, 19)])
+    print('  flash modes:', [dm.text(new, l, t) for t in (135, 137) for l in (1, 18, 19)])
     for tid in (134, 136, 132):
         check(all(dm.text(new, l, tid) == official_text(off, l, tid) for l in range(21)), f'text {tid} changed')
 
