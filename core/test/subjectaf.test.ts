@@ -106,14 +106,17 @@ for (const { version, path, HOOKS, FACE, HEAP, code } of releases) describe.skip
         const changed: string[] = [];
         for (let i = 0; i < a.length - 16; i += 4) if (!own.has(0x53000000 + i) && word(q, 0x53000000 + i) !== word(b, 0x53000000 + i)) changed.push((0x53000000 + i).toString(16));
         expect(changed).toEqual([]);
-        // Everything the other additions build stays where it was: subject recognition is appended after them.
+        // Everything the other additions build stays where it was: subject recognition is appended after them. One
+        // word of flash TTL's context (its last, `flttl.ts`) names subject recognition's counters when both are built.
         // (`movie4kaf.ts` is appended after every addition, subject recognition too: the comparison ends where it begins in the build without)
         const m4kAt = after4k ? findWord(q, 0x46413446, a.length) - 0x53000000 : -1;
         const end = m4kAt > 0 ? m4kAt : recordStart(q);
+        const ttlWord = findWord(q, 0x4c54464c, a.length) + 44;
+        expect([word(q, ttlWord), word(b, ttlWord)]).toEqual([0, STATE]);
         let first = end;
         for (let i = a.length; i < end; i += 4) {
           const x = 0x53000000 + i;
-          if (word(q, x) === word(b, x)) continue;
+          if (word(q, x) === word(b, x) || x === ttlWord) continue;
           expect(word(q, x)).toBe(0);
           first = Math.min(first, i);
         }

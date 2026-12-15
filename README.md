@@ -48,7 +48,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Soft focus and halation:** create softer images and red or white highlight effects; on GR IV 1.20 / 1.21 halation can be set for every look, the camera's own included (with at least one added slot).
 - **Date imprint:** add a shooting date, date and time, and optionally the Image Control name to JPEGs.
 - **Monochrome looks:** use supported GR IV Monochrome looks on colour GR IV models.
-- **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes.
+- **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes (named "Flash On TTL" and "Slow-speed Sync TTL" in the camera).
 - **HDR gain maps:** create JPEGs with brighter highlights on compatible HDR displays.
 - **HLG photo (experimental):** an added Image Control look named HLG writes BT.2100 HLG JPEGs (Rec.2020 and the HLG curve, with its ICC profile) for HDR displays, on the GR IV (firmware 1.11, 1.20 and 1.21); it takes one added slot, and the picture looks flat on the camera's screen. Contributed by cqkking, with ZephrFish's port.
 - **More ADJ options:** add ADJ lever slots on supported GR IV firmware.

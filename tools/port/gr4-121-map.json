@@ -21356,6 +21356,133 @@
    "files": [
     "core/src/fw/aspect/hlg.ts"
    ]
+  },
+  "0x5368b3cc": {
+   "new": "0x5368bd0c",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py"
+   ]
+  },
+  "0x53690ee8": {
+   "new": "0x53691828",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py"
+   ]
+  },
+  "0x53699920": {
+   "new": "0x5369a260",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x5369a300": {
+   "new": "0x5369ac40",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py"
+   ]
+  },
+  "0x5369afb0": {
+   "new": "0x5369b8f0",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a77d4": {
+   "new": "0x536a8114",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a78c4": {
+   "new": "0x536a8204",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a7964": {
+   "new": "0x536a82a4",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a7bc0": {
+   "new": "0x536a8500",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a7c08": {
+   "new": "0x536a8548",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a7c20": {
+   "new": "0x536a8560",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a7c28": {
+   "new": "0x536a8568",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x536a7c30": {
+   "new": "0x536a8570",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them",
+   "files": [
+    "tools/gr4v120/flash/ttl/evidence.py",
+    "tools/gr4v120/flash/ttl/flttl.c"
+   ]
   }
  }
 }
