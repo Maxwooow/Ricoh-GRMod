@@ -11,6 +11,7 @@ import { t, uiLangPref } from '../i18n';
 import type { Key } from '../i18n';
 import type { Crop } from '../pixels';
 import type { InspectView } from './inspect';
+import type { SnapshotEntry } from './project';
 import { SUPPORTED_LINES } from '../releases.gen';
 import type { LibraryEntry } from './library';
 
@@ -174,6 +175,8 @@ export interface State {
   copySource: CopySource; parked: ParkedEntry[]; backups: ParkedEntry[]; copySel: string[]; copyInfo: Record<string, CopyInfo>; builds: BuildRecord[];
   /** The "Inspect a firmware file" dialog (store/inspect.ts). */
   inspectView?: InspectView;
+  /** The "Restore an earlier version" dialog: the project snapshots, newest first (store/project.ts). */
+  snapshotsView?: { entries: SnapshotEntry[]; busy: boolean };
   busy?: string; toasts: Toast[]; confirm?: Confirm; cropId?: string; onlineOpen: boolean;
   tour?: TourState; toursSeen: TourId[];
   /** Android: a firmware file on its way to the camera over Wi-Fi (camera.tsx shows the dialog while it is set). */
