@@ -134,12 +134,13 @@ export function setHandheldNight(handheldNight: boolean): void {
   set({ handheldNight }); scheduleSave();
 }
 export function handheldNightOn(s: State = state): boolean { return !!s.handheldNight && !!s.info?.features.handheldNight; }
-/** The interface theme (GR IV 1.20 / 1.21). Modern is not combined with more than five ADJ lever slots: choosing one undoes the other. */
-export function setTheme(theme: 'original' | 'modern'): void {
-  if (theme === 'modern' && !state.info?.features.modernTheme) return;
-  set(theme === 'modern' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
+/** The interface theme (GR IV 1.20 / 1.21). Modern and iOS Style are not combined with more than five ADJ lever slots: choosing one undoes the other. */
+export function setTheme(theme: 'original' | 'modern' | 'ios'): void {
+  if (theme !== 'original' && !state.info?.features.modernTheme) return;
+  set(theme !== 'original' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
 }
-export function modernThemeOn(s: State = state): boolean { return s.theme === 'modern' && !!s.info?.features.modernTheme; }
+/** Modern or iOS Style (the Modern theme with the iOS Style live view). */
+export function modernThemeOn(s: State = state): boolean { return s.theme !== 'original' && !!s.info?.features.modernTheme; }
 /**
  * Video Recording Enhancements: one switch for three additions of the engine, which a firmware has together (GR IV 1.20 / 1.21):
  * 4K movies (`movie4k`), the movie AF by phase data (`videoAf`, in 4K too when 4K is in the build) and the shake reduction for

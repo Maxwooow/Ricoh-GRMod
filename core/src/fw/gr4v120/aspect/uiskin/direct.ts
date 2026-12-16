@@ -7,7 +7,9 @@ import {installUiSkinPrivateFrame} from './privateframe';
 import {UI_SKIN_DESIGN as D} from './design';
 import type {SkinAsset,SkinCatalogOptions,UiSkinRuntimeReport} from './runtime';
 import {adr,adrHex} from '../../target';
-export function installUiSkinDirect(patch:Patch,assets:Record<string,SkinAsset>,_options:SkinCatalogOptions,shared:UiSkinRuntimeReport):UiSkinRuntimeReport {
+/** scope.stockMenu (iOS Style): the SubMenu's binding is emitted but not installed here (stockmenu.ts installs it for the SubMenu pages
+ * opened away from the MENU; those of the MENU stay the camera's); the white balance, drive and Sv pages are bound. */
+export function installUiSkinDirect(patch:Patch,assets:Record<string,SkinAsset>,_options:SkinCatalogOptions,shared:UiSkinRuntimeReport,scope:{stockMenu?:boolean}={}):UiSkinRuntimeReport {
  checkedUiVtable(patch,adr(0x53ecf588),'10HeaderView');
  if(D.direct.focus.offsetY+D.wheel.row.selectedHeight>58)throw Error('direct focus exceeds native58px row');
  const report:UiSkinRuntimeReport={hooks:[],symbols:{},fallbacks:[]};
@@ -75,7 +77,7 @@ export function installUiSkinDirect(patch:Patch,assets:Record<string,SkinAsset>,
  const rootDraw=emit('root_draw',`push {r4,r5,r6,lr}; sub sp,sp,#8; mov r4,r0; mov r5,r1; mov r6,#0; cmp r2,#0; ldrne r6,[r2]; add r0,r4,#0x64; str r0,[sp]; mov r0,r5; ${addr('r1',P.background.x)}; ${addr('r2',P.background.y)}; ${addr('r3',background)}; ${addr('ip',controllers[3])}; cmp r6,ip; moveq r1,#0; moveq r2,#0; ${addr('ip',menuBg)}; moveq r3,ip; bl #${draw}; mov r0,r4; mov r1,r5; bl #${adrHex(0x5359332c)}; add sp,sp,#8; pop {r4,r5,r6,pc}`);patch.setWord(root+0x4c,rootDraw,'uiSkin direct root overlay');
  const frames=installUiSkinPrivateFrame(patch,{[root]:rootDraw},{forceFullRootVtables:[root],beforeCanvasFrame:prepare,controllerContextRootVtables:[root]});
  for(const [n,p]of Object.entries(frames.symbols))report.symbols['direct_'+n]=p;report.regions=frames.regions;controllers.forEach(v=>patch.setWord(v+0x30,frames.controllerFrame,'uiSkin direct private frame'));
- const binds=[adr(0x531deb98),adr(0x531cf7e0),adr(0x531e54a8),adr(0x531e4484)];binds.forEach((site,i)=>{const p=emit('bind_'+i,`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${addr('r0',controllers[i])}; str r0,[r4]; ldr r0,[r5]; ${addr('r1',root)}; str r1,[r0]; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);hook(site,p);});
+ const binds=[adr(0x531deb98),adr(0x531cf7e0),adr(0x531e54a8),adr(0x531e4484)];binds.forEach((site,i)=>{const p=emit('bind_'+i,`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${addr('r0',controllers[i])}; str r0,[r4]; ldr r0,[r5]; ${addr('r1',root)}; str r1,[r0]; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);if(!(scope.stockMenu&&i===3))hook(site,p);});
  report.fallbacks.push('ISO/SvSet and generic SubMenu keep their original row classes, scrolling and hit rectangles. Drive auxiliary-parameter states retain the native narrow list; only their exact scoped focus/text/icon/guide visuals are changed.');
  return report;
 }

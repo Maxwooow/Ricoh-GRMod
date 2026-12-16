@@ -119,8 +119,8 @@ export interface State {
   lockProtect: boolean;
   /** GR IV 1.20 / 1.21: the focus distance while autofocusing, as the distance scale and a number under the focus frame (off by default). */
   afDistance: boolean;
-  /** GR IV 1.20 / 1.21: the interface theme, Original (the camera's) or Modern. */
-  theme: 'original' | 'modern';
+  /** GR IV 1.20 / 1.21: the interface theme, Original (the camera's), Modern, or iOS Style (Modern with the iOS Style live view). */
+  theme: 'original' | 'modern' | 'ios';
   /** GR IV 1.20 / 1.21: movie AF driven by the phase data (off by default). */
   videoAf: boolean;
   /** GR IIIx 1.60: the dim-light AF (off by default). */
@@ -270,7 +270,7 @@ const FIRMWARE_CODES = ['unsupported-firmware', 'too-short', 'unexpected-layout'
 const ERROR_HINTS: Record<string, Key> = {
   ...Object.fromEntries(FIRMWARE_CODES.map((c) => [c, 'hintFirmware' as Key])),
   'gr3x-unsupported': 'hintUnsupportedHere', 'no-space': 'hintFwFull',
-  'too-many-ratios': 'hintTooMany', 'too-many-pictures': 'hintTooMany',
+  'too-many-ratios': 'hintTooMany', 'too-many-pictures': 'hintTooMany', 'ui-skin-size-limit': 'hintSkinSize',
   'not-found': 'hintNotFound', forbidden: 'hintDenied', 'too-large': 'errTooBig', network: 'fwNetError', checksum: 'fwChecksum',
   offline: 'hintOffline', 'no-host': 'hintOffline',
 };

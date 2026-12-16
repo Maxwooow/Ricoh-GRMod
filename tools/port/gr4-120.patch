@@ -673,7 +673,7 @@ diff --git a/core/src/fw/gr4v120/aspect/brightauto.ts b/core/src/fw/gr4v120/aspe
 diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/build.ts
 --- a/core/src/fw/gr4v120/aspect/build.ts
 +++ b/core/src/fw/gr4v120/aspect/build.ts
-@@ -32,13 +32,22 @@
+@@ -32,13 +32,23 @@
  import { installDirectFlashMenu } from './directflash-menu';
  import { DATESTAMP_BYTE, installDateStamp, installExposureOrientation, lookNames } from './datestamp';
  import { HDR_SWITCH_BYTE, installHdrGainMap } from './hdrgain';
@@ -688,9 +688,10 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +import { installFilmGrain } from './grain';
 +import { installFlashTtl } from './flttl';
 +import { installVideoAf } from './videoaf';
++import { installAppleTouch } from './uiskin/apple-touch';
 +import { installSubjectAf } from './subjectaf';
 +import { installAwbLearn } from './awb2';
-+import { handNightStillLine, installHandNight } from './handnight';
++import { HN_LAST_LAYOUT, handNightStillLine, installHandNight } from './handnight';
 +import { OFFICIAL_ITEMS, WIDE_ITEMS_MAX } from './menuwide';
 +import { CINEMA_STYLES, EXTRA_FIRST_STYLE, FACTORY_STYLES, MAX_EXTRA_SLOTS, installExtraSlots, installHalation } from './slots';
  import { hlgSlotSpec, installHlgHook } from './hlg';
@@ -699,7 +700,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -46,29 +55,46 @@
+@@ -46,29 +56,46 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
@@ -754,7 +755,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -91,10 +117,10 @@
+@@ -91,10 +118,10 @@
    return id;
  }
  
@@ -768,7 +769,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -153,19 +179,23 @@
+@@ -153,19 +180,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -795,7 +796,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,54 +205,79 @@
+@@ -175,39 +206,51 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -855,9 +856,16 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    handheldNight?: boolean;
 -  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/uiskin/`; the engine refuses it elsewhere): interface theme Modern. */
 -  modernTheme?: boolean;
+-  /** GR IV 1.20 and 1.21 only, never with `modernTheme`: interface theme iOS Style, the shooting screens in the style of the iPhone camera app (`fw/gr4v120/aspect/uiskin/apple-live.ts`) with the camera's own MENU (`uiskin/stockmenu.ts`). */
++  /**
++   * iOS Style (`uiskin/apple-live.ts`, `uiskin/apple-touch.ts`): instead of the Modern theme, never with it. The live view in the
++   * style of the iPhone camera app, with touch on its right side, its white balance / Image Control panels and filter pages, the
++   * theme's ADJ, direct pages and playback; the MENU stays the camera's (`uiskin/stockmenu.ts`). Off unless asked for.
++   */
+   iosStyle?: boolean;
    /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
    hlgPhoto?: boolean;
- }
+@@ -215,16 +258,33 @@
  
  /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
  export interface TestOptions {
@@ -892,7 +900,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -385,7 +440,7 @@
+@@ -387,7 +447,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -901,7 +909,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -397,8 +452,15 @@
+@@ -399,8 +459,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -919,7 +927,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -429,7 +491,10 @@
+@@ -431,7 +498,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -931,7 +939,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -521,7 +586,7 @@
+@@ -523,7 +593,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -940,7 +948,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -650,7 +715,7 @@
+@@ -652,7 +722,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -949,7 +957,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -713,7 +778,7 @@
+@@ -715,7 +785,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -958,7 +966,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -734,8 +799,8 @@
+@@ -736,8 +806,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -969,7 +977,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -821,7 +886,7 @@
+@@ -823,7 +893,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -978,7 +986,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -955,7 +1020,7 @@
+@@ -957,7 +1027,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -987,7 +995,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1093,6 +1158,18 @@
+@@ -1095,6 +1165,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1006,12 +1014,12 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1102,9 +1179,16 @@
+@@ -1104,9 +1186,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
 -  const extra = !!features.brightAuto || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.ratioShade || !!features.shadowLearn;
-+  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.afDistance || !!features.handheldNight;
++  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.iosStyle || !!features.afDistance || !!features.handheldNight;
    if (features.customGrid && (!validCustomGrid(features.customGrid) || isCameraGrid(features.customGrid))) fail('internal', 'a custom grid must differ from the camera’s');
 +  if (features.framing && features.customGrid) fail('internal', 'custom grid lines and framing guides together');
 +  if (features.framing) {
@@ -1024,13 +1032,13 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1114,9 +1198,22 @@
+@@ -1116,9 +1205,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
 +  if (features.modernTheme !== undefined && typeof features.modernTheme !== 'boolean') fail('bad-edit', 'modernTheme must be boolean');
 +  // The theme draws the ADJ lever's strip for the camera's five slots and binds its views at the call that adjslots.ts also takes.
-+  if (features.modernTheme && adjSlots > 0) fail('bad-edit', 'the Modern theme cannot be combined with more than five ADJ slots yet');
++  if ((features.modernTheme || features.iosStyle) && adjSlots > 0) fail('bad-edit', 'the Modern theme and iOS Style cannot be combined with more than five ADJ slots yet');
    if (features.shadowLearn !== undefined && typeof features.shadowLearn !== 'boolean') fail('bad-edit', 'shadowLearn must be boolean');
 -  // Its two RAM words are those of the diagnostics of Direct Flash and the HDR gain map's counters (test builds).
 -  if (features.shadowLearn && (test.directFlashDiag || test.hdrDiag)) fail('internal', 'the learned shadow correction cannot be built with diagnostics');
@@ -1042,22 +1050,23 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (features.awbLearn !== undefined && typeof features.awbLearn !== 'boolean') fail('bad-edit', 'awbLearn must be boolean');
 +  if (features.movieExposure !== undefined && typeof features.movieExposure !== 'boolean') fail('bad-edit', 'movieExposure must be boolean');
 +  if (features.constantLight !== undefined && typeof features.constantLight !== 'boolean') fail('bad-edit', 'constantLight must be boolean');
-+  for (const name of ['sensorShift', 'movie4k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
++  for (const name of ['sensorShift', 'movie4k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
 +  if (features.wbPerLook !== undefined && typeof features.wbPerLook !== 'boolean') fail('bad-edit', 'wbPerLook must be boolean');
 +  if (features.wbPerLook && slots.length === 0) fail('bad-edit', 'white balance per look needs at least one added Image Control slot');
 +  if (features.halationAll !== undefined && typeof features.halationAll !== 'boolean') fail('bad-edit', 'halationAll must be boolean');
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1130,33 +1227,83 @@
+@@ -1132,33 +1234,84 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
 -    if (features.ratioShade) installRatioShade(p, get, scale, features.ratioShadeTone ?? 'dark');
 +    // Test 084: how dark is chosen in the camera menu (`viewmenu.ts`); the tone of 1.11 does not apply.
 +    if (features.ratioShade) {
-+      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme));
-+      installShadePalette(patch, !!features.modernTheme);
++      // Both themes answer the palette numbers 232.. with their own colours (uiskin/runtime.ts installUiSkinPalette).
++      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme || !!features.iosStyle));
++      installShadePalette(patch, !!features.modernTheme || !!features.iosStyle);
 +    }
      installRaw(patch, ratios);
      installState(patch, ratios, menu.activeBitmap);
@@ -1141,7 +1150,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1164,9 +1311,10 @@
+@@ -1166,9 +1319,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1154,7 +1163,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1174,7 +1322,7 @@
+@@ -1176,7 +1330,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1163,7 +1172,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1185,19 +1333,80 @@
+@@ -1187,19 +1341,89 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1181,8 +1190,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (shift) installShiftFn(patch, shift);
 +  // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
 +  // With the movie AF as well, Movie SR is Off or Sensor Shift (FHD and 4K): Electronic's margin would cut the AF's phase data.
-+  if (features.movieSr) installMovieSr(patch, shift, { electronic: !features.videoAf });
-+  if (features.movie4k) installMovie4k(patch, { phaseAf: !!features.videoAf });
++  const movieSr = features.movieSr ? installMovieSr(patch, shift, { electronic: !features.videoAf }) : null;
++  const movie4k = features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
    // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
 -  if (adjSlots > 0) installAdjSlots(patch, adjSlots);
 +  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
@@ -1234,21 +1243,30 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  // menu line and what is appended after everything else. It moves the heap start and the end of the start-up zero fill.
 +  // With the Modern theme the theme comes first, then Handheld Night with the theme's compile of its module and its processing
 +  // screen on the theme's live view (uiskin/handnight.ts).
-+  if (features.handheldNight && features.modernTheme) {
-+    icons = installUiSkin(patch, icons, { handheldNight: true });
++  // Interface theme: Modern or iOS Style, one or the other (iOS Style: the theme's shooting screens with the iOS Style live view
++  // and the camera's own MENU; uiskin/install.ts, uiskin/stockmenu.ts).
++  if (features.iosStyle && features.modernTheme) fail('bad-edit', 'the Modern theme and iOS Style are one choice: one or the other');
++  const iosStyle = !!features.iosStyle, themed = !!features.modernTheme || iosStyle;
++  const skin = iosStyle ? { appleLive: true } : {};
++  if (features.handheldNight && themed) {
++    icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
 +    installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
 +  } else {
 +    if (features.handheldNight) installHandNight(patch);
 +    // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
-+    if (features.modernTheme) icons = installUiSkin(patch, icons);
++    if (themed) icons = installUiSkin(patch, icons, skin);
 +  }
 +  // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
 +  if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
++  // The iOS Style live view's touch on its right side (uiskin/apple-touch.ts): after everything, the movie AF's 4K part included, as it moves the heap start after
++  // every other addition's RAM; the theme's live view and all it appends stay where they are. The grid's ratio cell reads the
++  // build's ratios, its Handheld Night cell is there only with Handheld Night, the movie cells read 4K and Movie SR when built.
++  if (iosStyle) installAppleTouch(patch, { ratios: ratios.map((r) => ({ id: r.id, ratio: r.ratio })), hn: features.handheldNight ? ((h) => ({ listSet: h.listSet, switchByte: h.switchByte }))(HN_LAST_LAYOUT ?? fail('internal', 'handheld night has no layout')) : null, latch: features.movie4k ? MOVIE4K_LATCH : 0, slotNames: slots.map((x) => x.name), movie: { resSet: movie4k?.resSet ?? 0, srSet: movieSr?.srSet ?? 0, srCurrent: movieSr?.srCurrent ?? 0, srElectronic: !features.videoAf } });
    if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
    if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
 -  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
 -}
-+  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
++  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/datestamp-menu.ts b/core/src/fw/gr4v120/aspect/datestamp-menu.ts
 --- a/core/src/fw/gr4v120/aspect/datestamp-menu.ts
@@ -6730,7 +6748,7 @@ diff --git a/core/src/fw/gr4v120/aspect/movie4k.ts b/core/src/fw/gr4v120/aspect/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/movie4k.ts
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,316 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * 4K movies (GR IV firmware 1.20 and 1.21): the movie menu's Frame Rate line becomes
@@ -6863,7 +6881,7 @@ new file mode 100644
 + * addition that copies the submenu or the list table (it adds records the same way), and after the
 + * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
 + */
-+export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): void {
++export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): { resSet: number } {
 +  if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
 +  // --- The switch and its four callers.
 +  expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -7023,6 +7041,8 @@ new file mode 100644
 +    patch.setWord(at.id, FRAME_RATE_MENU_ID, '4K movies: Frame Rate / Resolution opens the submenu');
 +  }
 +  if (options.phaseAf) installMovie4kPhase(patch);
++  // The iOS Style theme's movie grid sets the resolution as this list does (row 0 FHD, 1 4K; r0 unused)
++  return { resSet: set };
 +}
 +
 +/**
@@ -7524,7 +7544,7 @@ diff --git a/core/src/fw/gr4v120/aspect/moviesr.ts b/core/src/fw/gr4v120/aspect/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/moviesr.ts
-@@ -0,0 +1,362 @@
+@@ -0,0 +1,364 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Shake reduction for movies by sensor shift (GR IV firmware 1.20 and 1.21): the movie menu's
@@ -7715,7 +7735,7 @@ new file mode 100644
 + * Before any addition that copies the list table is fine, and after: the record is changed where
 + * the table is.
 + */
-+export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: { electronic?: boolean } = {}): void {
++export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: { electronic?: boolean } = {}): { srSet: number; srCurrent: number } {
 +  const electronic = options.electronic !== false;
 +  const BYTE = `movw r3, #${lo(MOVIE_BYTE)}; movt r3, #${hi(MOVIE_BYTE)}`;
 +  const LIVE = `movw ip, #${lo(SETTINGS + MOVIE_SR_LIVE)}; movt ip, #${hi(SETTINGS + MOVIE_SR_LIVE)}; ldrb ip, [ip]`;
@@ -7886,6 +7906,8 @@ new file mode 100644
 +     done: mov r0, r4
 +     pop {r4, r5, r6, r7, r8, pc}`, at), 16);
 +  for (const site of [COPY_SENT, COPY_PERIODIC]) patch.setWord(site, branchWord(site, copy, 14, true), 'movie shake reduction: 0x13 held at 0 while a change of still / movie reaches the unit');
++  // The iOS Style theme's movie grid sets and reads Movie SR as this list does (row 0 Off, 1 Sensor Shift, 2 Electronic; r0 unused)
++  return { srSet: set, srCurrent: current };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/package.ts
 --- a/core/src/fw/gr4v120/aspect/package.ts
@@ -7930,7 +7952,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
  /** Second feature byte: bit 5, the learned Auto for Shadow Correction (`shadowml.ts`). */
  const FEATURE2_SHADOW_LEARN = 32;
  /** Second feature byte: bit 7, a third feature byte follows (after the bytes of bits 1 and 2). */
-@@ -95,8 +104,46 @@
+@@ -95,10 +104,52 @@
  const FEATURE3_BATTERY = 4;
  /** Third feature byte: bit 3, custom grid lines (`grid.ts`); two bytes follow, the 3x3 and the 4x4 style's lines. */
  const FEATURE3_CUSTOM_GRID = 8;
@@ -7977,8 +7999,14 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +const FEATURE5_MODERN_THEME = 32;
  /** Fifth feature byte: bit 6, BT.2100 HLG Photo slot (`hlg.ts`). */
  const FEATURE5_HLG_PHOTO = 64;
++/** Fifth feature byte: bit 7, a sixth feature byte follows it. */
++const FEATURE5_MORE = 128;
++/** Sixth feature byte: bit 0, the iOS Style live view on the Modern theme (`uiskin/apple-live.ts`; only with the Modern theme). */
++const FEATURE6_IOS_STYLE = 1;
  
-@@ -113,7 +160,8 @@
+ /**
+  * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
+@@ -113,7 +164,8 @@
      bytes.push(r.length, ...r, n.length, ...n);
    }
    const slots = features.extraSlots?.length ?? 0;
@@ -7988,7 +8016,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    const pictures = features.shutdown?.pictures.length ?? 0;
    const layout = features.lookLayout;
    if (revision >= 3) bytes.push((features.adjSoftFocus ? FEATURE_ADJ_SOFT_FOCUS : 0) | (features.dateStamp ? FEATURE_DATE_STAMP : 0) | (features.monoUnlock ? FEATURE_MONO_UNLOCK : 0) | (slots > 0 ? FEATURE_EXTRA_SLOTS : 0) | (pictures > 0 ? FEATURE_SHUTDOWN : 0) | (features.guard ? FEATURE_GUARD : 0) | (layout ? FEATURE_LOOK_LAYOUT : 0) | (features.directFlash ? FEATURE_DIRECT_FLASH : 0));
-@@ -131,19 +179,26 @@
+@@ -131,20 +183,30 @@
    if (tone !== 'dark' && tone !== 'light') fail('internal', 'unknown shade tone');
    if (tone !== 'dark' && !features.ratioShade) fail('internal', 'a shade tone needs the live-view shade');
    if (features.ratioShade && specs.length === 0) fail('internal', 'the live-view shade needs an added ratio');
@@ -8001,7 +8029,9 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +  const f4own = (features.constantLight ? FEATURE4_CONSTANT_LIGHT : 0) | (features.sensorShift ? FEATURE4_SENSOR_SHIFT : 0) | (features.movie4k ? FEATURE4_MOVIE_4K : 0) | (features.movieSr ? FEATURE4_MOVIE_SR : 0) | (features.framing ? FEATURE4_FRAMING : 0) | (features.distanceFeet ? FEATURE4_DISTANCE_FEET : 0) | (features.subjectAf ? FEATURE4_SUBJECT_AF : 0);
 +  if (features.wbPerLook && totalSlots === 0) fail('internal', 'white balance per look needs added slots');
 +  if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
-+  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0);
++  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS Style are one choice');
++  const f6 = features.iosStyle ? FEATURE6_IOS_STYLE : 0;
++  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
 +  const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
 +  if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
 +    if (revision < 3) fail('internal', 'the HDR gain map, ADJ slots, bright Auto, exposure preview, the soft focus line, the learned shadow correction, the film grain and the third and fourth feature bytes need revision 3');
@@ -8019,9 +8049,11 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +      bytes.push(g.length & 0xff, g.length >>> 8, ...g);
 +    }
      if (f5) bytes.push(f5);
++    if (f6) bytes.push(f6);
    }
    while (bytes.length % 4) bytes.push(0);
-@@ -235,8 +290,11 @@
+   return Uint8Array.from(bytes);
+@@ -235,8 +297,11 @@
      if (f & FEATURE_DIRECT_FLASH) features.directFlash = true;
      if (p < rec.length) {
        const f2 = rec[p++];
@@ -8034,7 +8066,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
        if (f2 & FEATURE2_ADJ_SLOTS) {
          if (p >= rec.length) return null;
          const n = rec[p++];
-@@ -253,7 +311,11 @@
+@@ -253,7 +318,11 @@
        if (f2 & FEATURE2_MORE) {
          if (p >= rec.length) return null;
          const f3 = rec[p++];
@@ -8047,7 +8079,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
          if (f3 & FEATURE3_RATIO_SHADE) {
            if (count === 0) return null;
            features.ratioShade = true;
-@@ -269,16 +331,44 @@
+@@ -269,16 +338,51 @@
          const f4 = p < rec.length ? rec[p] : 0;
          if (f4 !== 0) {
            p++;
@@ -8075,7 +8107,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +          if (f4 & FEATURE4_MORE) {
 +            if (p >= rec.length) return null;
 +            const f5 = rec[p++];
-+            if (f5 === 0 || (f5 & ~(FEATURE5_WB_PER_LOOK | FEATURE5_HALATION_ALL | FEATURE5_LOCK_PROTECT | FEATURE5_AF_DISTANCE | FEATURE5_HANDHELD_NIGHT | FEATURE5_MODERN_THEME | FEATURE5_HLG_PHOTO)) !== 0) return null;
++            if (f5 === 0 || (f5 & ~(FEATURE5_WB_PER_LOOK | FEATURE5_HALATION_ALL | FEATURE5_LOCK_PROTECT | FEATURE5_AF_DISTANCE | FEATURE5_HANDHELD_NIGHT | FEATURE5_MODERN_THEME | FEATURE5_HLG_PHOTO | FEATURE5_MORE)) !== 0) return null;
 +            if (f5 & FEATURE5_HLG_PHOTO) features.hlgPhoto = true;
 +            const totalSlots = extraSlots + (features.hlgPhoto ? 1 : 0);
 +            if ((f5 & FEATURE5_HALATION_ALL) && totalSlots === 0) return null;
@@ -8084,6 +8116,13 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +            if (f5 & FEATURE5_AF_DISTANCE) features.afDistance = true;
 +            if (f5 & FEATURE5_HANDHELD_NIGHT) features.handheldNight = true;
 +            if (f5 & FEATURE5_MODERN_THEME) features.modernTheme = true;
++            if (f5 & FEATURE5_MORE) {
++              if (p >= rec.length) return null;
++              const f6 = rec[p++];
++              if (f6 === 0 || (f6 & ~FEATURE6_IOS_STYLE) !== 0) return null;
++              if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
++              if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
++            }
 +            if (f5 & FEATURE5_WB_PER_LOOK) {
 +              if (totalSlots === 0) return null;
 +              features.wbPerLook = true;
@@ -8094,7 +8133,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
      }
      if (extraSlots + (features.hlgPhoto ? 1 : 0) > MAX_EXTRA_SLOTS) return null;
 -    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.shadowLearn && !features.hlgPhoto) return null;
-+    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
++    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
    }
    for (; p < rec.length; p++) if (rec[p] !== 0) return null;
    return { specs: out, features, extraSlots, shutdownPictures };
@@ -9472,7 +9511,18 @@ diff --git a/core/src/fw/gr4v120/aspect/slots.ts b/core/src/fw/gr4v120/aspect/sl
    const raw = CINEMA_RAW[style];
    if (raw === undefined) fail('internal', 'halation: a look without a RAW development number');
    return raw;
-@@ -843,12 +905,12 @@
+@@ -833,6 +895,10 @@
+ function lookupAsm(dst: string, reg: string, tmp: string, table: number): string {
+   return `cmp ${reg},#64;movw ${tmp},#${table & 65535};movt ${tmp},#${table >>> 16};ldrblo ${dst},[${tmp},${reg}];movhs ${dst},#0`;
+ }
++
++/** The last installHalation's patch, its table of looks with halation (64 bytes by style) and the getter of the setting in use
++ *  (a Toning byte: halation-all.ts's sp_hal_ui, or Cinema's own getter 0x533CC288). */
++export let HALATION_LAST: { patch: Patch; styles: number; cur: number } | null = null;
+ 
+ /**
+  * Halation for `looks` (added slots and Cinema slots with a preset): the parameter's name, list
+@@ -843,12 +909,12 @@
   * For such a look, Cinema's Toning on the parameter screens (shooting: ImageControlDetail-
   * Controller, the style at +0x19C; RAW development: RawDevelopmentImageControlDetailSetController,
   * the look asked from the model) shows as Halation: its name (the subtitle, from a table of texts
@@ -9487,7 +9537,16 @@ diff --git a/core/src/fw/gr4v120/aspect/slots.ts b/core/src/fw/gr4v120/aspect/sl
    if (looks.length === 0) return iconbin;
    const byStyle = new Uint8Array(HALATION_LOOKS);
    const byRaw = new Uint8Array(HALATION_LOOKS);
-@@ -887,28 +949,33 @@
+@@ -859,6 +925,8 @@
+   }
+   const styles = p.append(byStyle, 4);
+   const raws = p.append(byRaw, 4);
++  // The iOS Style theme's Customize page (uiskin/apple-cust.ts) reads which looks have halation, and the setting in use
++  HALATION_LAST = { patch: p, styles, cur: all ? all.ui : adr(0x533cc288) };
+ 
+   // Name, list icon and slider scale of the parameter.
+   const parts: Uint8Array[] = [iconbin];
+@@ -887,28 +955,33 @@
    for (const [site, r] of LOOKUP_BOUNDS) p.setWord(site, movWord(r, Math.max(HALATION_WHITE_ICON_ID, movImmediate(p.word(site)))), 'icon upper bound');
  
    // Shooting: subtitle (r6 the table entry, r5 the controller).
@@ -10185,11 +10244,11 @@ new file mode 100644
 + */
 +import {FirmwareError} from '../../../types';
 +export const UI_SKIN_SIZE_BUDGET={fileBytes:80_190_772,decodedBytes:109_494_922} as const;
-+export function assertUiSkinSizeBudget(sizes:{fileBytes?:number;decodedBytes?:number},features:{modernTheme?:boolean}):void {
-+ if(!features.modernTheme)return;
++export function assertUiSkinSizeBudget(sizes:{fileBytes?:number;decodedBytes?:number},features:{modernTheme?:boolean;iosStyle?:boolean}):void {
++ if(!features.modernTheme&&!features.iosStyle)return;
 + for(const key of ['fileBytes','decodedBytes']as const){
 +  const actual=sizes[key];if(actual===undefined)continue;
-+  if(!Number.isSafeInteger(actual)||actual<0||actual>UI_SKIN_SIZE_BUDGET[key])throw new FirmwareError('ui-skin-size-limit',`Modern theme firmware ${key} ${actual} exceeds the checked budget ${UI_SKIN_SIZE_BUDGET[key]}`);
++  if(!Number.isSafeInteger(actual)||actual<0||actual>UI_SKIN_SIZE_BUDGET[key])throw new FirmwareError('ui-skin-size-limit',`Modern theme / iOS Style firmware ${key} ${actual} exceeds the checked budget ${UI_SKIN_SIZE_BUDGET[key]}`);
 + }
 +}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/design.json b/core/src/fw/gr4v120/aspect/uiskin/design.json
@@ -10716,7 +10775,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/direct.ts b/core/src/fw/gr4v120/a
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/direct.ts
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,83 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Direct-setting controllers: native callbacks/records, exact class-scoped visual overrides. */
 +import {Patch,expectWord,u32le} from '../build';
@@ -10726,7 +10785,9 @@ new file mode 100644
 +import {UI_SKIN_DESIGN as D} from './design';
 +import type {SkinAsset,SkinCatalogOptions,UiSkinRuntimeReport} from './runtime';
 +import {adr,adrHex} from '../../target';
-+export function installUiSkinDirect(patch:Patch,assets:Record<string,SkinAsset>,_options:SkinCatalogOptions,shared:UiSkinRuntimeReport):UiSkinRuntimeReport {
++/** scope.stockMenu (iOS Style): the SubMenu's binding is emitted but not installed here (stockmenu.ts installs it for the SubMenu pages
++ * opened away from the MENU; those of the MENU stay the camera's); the white balance, drive and Sv pages are bound. */
++export function installUiSkinDirect(patch:Patch,assets:Record<string,SkinAsset>,_options:SkinCatalogOptions,shared:UiSkinRuntimeReport,scope:{stockMenu?:boolean}={}):UiSkinRuntimeReport {
 + checkedUiVtable(patch,adr(0x53ecf588),'10HeaderView');
 + if(D.direct.focus.offsetY+D.wheel.row.selectedHeight>58)throw Error('direct focus exceeds native58px row');
 + const report:UiSkinRuntimeReport={hooks:[],symbols:{},fallbacks:[]};
@@ -10794,7 +10855,7 @@ new file mode 100644
 + const rootDraw=emit('root_draw',`push {r4,r5,r6,lr}; sub sp,sp,#8; mov r4,r0; mov r5,r1; mov r6,#0; cmp r2,#0; ldrne r6,[r2]; add r0,r4,#0x64; str r0,[sp]; mov r0,r5; ${addr('r1',P.background.x)}; ${addr('r2',P.background.y)}; ${addr('r3',background)}; ${addr('ip',controllers[3])}; cmp r6,ip; moveq r1,#0; moveq r2,#0; ${addr('ip',menuBg)}; moveq r3,ip; bl #${draw}; mov r0,r4; mov r1,r5; bl #${adrHex(0x5359332c)}; add sp,sp,#8; pop {r4,r5,r6,pc}`);patch.setWord(root+0x4c,rootDraw,'uiSkin direct root overlay');
 + const frames=installUiSkinPrivateFrame(patch,{[root]:rootDraw},{forceFullRootVtables:[root],beforeCanvasFrame:prepare,controllerContextRootVtables:[root]});
 + for(const [n,p]of Object.entries(frames.symbols))report.symbols['direct_'+n]=p;report.regions=frames.regions;controllers.forEach(v=>patch.setWord(v+0x30,frames.controllerFrame,'uiSkin direct private frame'));
-+ const binds=[adr(0x531deb98),adr(0x531cf7e0),adr(0x531e54a8),adr(0x531e4484)];binds.forEach((site,i)=>{const p=emit('bind_'+i,`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${addr('r0',controllers[i])}; str r0,[r4]; ldr r0,[r5]; ${addr('r1',root)}; str r1,[r0]; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);hook(site,p);});
++ const binds=[adr(0x531deb98),adr(0x531cf7e0),adr(0x531e54a8),adr(0x531e4484)];binds.forEach((site,i)=>{const p=emit('bind_'+i,`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${addr('r0',controllers[i])}; str r0,[r4]; ldr r0,[r5]; ${addr('r1',root)}; str r1,[r0]; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);if(!(scope.stockMenu&&i===3))hook(site,p);});
 + report.fallbacks.push('ISO/SvSet and generic SubMenu keep their original row classes, scrolling and hit rectangles. Drive auxiliary-parameter states retain the native narrow list; only their exact scoped focus/text/icon/guide visuals are changed.');
 + return report;
 +}
@@ -11043,7 +11104,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,111 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
@@ -11056,15 +11117,32 @@ new file mode 100644
 +import {installUiSkinLiveView} from './liveview';
 +import {installUiSkinPlayback} from './playback';
 +import type {SkinAsset} from './runtime';
++import {UI_SKIN_LAST_RUNTIME_REPORT} from './runtime';
++import {unzlibSync} from 'fflate';
++import {APPLE_IMAGES} from './apple-data';
++import {APPLE2_IMAGES} from './apple-data2';
++import {APPLE3_IMAGES} from './apple-data3';
++import {installAppleBlit} from './apple-blit';
++import {installApplePanels} from './apple-panels';
++import {prepareStockMenu,installStockMenu,type StockMenuReport} from './stockmenu';
 +export interface UiSkinAsset {id:number;width:number;height:number;ink?:readonly number[]}
 +export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
++/** iOS Style: the MENU's own icons (stockmenu.ts) in the last install, or null. */
++export let UI_SKIN_LAST_STOCK_MENU_REPORT:StockMenuReport|null=null;
 +/** The first resource number of the theme's own assets in the last install (1100 unless an addition owns numbers there). */
 +export let UI_SKIN_LAST_ASSET_BASE=1100;
 +/** The images the last install registered (name -> resource number and size). */
 +export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
-+/** handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images. */
-+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean}={}):Uint8Array{
++/**
++ * handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images.
++ * appleLive: interface theme iOS Style, the live view in the style of the iPhone camera app (apple-live.ts, apple-panels.ts): its
++ * images (apple-data*.ts) are registered after all of the theme's, and its code installed after the theme's, so that a build
++ * without it is the Modern theme's byte for byte.
++ */
++export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean}={}):Uint8Array{
 + const c=createSkinCatalog(patch,iconbin);
++ // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
++ const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
 + const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
 + // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
 + // installed before it may own numbers there (battery percent: 1100..1111): the block then starts after them, at the first
@@ -11102,17 +11180,47 @@ new file mode 100644
 + }
 + for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
 + if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
++ // iOS Style: its images (apple-data.ts: the live view; apple-data2.ts: the side panels, buttons, vertical fonts; apple-data3.ts: the
++ // mode button, the left column's readings, the exposure panel's titles, the quick grid)
++ const apple=!!options.appleLive;
++ if(apple)for(const [tag,set] of [['apple',APPLE_IMAGES],['apple2',APPLE2_IMAGES],['apple3',APPLE3_IMAGES]] as const)for(const a of set){
++  if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);
++  const rgba=unzlibSync(Uint8Array.from(atob(a.z),ch=>ch.charCodeAt(0)));if(rgba.length!==a.w*a.h*4)throw new Error('theme: apple image size '+a.n);
++  c.register(a.n,c.allocate(),a.w,a.h,rgba,tag+' '+a.n,[0,0,a.w,a.h]);
++ }
++ // iOS Style keeps the camera's MENU: its icons draw the camera's own pictures (their numbers here, the code at the end), and
++ // the theme's menu code is not called (runtime.ts)
++ const stockIcons=apple?prepareStockMenu(patch,c,before):null;
 + const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
 + if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
-+ installUiSkinRuntime(patch,done.assets,done.options);installUiSkinPlayback(patch,done.options);
-+ installUiSkinLiveView(patch,done.assets,done.options);
++ installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple});
++installUiSkinPlayback(patch,done.options);
++ // iOS Style: the drawing primitives first (the live view and the side panels call them), then the live view, then the panels
++ const blit=apple?installAppleBlit(patch,done.assets):null;
++ installUiSkinLiveView(patch,done.assets,done.options,{apple});
++ if(blit){
++  if(!UI_SKIN_LAST_RUNTIME_REPORT)throw new Error('theme: the iOS Style panels need the theme runtime report');
++  const r=installApplePanels(patch,done.assets,blit,UI_SKIN_LAST_RUNTIME_REPORT);
++  // the primitives' entries and every panel descriptor made so far (the live view's and the panels'), then the panels'
++  UI_SKIN_LAST_RUNTIME_REPORT.hooks.push(...r.hooks);Object.assign(UI_SKIN_LAST_RUNTIME_REPORT.symbols,blit.symbols,r.symbols);
++  UI_SKIN_LAST_RUNTIME_REPORT.regions=[...(UI_SKIN_LAST_RUNTIME_REPORT.regions??[]),...blit.regions,...(r.regions??[])];
++ }
++ // iOS Style: the MENU's own icons; its code last, so that everything before it keeps the addresses it has without it
++ UI_SKIN_LAST_STOCK_MENU_REPORT=null;
++ if(stockIcons){
++  if(!UI_SKIN_LAST_RUNTIME_REPORT)throw new Error('theme: the MENU icons need the theme runtime report');
++  // the setting pages opened away from the MENU (Fn, ADJ, the live view) keep the theme's SubMenu / SelectMenu
++  const rs=UI_SKIN_LAST_RUNTIME_REPORT.symbols,need=(n:string)=>{const v=rs[n];if(!v)throw new Error('theme: the Fn pages need '+n);return v;};
++  const stockMenu=installStockMenu(patch,stockIcons,{submenuBind:need('direct_bind_3'),selectBind:need('bind_select'),submenuVtable:need('direct_submenu_controller'),selectVtable:need('select_controller_vtable')});UI_SKIN_LAST_STOCK_MENU_REPORT=stockMenu;
++  UI_SKIN_LAST_RUNTIME_REPORT.hooks.push(...stockMenu.hooks);Object.assign(UI_SKIN_LAST_RUNTIME_REPORT.symbols,stockMenu.symbols);
++ }
 + return done.iconbin;
 +}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/liveview.ts b/core/src/fw/gr4v120/aspect/uiskin/liveview.ts
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/liveview.ts
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,211 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** GR IV 1.20 LiveView skin. All hooks are reachable only through LiveViewController. */
 +import {UI_SKIN_DESIGN as D,designAsset} from './design';
@@ -11126,6 +11234,7 @@ new file mode 100644
 +import { installUiSkinBottom } from './bottom';
 +import type {SkinCatalogOptions} from './resources';
 +import {adr,adrHex} from '../../target';
++import {installAppleLive} from './apple-live';
 +
 +export interface UiSkinLiveReport {
 +  hooks: { site: number; target: number; expected: number; reason: string }[];
@@ -11135,7 +11244,8 @@ new file mode 100644
 +}
 +export let UI_SKIN_LAST_LIVE_REPORT: UiSkinLiveReport | null = null;
 +
-+export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions): UiSkinLiveReport {
++/** `live.apple`: the LCD layouts in the iOS Style theme (apple-live.ts); off, this installs exactly what it did before that file. */
++export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions, live:{apple:boolean}={apple:false}): UiSkinLiveReport {
 +  const report: UiSkinLiveReport = { hooks: [], symbols: {}, regions: [], fallbacks: [
 +    'Level B: retain the complete factory level whenever the native type uses the auxiliary reference-line family (type 2), pitch is visible, roll is hidden, orientation is nonzero, or the native roll is not a finite half-degree value.',
 +  ] };
@@ -11168,7 +11278,7 @@ new file mode 100644
 +  Object.assign(report.symbols,top.symbols,bottom.symbols);
 +  report.regions.push(...top.regions,...bottom.regions);
 +  report.fallbacks.push(...top.fallbacks,...bottom.fallbacks);
-+  const prepare=emit('live_prepare_layout',`push {r4,lr}; mov r4,r0; bl #${top.prepare}; mov r0,r4; bl #${bottom.prepare}; pop {r4,pc}`);
++  const prepare=live.apple?0:emit('live_prepare_layout',`push {r4,lr}; mov r4,r0; bl #${top.prepare}; mov r0,r4; bl #${bottom.prepare}; pop {r4,pc}`);
 +  const rootVtable = clone('live_root_vtable', adr(0x53ece290));
 +  const levelVtable = clone('live_level_vtable', adr(0x53ecf240));
 +  const controllerVtable = clone('live_controller_vtable', adr(0x53dbf740));
@@ -11189,10 +11299,20 @@ new file mode 100644
 +
 +  // r0 = SpiritLevelView. Return r0=1,r1=dot-left,r2=dot-top only for a complete
 +  // native roll-only state; all other states return r0=0 and keep factory rendering.
-+  const eligible = emit('live_level_eligible', `
++  // The iOS Style live view's level also takes the orientations 90 / -90 / 180 (held upright, upside down; the roll is
++  // compensated for them), on the LCD layouts only: the word apple_level_lcd_ptr points to (RAM, apple-touch.ts; 0 until
++  // then: landscape only), which apple-live.ts's root draw sets.
++  const lcdPtr = live.apple ? patch.append(u32le([0]), 4) : 0;
++  if (lcdPtr) { report.symbols.apple_level_lcd_ptr = lcdPtr; report.regions.push({ name: 'apple_level_lcd_ptr', address: lcdPtr, length: 4, purpose: 'iOS Style level: the address of the "on the LCD layouts" word (RAM, apple-touch.ts; 0 until it is placed)' }); }
++  const levelOrientation = (all: boolean) => all ? `
++    ldr r3,[r0,#0x120]; cmp r3,#0; beq oriented
++    cmp r3,#90; cmnne r3,#90; cmpne r3,#180; bne no
++    ${addr('r2', lcdPtr)}; ldr r2,[r2]; cmp r2,#0; beq no; ldr r2,[r2]; cmp r2,#1; bne no
++    oriented:` : `
++    ldr r3,[r0,#0x120]; cmp r3,#0; bne no`;
++  const eligibleBody = (all: boolean) => `
 +    ldrb r3,[r0,#0x9e]; cmp r3,#0; beq no
-+    ldrb r3,[r0,#0x11f]; cmp r3,#1; bhi no
-+    ldr r3,[r0,#0x120]; cmp r3,#0; bne no
++    ldrb r3,[r0,#0x11f]; cmp r3,#1; bhi no${levelOrientation(all)}
 +    push {r4,r5,r6,lr}; ldr r4,[r0,#4]; cmp r4,#0; beq auxiliary_no
 +    ldr r2,[r4]; ${addr('r3', rootVtable)}; cmp r2,r3; bne auxiliary_no
 +    ldr r2,[r4,#0xc]; ldr r3,[r4,#0x10]; mov ip,#0
@@ -11218,7 +11338,9 @@ new file mode 100644
 +    found: ldr r1,[r2,#4]; ldr r2,[r2,#8]
 +    tst ip,#0x80000000; rsbne r1,r1,#0; add r1,r1,#${D.viewfinder.level.centerX-12}
 +    mov r0,#1; bx lr
-+  `);
++  `;
++  const eligible = emit('live_level_eligible', eligibleBody(false));
++  const eligibleAll = live.apple ? emit('live_level_eligible_all', eligibleBody(true)) : eligible;
 +
 +  // Original bitmap request ABI, with every destination intersected with the root clip.
 +  const draw = emit('live_draw_asset', `
@@ -11241,7 +11363,7 @@ new file mode 100644
 +  // The native base draw clears the same flags and updates the previous rectangle even when
 +  // a view has no children. Temporarily use that exact empty-list path for eligible levels.
 +  const levelDraw = emit('live_level_draw', `
-+    push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${eligible}
++    push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${eligibleAll}
 +    cmp r0,#0; beq native
 +    ldr r6,[r4,#0x10]; ldr r2,[r4,#0xc]; str r2,[r4,#0x10]
 +    mov r0,r4; mov r1,r5; bl #${adrHex(0x5359332c)}; str r6,[r4,#0x10]
@@ -11250,7 +11372,9 @@ new file mode 100644
 +  `);
 +  patch.setWord(levelVtable + 0x4c, levelDraw, 'uiSkinLiveView: tagged native roll-only group');
 +
-+  const rootDraw = emit('live_root_draw', `
++  const apple = live.apple ? installAppleLive(patch, assets, { top, bottom, eligible, eligibleAll, levelLcdPtr: lcdPtr, drawAsset: draw, levelVtable, levelB: { arc: A['level-arc'], arcLevel: A['level-arc-level'], dot: A['level-dot'], dotLevel: A['level-dot-level'] }, catalogCapacity: options.catalogCapacity }) : null;
++  if (apple) { Object.assign(report.symbols, apple.symbols); report.regions.push(...apple.regions); report.fallbacks.push(...apple.fallbacks); }
++  const rootDraw = apple ? apple.rootDraw : emit('live_root_draw', `
 +    push {r4,r5,r6,r7,r8,r9,r10,lr}; mov r4,r0; mov r5,r1
 +    mov r0,r2; bl #${bottom.drawBackdrop}; mov r0,r4; mov r1,r5
 +    bl #${adrHex(0x5359332c)}; ldrb r2,[r4,#0x9e]; cmp r2,#0; beq done
@@ -11273,7 +11397,7 @@ new file mode 100644
 +  // Keep the public two-argument root virtual slot native. Only the private Frame dispatcher
 +  // supplies the controller context required by this three-argument paint function.
 +
-+  const frames = installUiSkinPrivateFrame(patch, { [rootVtable]: rootDraw }, { forceFullRootVtables: [rootVtable], beforeCanvasFrame:prepare, controllerContextRootVtables:[rootVtable] });
++  const frames = installUiSkinPrivateFrame(patch, { [rootVtable]: rootDraw }, { forceFullRootVtables: [rootVtable], beforeCanvasFrame:apple?apple.prepare:prepare, controllerContextRootVtables:[rootVtable] });
 +  Object.assign(report.symbols, frames.symbols);
 +  report.regions.push(...frames.regions);
 +  patch.setWord(controllerVtable + 0x30, frames.controllerFrame, 'uiSkinLiveView: private native frame loop on LiveView controller only');
@@ -11605,7 +11729,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/resources.ts b/core/src/fw/gr4v12
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/resources.ts
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,67 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Optional UI catalog expansion. The native getter keeps its original three-instruction ABI. */
 +import {Patch,ICON_CATALOG,LOOKUP_BOUNDS,expectWord,u32le} from '../build';
@@ -11649,6 +11773,11 @@ new file mode 100644
 +  const ptr=patch.word(ICON_CATALOG+native*4);if(!ptr)throw new Error('design original icon missing '+native);const d=new DataView(patch.read(ptr,12).buffer),width=d.getUint16(2,true),height=d.getUint16(4,true),bb=bounds??[0,0,width,height];
 +  put(id,ptr);ink.splice(id*4,4,bb[0],Math.max(0,bb[2]-bb[0]),width,height);const a={id,width,height,ink:bb};assets[name]=a;records.push({name,id,width,height,descriptorAddress:ptr,pixelOffset:d.getUint32(8,true)*4,key:'native-original',reused:true,ink:bb});return a;
 + };
++ /** `id` shows the image `descriptor` points to (a record of the camera's own catalog, kept as it was before the theme). */
++ const aliasDescriptor=(name:string,id:number,descriptor:number):SkinResource=>{
++  const d=new DataView(patch.read(descriptor,12).buffer),width=d.getUint16(2,true),height=d.getUint16(4,true),bb=[0,0,width,height];
++  put(id,descriptor);ink.splice(id*4,4,0,width,width,height);const a={id,width,height,ink:bb};assets[name]=a;records.push({name,id,width,height,descriptorAddress:descriptor,pixelOffset:d.getUint32(8,true)*4,key:'native-original',reused:true,ink:bb});return a;
++ };
 + const finish=():{iconbin:Uint8Array;assets:Record<string,SkinResource>;options:SkinCatalogOptions;report:SkinCatalogReport}=>{
 +  // Keep every native pixel and its offset unchanged, including update UI resources.
 +  // Appended resources only share equal RGBA pixels at their complete-word boundaries.
@@ -11666,13 +11795,13 @@ new file mode 100644
 +  if(size>128*1024*1024)throw new Error("uiSkin ICONBIN exceeds128MiB");
 +  return{iconbin:packed.bytes,assets,options,report};
 + };
-+ return {assets,register,aliasNative,aliasOriginal,allocate,finish,catalogAddress:table,catalogCapacity:capacity};
++ return {assets,register,aliasNative,aliasOriginal,aliasDescriptor,allocate,finish,catalogAddress:table,catalogCapacity:capacity};
 +}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/runtime.ts b/core/src/fw/gr4v120/aspect/uiskin/runtime.ts
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/runtime.ts
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,435 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Instance-scoped GR IV 1.20 skin. Pixels are registered verbatim by install.ts. */
 +import {UI_SKIN_DESIGN as D,rgbaWord,designAsset} from './design';
@@ -11743,7 +11872,13 @@ new file mode 100644
 +  return report;
 +}
 +
-+export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}): UiSkinRuntimeReport {
++/** stockMenu (iOS Style, install.ts): the MENU's screens (TopMenu, SelectMenu, SubMenu, with the left column of category tabs) stay the
++ * camera's: their views are not bound to this file's classes, the category tab icons not remapped, their redraw not widened
++ * (the code is emitted all the same and only its call sites left as the camera's, so that the rest of the build is byte for byte as without;
++ * stockmenu.ts then calls the SelectMenu / SubMenu bindings for the pages opened away from the MENU: Fn, ADJ, the live view).
++ * Everything else (the direct pages, the wheels, ADJ, Image Control, playback) is the theme's, as without it. */
++export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean}={}): UiSkinRuntimeReport {
++  const stockMenu=!!scope.stockMenu;
 +  const report: UiSkinRuntimeReport = { hooks: [], symbols: {}, fallbacks: [
 +    'White focus outer glow uses the native root clip; surface edges still clip.',
 +    'X3: retain native title; additional subtitle omitted',
@@ -11945,7 +12080,7 @@ new file mode 100644
 +  const typeNames=['still','movie','play','custom','setup'];
 +  const typeIds=[[150,698,101],[152,700,103],[153,701,105],[151,699,102],[154,702,106]];
 +  const remap=emit('type_icon_remap',`${typeIds.flatMap((row,k)=>row.map((id,s)=>`movw r2,#${id}; cmp r1,r2; movweq r1,#${assets[`type-${k}-${typeNames[k]}-${['normal','current','focus'][s]}`].id}; beq done`)).join(';')}; done: b #${adrHex(0x5359a104)}`);
-+  hook(adr(0x531b43b8),remap,branchWord(adr(0x531b43b8),adr(0x5359a104),14,true),'type icon states, fixed original slots');
++  if(!stockMenu)hook(adr(0x531b43b8),remap,branchWord(adr(0x531b43b8),adr(0x5359a104),14,true),'type icon states, fixed original slots');
 +
 +  const canvas = (name:string,expanded:boolean):number => {
 +    const extra=expanded? `
@@ -11987,7 +12122,7 @@ new file mode 100644
 +  patch.setWord(topController+0x30,frames.controllerFrame,'uiSkin: TopMenu private controller frame');
 +  patch.setWord(selectController+0x30,frames.controllerFrame,'uiSkin: SelectMenu private controller frame');
 +  const invalidate=emit('type_update_invalidate',`push {r0,r1,r2,r3,ip,lr}; ldr r0,[sl,#0x158]; bl #${adrHex(0x535acccc)}; pop {r0,r1,r2,r3,ip,lr}; sub sp,fp,#0x28; b #${adrHex(0x531b4458)}`);
-+  hook(adr(0x531b4454),invalidate,0xe24bd028,'invalidate original full root on type/focus update',false);
++  if(!stockMenu)hook(adr(0x531b4454),invalidate,0xe24bd028,'invalidate original full root on type/focus update',false);
 +
 +  // Color the native row child widgets immediately before native list rendering.
 +  // TopMenuLine: String ec/fc/100; Ascii f0/104/108. SelectMenuLine: String fc; Ascii 100.
@@ -12086,20 +12221,234 @@ new file mode 100644
 +  const wheel05=installUiSkinWheel(patch,assets,options);
 +  report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
 +  const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
-+  const bind=(name:string,site:number,body:string):void=>{
++  // install=false (stockMenu): the code is still emitted, so that every other address of the build stays as without stockMenu.
++  const bind=(name:string,site:number,body:string,install=true):void=>{
 +    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
-+    hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
++    if(install)hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
 +  };
-+  bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'));
++  bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'),!stockMenu);
 +  bind('bind_adj',adr(0x531c1a60),[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'));
 +  bind('bind_ic',adr(0x531c7384),tag(7,icList)+`; mov r0,r5; mov r1,r4; bl #${wheel05.bindIc}`);
 +  bind('bind_playback',adr(0x53191330),tag(109,transparentLine));
 +  report.fallbacks.push('Playback: remove only confirmed WLAN-status fill (#109), keep children; other bottom/top fill and unbound star/shadow consumers retain native behavior');
-+  bind('bind_select',adr(0x531dcd1c),[tag(0,selectRoot),tag(4,switchIcon),tag(6,switchIcon),...[1,10,13].map(i=>tag(i,transparentLine)),...[3,15].map(i=>tag(i,dividerLine)),tag(16,selectList),`ldr r0,[r4,#68]; ldr r0,[r0,#0xec]; ${addr('r2',messageIcon)}; str r2,[r0]`,`${addr('r2',selectController)}; str r2,[r5]`].join(';'));
-+  const direct=installUiSkinDirect(patch,assets,options,report);report.hooks.push(...direct.hooks);Object.assign(report.symbols,direct.symbols);
++  bind('bind_select',adr(0x531dcd1c),[tag(0,selectRoot),tag(4,switchIcon),tag(6,switchIcon),...[1,10,13].map(i=>tag(i,transparentLine)),...[3,15].map(i=>tag(i,dividerLine)),tag(16,selectList),`ldr r0,[r4,#68]; ldr r0,[r0,#0xec]; ${addr('r2',messageIcon)}; str r2,[r0]`,`${addr('r2',selectController)}; str r2,[r5]`].join(';'),!stockMenu);
++  const direct=installUiSkinDirect(patch,assets,options,report,{stockMenu});report.hooks.push(...direct.hooks);Object.assign(report.symbols,direct.symbols);
 +  patch.setWord(hintsStub,branchWord(hintsStub,direct.symbols.direct_hints,14,false),'uiSkin H: SelectMenu hints through the direct pages\' hint code');report.regions=[...(report.regions??[]),...(direct.regions??[])];report.fallbacks.push(...direct.fallbacks);
 +  UI_SKIN_LAST_RUNTIME_REPORT=report;
 +  return report;
++}
+diff --git a/core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts b/core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts
+@@ -0,0 +1,208 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * iOS Style: the MENU (TopMenu, and the SelectMenu / SubMenu pages opened from it) keeps the camera's own look; the SubMenu /
++ * SelectMenu pages opened from Fn, ADJ or the live view keep the theme's (installFnPair).
++ *
++ * The theme redraws many of the camera's icons in place (install.ts: THEME_ICONS, the current-value dot 499, THEME_EXTRA), so
++ * every page that draws such an icon shows the theme's picture. For iOS Style the menu must show the camera's own pictures, while
++ * every other page (live view, panels, direct pages, playback) keeps what the theme gives it. So:
++ *  - each icon whose catalog record the theme replaced gets a second number that shows the camera's own record (aliasDescriptor);
++ *  - right after the three menu controllers bind their views (the same call sites the Modern menu skin hooks, which an iOS Style
++ *    build leaves alone), every IconView and ScrollListView among the bound views (BindViews' array of `count` views, r3) gets a clone of its own vtable;
++ *  - the IconView clone draws with the second number in place of the first (the camera's own one-pair remap, 247 -> 248, applied
++ *    first, as its descriptor lookup does), the ScrollListView clone tags the rows it may have built since, then draws as before.
++ * Nothing else changes: layout still measures the theme's record. 15 replaced icons are wider in the theme than the camera's
++ * (ids 19, 29, 30, 32, 34, 36, 37, 58, 231, 331, 381-383, 385, 386); where a MENU row shows one, the camera's picture is drawn in
++ * the theme's box (331 in ADJ Mode Setting draws as the camera's; the others did not appear in the menu scenes checked).
++ */
++import {Patch,expectWord,u32le} from '../build';
++import {branchWord,branchTarget} from '../arm';
++import {assembleVisualWords as assembleWords} from './visual-arm';
++import {checkedUiVtable} from './vtable';
++import {adr} from '../../target';
++
++export interface StockMenuReport {hooks:{site:number;target:number;expected:number;reason:string}[];symbols:Record<string,number>;stockIds:Record<number,number>}
++
++/** The catalog functions the descriptor lookup (1.20 0x5323f7a0) calls first: the remap pair count and the pair table. */
++function remapFunctions(patch:Patch):{count:number;table:number}{
++ const at=adr(0x5323f7a0);
++ // mov ip,sp; push {r4,r5,fp,ip,lr,pc}; sub fp,ip,#4; mov r4,r0; bl count; mov r5,r0; bl table; cmp r0,#0
++ for(const [o,w] of [[0,0xe1a0c00d],[4,0xe92dd830],[8,0xe24cb004],[0xc,0xe1a04000],[0x14,0xe1a05000],[0x1c,0xe3500000]] as const)expectWord(patch,at+o,w);
++ const bl=(o:number)=>{const w=patch.word(at+o);if((w>>>24)!==0xeb)throw new Error('stock menu: descriptor lookup changed');return branchTarget(at+o,w);};
++ return {count:bl(0x10),table:bl(0x18)};
++}
++
++/** The stock pictures' numbers: each icon whose record the theme replaced gets a free number showing the camera's own record.
++ * Only the catalog changes (records, ink, the lookup bound at finish): no code or data is appended, so that the theme's own
++ * code keeps its addresses. before: the catalog's words 0..1279 before the theme; call before c.finish(). */
++export function prepareStockMenu(patch:Patch,c:{catalogAddress:number;allocate():number;aliasDescriptor(name:string,id:number,descriptor:number):unknown},before:Uint32Array):StockMenuIcons{
++ const table=new Uint16Array(1280),stockIds:Record<number,number>={};
++ for(let id=0;id<1280;id++){
++  table[id]=id;const was=before[id],now=patch.word(c.catalogAddress+id*4);
++  if(!was||was===now)continue;
++  const s=c.allocate();c.aliasDescriptor(`stock-menu-${id}`,s,was);table[id]=s;stockIds[id]=s;
++ }
++ return {table,stockIds};
++}
++export interface StockMenuIcons {table:Uint16Array;stockIds:Record<number,number>}
++
++/** The code (appended after the theme's, iOS Style's included, so that theirs keeps its addresses). */
++export function installStockMenu(patch:Patch,icons:StockMenuIcons,fn?:FnMenus):StockMenuReport{
++ const report:StockMenuReport={hooks:[],symbols:{},stockIds:icons.stockIds};const table=icons.table;
++ const words:number[]=[];for(let i=0;i<1280;i+=2)words.push(table[i]|table[i+1]<<16);
++ const tableAt=patch.append(u32le(words),4);report.symbols.stock_menu_icon_table=tableAt;
++ const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
++ const emit=(name:string,text:string)=>{const at=patch.append(a=>assembleWords(text,a),16);report.symbols[name]=at;return at;};
++ const clone=(name:string,native:number)=>{const at=patch.append(checkedUiVtable(patch,native),16)+8;report.symbols[name]=at;return at;};
++ const iconNative=adr(0x53ecec40),listNative=adr(0x53ece690),iconDraw=patch.word(iconNative+0x4c),listDraw=patch.word(listNative+0x4c);
++ if(iconDraw!==adr(0x5359a3fc)||listDraw!==adr(0x53594c9c))throw new Error('stock menu: native draw slots changed');
++ const {count,table:pairs}=remapFunctions(patch);
++ const stockIcon=clone('stock_menu_icon_vtable',iconNative),stockList=clone('stock_menu_list_vtable',listNative);
++ // The header and the footer build some of their views after BindViews (the footer's key guides: FunctionGuideViews, each with
++ // its IconViews): their clones run the camera's own OnDraw (+0x48: before their children draw), then tag what is there.
++ const wrapped=[['header',adr(0x53ecf588)],['footer',adr(0x53ecf6d8)]].map(([name,native])=>({name:name as string,native:native as number,clone:clone(`stock_menu_${name}_vtable`,native as number)}));
++ patch.setWord(stockIcon+0x4c,emit('stock_menu_icon_draw',`
++  push {r4,r5,r6,r7,r8,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r7,r5
++  bl #${count}; mov r8,r0; bl #${pairs}
++  cmp r0,#0; cmpne r8,#0; ble mapped
++  mov r3,#0
++  pair: ldr r2,[r0]; add r0,r0,#4; add r3,r3,#1; ldrh r1,[r2]; cmp r1,r7; beq hit; cmp r8,r3; bgt pair; b mapped
++  hit: ldrh r7,[r2,#2]
++  mapped: cmp r7,#1280; bhs draw
++  ${addr('r2',tableAt)}; add r2,r2,r7,lsl #1; ldrh r7,[r2]
++  draw: strh r7,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${iconDraw}
++  strh r5,[r4,#0xea]; pop {r4,r5,r6,r7,r8,pc}
++ `),'stock menu: menu icons draw the camera\'s own pictures');
++ // visit(view): tag the IconViews and ScrollListViews of a view's subtree (children [+0xc,+0x10), a list's rows [+0xf4,+0xf8)).
++ const visit=emit('stock_menu_visit',`
++  visit: push {r4,r5,r6,lr}; mov r4,r0; ldr r1,[r4]
++  ${addr('r2',iconNative)}; cmp r1,r2; ${addr('r3',stockIcon)}; streq r3,[r4]
++  ${wrapped.map(w=>`${addr('r2',w.native)}; cmp r1,r2; ${addr('r3',w.clone)}; streq r3,[r4]`).join('; ')}
++  ${addr('r2',listNative)}; cmp r1,r2; ${addr('r3',stockList)}; streq r3,[r4]; ldr r1,[r4]; cmp r1,r3; bne children
++  ldr r5,[r4,#0xf4]; ldr r6,[r4,#0xf8]
++  rows: cmp r5,r6; bhs children; ldr r0,[r5]; add r5,r5,#4; cmp r0,#0; beq rows; bl visit; b rows
++  children: ldr r5,[r4,#0xc]; ldr r6,[r4,#0x10]
++  kids: cmp r5,r6; bhs done; ldr r0,[r5]; add r5,r5,#4; cmp r0,#0; beq kids; bl visit; b kids
++  done: pop {r4,r5,r6,pc}
++ `);
++ for(const w of wrapped)patch.setWord(w.clone+0x48,emit(`stock_menu_${w.name}_ondraw`,`
++  push {r4,lr}; mov r4,r0; bl #${patch.word(w.native+0x48)}; push {r0,r1}; mov r0,r4; bl #${visit}; pop {r0,r1}; pop {r4,pc}
++ `),'stock menu: header / footer tag the views they built, after the camera\'s own OnDraw');
++ patch.setWord(stockList+0x4c,emit('stock_menu_list_draw',`
++  push {r0,r1,r2,r3,r4,lr}; bl #${visit}; pop {r0,r1,r2,r3,r4,lr}; b #${listDraw}
++ `),'stock menu: a menu list tags the rows it built, then draws as the camera does');
++ const bindViews=adr(0x53184428);const stockBinds:Record<string,{site:number;bind:number;expected:number}>={};
++ for(const [name,site] of [['top',adr(0x531b58f4)],['select',adr(0x531dcd1c)],['submenu',adr(0x531e4484)]] as const){
++  const expected=branchWord(site,bindViews,14,true);expectWord(patch,site,expected);
++  const f=emit('stock_menu_bind_'+name,`
++   push {r4,r5,r6,lr}; mov r4,r1; mov r6,r3; bl #${bindViews}; push {r0,r1,r2,r3,ip,lr}
++   mov r5,#0
++   each: cmp r5,r6; bge bound; ldr r0,[r4,r5,lsl #2]; add r5,r5,#1; cmp r0,#0; blne #${visit}; b each
++   bound: pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}
++  `);
++  stockBinds[name]={site,bind:f,expected};
++  if(name==='top'||!fn){
++   patch.setWord(site,branchWord(site,f,14,true),`stock menu: ${name} menu keeps the camera's icons`);
++   report.hooks.push({site,target:f,expected,reason:`${name} menu: tag the bound views for the camera's own icons`});
++  }
++ }
++ if(fn)installFnPair(patch,report,fn,stockBinds,addr,emit);
++ return report;
++}
++
++/** The theme's SubMenu and SelectMenu (the Modern bindings, emitted by runtime.ts / direct.ts and not installed for iOS Style). */
++export interface FnMenus {submenuBind:number;selectBind:number;submenuVtable:number;selectVtable:number}
++
++/**
++ * The setting pages opened away from the MENU (the Fn button, ADJ, the live view) keep the theme's look; those opened from the
++ * MENU are the camera's.
++ *
++ * The camera has one SubMenuController and one SelectMenuController (its controller factory makes each once, 0x531871bc, and
++ * keeps it: slots +0xC4 / +0xB0 of the factory object), shared by every page of the class, and a controller binds its views once,
++ * in its constructor. So each class gets a second controller: the factory's own (made as before, 8 bytes longer) binds as the
++ * camera does (installStockMenu), a second one, made here the factory's way, binds with the theme (its word after the camera's
++ * 0x180 / 0x1E4 bytes holds THEME), and each one's next word names the other. The menu transition (0x531841c0, the message 0x178
++ * an OPEN_MENU posts) asks the factory for the controller it enters; right before (0x53184258), when that is a SubMenu or a
++ * SelectMenu and the transition goes forward (not a return, +0x154), the factory's slot is set to the one whose look the page it
++ * comes from calls for:
++ *  - the page it returns to (the transition's return id, else the current page) is followed back through each page's own return
++ *    id (+0x150) to the first that decides: a MENU tab (TopMenuController, 0x2000060 .. 0x2000063) the camera's look; a SubMenu or
++ *    SelectMenu that controller's own look; a page outside the menus' ids (0x2000000 .. 0x20001FF: the live view, playback) the
++ *    theme's; a page whose return id is none, or a chain longer than 8, the camera's (the MENU must never take the theme's
++ *    look). A page's +0x150 is none only at construction or after a return: one entered with no return id keeps its older one
++ *    (base Enter 0x53185798 stores it only when given), so the walk can follow an older id;
++ *  - a transition with no return id from a page outside the menus (playback reopening the page it was opened from, 0x5339fbd8)
++ *    leaves the slot as it is: that page comes back in the controller its class last used;
++ *  - so the MENU's pages and every list opened from them are the camera's, and the Fn / ADJ / live-view pages and their lists
++ *    are the theme's, as before iOS Style kept the MENU. The menu pages that features add (datestamp-menu.ts and its users) have
++ *    ids 0x20001A0 .. 0x20001E1; a new one must stay below 0x2000200 to count as a menu page here.
++ * Each class's second controller (0x188 / 0x1EC bytes and its views) is made the first time a page needs it and kept.
++ * The controller not in the slot keeps its views and state, as the camera's own controllers do between visits.
++ */
++function installFnPair(patch:Patch,report:StockMenuReport,fn:FnMenus,stockBinds:Record<string,{site:number;bind:number;expected:number}>,addr:(r:string,n:number)=>string,emit:(name:string,text:string)=>number):void{
++ const THEME=0x454d4854; // "THME"
++ const alloc=adr(0x539084bc),holder=adr(0x53187154),factory=adr(0x531871bc),enter=adr(0x5325e4b8);
++ const cls={
++  submenu:{size:0x180,slot:0xc4,ctor:adr(0x531e4414),newAt:adr(0x53188120),ctorAt:adr(0x5318812c),native:adr(0x53dd0e68),theme:fn.submenuVtable,themeBind:fn.submenuBind},
++  select:{size:0x1e4,slot:0xb0,ctor:adr(0x531dcc88),newAt:adr(0x53188918),ctorAt:adr(0x53188924),native:adr(0x53dcd3d0),theme:fn.selectVtable,themeBind:fn.selectBind},
++ } as const;
++ const mov=(n:number)=>(0xe3a00000|(()=>{for(let r=0;r<16;r++){const v=((n<<(2*r))|(n>>>(32-2*r)))>>>0;if(v<256)return r<<8|v;}throw new Error('fn menus: immediate');})())>>>0;
++ for(const [name,c] of Object.entries(cls)){
++  // the factory: 8 more bytes, both cleared before the constructor (the camera's look, no other controller yet)
++  expectWord(patch,c.newAt,mov(c.size));expectWord(patch,c.ctorAt,branchWord(c.ctorAt,c.ctor,14,true));
++  patch.setWord(c.newAt,mov(c.size+8),`fn menus: the factory's ${name} controller has room for its look and its other controller`);
++  const made=emit(`fn_menu_${name}_factory_ctor`,`mov r1,#0; str r1,[r0,#${c.size}]; str r1,[r0,#${c.size+4}]; b #${c.ctor}`);
++  patch.setWord(c.ctorAt,branchWord(c.ctorAt,made,14,true),`fn menus: the factory's ${name} controller is the camera's`);
++  report.hooks.push({site:c.ctorAt,target:made,expected:branchWord(c.ctorAt,c.ctor,14,true),reason:`fn menus: the factory's ${name} controller, the camera's look`});
++  // the binding: the theme's for the second controller, the camera's (installStockMenu) for the factory's
++  const b=stockBinds[name];
++  const pick=emit(`fn_menu_${name}_bind`,`push {r4}; ldr r4,[r0,#${c.size}]; ${addr('ip',THEME)}; cmp r4,ip; pop {r4}; beq #${c.themeBind}; b #${b.bind}`);
++  patch.setWord(b.site,branchWord(b.site,pick,14,true),`fn menus: ${name} binds as the camera (MENU) or as the theme (Fn)`);
++  report.hooks.push({site:b.site,target:pick,expected:b.expected,reason:`${name} menu: the camera's icons (MENU) or the theme's binding (Fn pages)`});
++  // a second controller, made the factory's way: r0 = its look word (THEME or 0)
++  emit(`fn_menu_${name}_make`,`push {r4,r5,r6,lr}; mov r5,r0; mov r0,#${c.size+8}; bl #${alloc}; mov r4,r0; str r5,[r4,#${c.size}]; mov r1,#0; str r1,[r4,#${c.size+4}]; mov r0,r4; bl #${c.ctor}; mov r0,r4; pop {r4,r5,r6,pc}`);
++ }
++ const S=cls.submenu,L=cls.select,sym=report.symbols;
++ // the look a page calls for: r0 = its id, r1 = its controller (0: ask the factory); r0 = 1 the camera's, 2 the theme's
++ const look=emit('fn_menu_look',`
++  push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,#8
++  page: cmp r4,#0x10000000; beq camera
++  sub r0,r4,#0x2000000; cmp r0,#0x200; bhs theme
++  cmp r0,#0x60; blo known; cmp r0,#0x63; bls camera
++  known: cmp r5,#0; bne have; bl #${holder}; mov r1,r4; bl #${factory}; movs r5,r0; beq camera
++  have: ldr r0,[r5]
++  ${addr('r1',S.native)}; cmp r0,r1; ${addr('r1',L.native)}; cmpne r0,r1; beq camera
++  ${addr('r1',S.theme)}; cmp r0,r1; ${addr('r1',L.theme)}; cmpne r0,r1; beq theme
++  ldr r4,[r5,#0x150]; mov r5,#0; subs r6,r6,#1; bne page
++  camera: mov r0,#1; pop {r4,r5,r6,pc}
++  theme: mov r0,#2; pop {r4,r5,r6,pc}
++ `);
++ // before the transition enters its controller: r0 = the controller it leaves, r1 = the page it enters, r2 = its return id
++ const choose=emit('fn_menu_choose',`
++  push {r4,r5,r6,r7,r8,lr}; mov r4,r0; mov r5,r1; mov r6,r2
++  ldrb r0,[r4,#0x154]; cmp r0,#0; bne done
++  bl #${holder}; mov r1,r5; bl #${factory}; movs r7,r0; beq done
++  ldr r0,[r7]
++  ${addr('r1',S.native)}; cmp r0,r1; ${addr('r1',S.theme)}; cmpne r0,r1; moveq r8,#0; beq known
++  ${addr('r1',L.native)}; cmp r0,r1; ${addr('r1',L.theme)}; cmpne r0,r1; bne done; mov r8,#1
++  known: cmp r6,#0x10000000; movne r0,r6; bne asked
++  ldr r0,[r4,#0x124]; sub r1,r0,#0x2000000; cmp r1,#0x200; bhs done
++  asked:
++  ldr r1,[r4,#0x124]; cmp r0,r1; movne r1,#0; moveq r1,r4
++  bl #${look}
++  ldr r1,[r7]; ${addr('r2',S.theme)}; cmp r1,r2; ${addr('r2',L.theme)}; cmpne r1,r2; moveq r1,#2; movne r1,#1
++  cmp r0,r1; beq done
++  mov r5,r0; cmp r8,#0; bne select
++  ldr r0,[r7,#${S.size+4}]; cmp r0,#0; bne submenu_swap
++  cmp r5,#2; ${addr('r0',THEME)}; movne r0,#0; bl #${sym.fn_menu_submenu_make}; str r0,[r7,#${S.size+4}]; str r7,[r0,#${S.size+4}]
++  submenu_swap: mov r6,r0; bl #${holder}; str r6,[r0,#${S.slot}]; b done
++  select: ldr r0,[r7,#${L.size+4}]; cmp r0,#0; bne select_swap
++  cmp r5,#2; ${addr('r0',THEME)}; movne r0,#0; bl #${sym.fn_menu_select_make}; str r0,[r7,#${L.size+4}]; str r7,[r0,#${L.size+4}]
++  select_swap: mov r6,r0; bl #${holder}; str r6,[r0,#${L.slot}]
++  done: pop {r4,r5,r6,r7,r8,pc}
++ `);
++ const site=adr(0x53184258),expected=branchWord(site,enter,14,true);expectWord(patch,site,expected);
++ const at=emit('fn_menu_transition',`push {r0,r1,r2,r3,ip,lr}; mov r0,r4; mov r1,r5; mov r2,r7; bl #${choose}; pop {r0,r1,r2,r3,ip,lr}; b #${enter}`);
++ patch.setWord(site,branchWord(site,at,14,true),'fn menus: the transition picks the camera\'s or the theme\'s SubMenu / SelectMenu');
++ report.hooks.push({site,target:at,expected,reason:'menu transition: the MENU\'s pages the camera\'s controllers, the Fn pages the theme\'s'});
 +}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/top.ts b/core/src/fw/gr4v120/aspect/uiskin/top.ts
 new file mode 100644
@@ -16359,7 +16708,7 @@ diff --git a/core/src/fw/gr4v120/patch.ts b/core/src/fw/gr4v120/patch.ts
    // Additions that append code or icons need the grown layout. The monochrome looks change 13
    // words in place: on their own (or with only same-length edits) the file keeps the official layout.
 -  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.shadowLearn;
-+  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.handheldNight;
++  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
    const inPlaceMono = !grows && !!features.monoUnlock;
    const inPlaceLooks = !grows && !!features.lookLayout;
    const { fw, DEC, img, ranges } = await editPayload(officialRaw, edits, clarity, inPlaceMono, inPlaceLooks ? features.lookLayout : undefined);

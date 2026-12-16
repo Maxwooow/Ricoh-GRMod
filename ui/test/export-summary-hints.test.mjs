@@ -112,7 +112,7 @@ describe('plain-language error hints', () => {
     ['engine', 'bad-footer', '', 'hintFirmware'], ['engine', 'bad-stream', '', 'hintFirmware'],
     ['engine', 'bad-stream-length', '', 'hintFirmware'], ['engine', 'bad-decoded-length', '', 'hintFirmware'],
     ['engine', 'bad-models', '', 'hintFirmware'], ['engine', 'gr3x-unsupported', '', 'hintUnsupportedHere'],
-    ['engine', 'no-space', '', 'hintFwFull'], ['engine', 'too-many-ratios', '', 'hintTooMany'], ['engine', 'too-many-pictures', '', 'hintTooMany'],
+    ['engine', 'no-space', '', 'hintFwFull'], ['engine', 'too-many-ratios', '', 'hintTooMany'], ['engine', 'too-many-pictures', '', 'hintTooMany'], ['engine', 'ui-skin-size-limit', '', 'hintSkinSize'],
     ['host', 'not-found', '', 'hintNotFound'], ['host', 'forbidden', '', 'hintDenied'], ['host', 'too-large', '', 'errTooBig'],
     ['host', 'network', '', 'fwNetError'], ['host', 'checksum', '', 'fwChecksum'], ['host', 'offline', '', 'hintOffline'], ['host', 'no-host', '', 'hintOffline'],
     ['host', 'io', 'write /card/fwdc243b.bin: no space left on device', 'hintCardFull'],

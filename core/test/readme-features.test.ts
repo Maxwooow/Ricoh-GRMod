@@ -63,6 +63,7 @@ const ROWS: [string, Has][] = [
   ['Handheld Night', f('handheldNight')],
   ['Protect Shortcut', f('lockProtect')],
   ['Modern UI (experimental)', f('modernTheme')],
+  ['iOS 27 Camera Style', f('modernTheme')],
   ['Constant Light', f('constantLight')],
   ['Sensor Shift', f('sensorShift')],
   ['Distance unit (feet)', f('distanceFeet')],

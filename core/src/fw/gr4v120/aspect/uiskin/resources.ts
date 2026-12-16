@@ -41,6 +41,11 @@ export function createSkinCatalog(patch:Patch,iconbin:Uint8Array){
   const ptr=patch.word(ICON_CATALOG+native*4);if(!ptr)throw new Error('design original icon missing '+native);const d=new DataView(patch.read(ptr,12).buffer),width=d.getUint16(2,true),height=d.getUint16(4,true),bb=bounds??[0,0,width,height];
   put(id,ptr);ink.splice(id*4,4,bb[0],Math.max(0,bb[2]-bb[0]),width,height);const a={id,width,height,ink:bb};assets[name]=a;records.push({name,id,width,height,descriptorAddress:ptr,pixelOffset:d.getUint32(8,true)*4,key:'native-original',reused:true,ink:bb});return a;
  };
+ /** `id` shows the image `descriptor` points to (a record of the camera's own catalog, kept as it was before the theme). */
+ const aliasDescriptor=(name:string,id:number,descriptor:number):SkinResource=>{
+  const d=new DataView(patch.read(descriptor,12).buffer),width=d.getUint16(2,true),height=d.getUint16(4,true),bb=[0,0,width,height];
+  put(id,descriptor);ink.splice(id*4,4,0,width,width,height);const a={id,width,height,ink:bb};assets[name]=a;records.push({name,id,width,height,descriptorAddress:descriptor,pixelOffset:d.getUint32(8,true)*4,key:'native-original',reused:true,ink:bb});return a;
+ };
  const finish=():{iconbin:Uint8Array;assets:Record<string,SkinResource>;options:SkinCatalogOptions;report:SkinCatalogReport}=>{
   // Keep every native pixel and its offset unchanged, including update UI resources.
   // Appended resources only share equal RGBA pixels at their complete-word boundaries.
@@ -58,5 +63,5 @@ export function createSkinCatalog(patch:Patch,iconbin:Uint8Array){
   if(size>128*1024*1024)throw new Error("uiSkin ICONBIN exceeds128MiB");
   return{iconbin:packed.bytes,assets,options,report};
  };
- return {assets,register,aliasNative,aliasOriginal,allocate,finish,catalogAddress:table,catalogCapacity:capacity};
+ return {assets,register,aliasNative,aliasOriginal,aliasDescriptor,allocate,finish,catalogAddress:table,catalogCapacity:capacity};
 }

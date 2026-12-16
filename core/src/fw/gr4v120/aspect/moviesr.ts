@@ -188,7 +188,7 @@ export function installMovieSrAssets(patch: Patch, iconbin: Uint8Array): Uint8Ar
  * Before any addition that copies the list table is fine, and after: the record is changed where
  * the table is.
  */
-export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: { electronic?: boolean } = {}): void {
+export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: { electronic?: boolean } = {}): { srSet: number; srCurrent: number } {
   const electronic = options.electronic !== false;
   const BYTE = `movw r3, #${lo(MOVIE_BYTE)}; movt r3, #${hi(MOVIE_BYTE)}`;
   const LIVE = `movw ip, #${lo(SETTINGS + MOVIE_SR_LIVE)}; movt ip, #${hi(SETTINGS + MOVIE_SR_LIVE)}; ldrb ip, [ip]`;
@@ -359,4 +359,6 @@ export function installMovieSr(patch: Patch, shift: ShiftCode | null, options: {
      done: mov r0, r4
      pop {r4, r5, r6, r7, r8, pc}`, at), 16);
   for (const site of [COPY_SENT, COPY_PERIODIC]) patch.setWord(site, branchWord(site, copy, 14, true), 'movie shake reduction: 0x13 held at 0 while a change of still / movie reaches the unit');
+  // The iOS Style theme's movie grid sets and reads Movie SR as this list does (row 0 Off, 1 Sensor Shift, 2 Electronic; r0 unused)
+  return { srSet: set, srCurrent: current };
 }

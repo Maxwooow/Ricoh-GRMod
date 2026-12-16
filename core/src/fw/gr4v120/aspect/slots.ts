@@ -42,7 +42,7 @@ import { HALATION_COLOUR_NAMES, HALATION_LOOKS, HALATION_NAMES, halationColourIc
 import { installHalationClamps, installHalationUi } from './halation-ui';
 import { installHalationLive, installHalationRows, installHalationSnapshot } from './halation-all';
 import type { HalationLook } from './halation';
-import { HUE_LIMIT, HUE_VALUES, hueBlockBytes, hueFromBlock } from '../../../color/hue';
+import { HUE_BLOCK_BYTES, HUE_LIMIT, HUE_VALUES, hueBlockBytes, hueCopy0, hueFromBlock } from '../../../color/hue';
 import { FirmwareError } from '../../types';
 import { installFactoryHidden, validateLookLayout } from './looks';
 import type { LookLayout } from './looks';
@@ -989,6 +989,22 @@ function isLookStashed(p: Patch): boolean {
 }
 
 // -------------------------------------------------------------- reading them back
+
+/**
+ * Standard's matrix (Q13, row-major) and hue sectors (copy 0, Q10) in an image with added slots: what an added slot's matrix and
+ * hue sectors are relative to (the iOS 27 Camera Style tiles, uiskin/apple-tiles.ts). Read through the grown tables, as readExtraSlots.
+ */
+export function standardColour(p: Patch): { matrixQ13: number[]; hueQ10: number[] } {
+  const table = (lo: number, hi: number): number => (movImmediate(p.word(lo)) | (movImmediate(p.word(hi)) << 16)) >>> 0;
+  const tone = table(adr(0x5394dfb4), adr(0x5394dfbc));
+  const rec = wordOf(p.readMapped(tone + 4 * STANDARD, 4));
+  const mv = new DataView(p.readMapped(wordOf(p.readMapped(rec + 4, 4)), 18).buffer);
+  const matrixQ13 = Array.from({ length: 9 }, (_, i) => mv.getInt16(2 * i, true));
+  const maTable = table(adr(0x5394dfe0), adr(0x5394dfe8));
+  const arr = wordOf(p.readMapped(wordOf(p.readMapped(maTable + 4 * STANDARD, 4)) + 8, 4));
+  const block = wordOf(p.readMapped(arr, 4));
+  return { matrixQ13, hueQ10: hueCopy0(p.readMapped(block, HUE_BLOCK_BYTES)) };
+}
 
 /**
  * The added slots of a grown RTOS image (and its ICONBIN data) as they were built, so that a
