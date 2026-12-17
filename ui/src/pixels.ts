@@ -116,6 +116,26 @@ export async function loadBitmap(blob: Blob): Promise<ImageBitmap> {
   }
 }
 
+/**
+ * A picture for a slot icon: scaled proportionally to at most `max` pixels on its long side, drawn
+ * with high smoothing, as a PNG data URL and the same PNG bytes (what the preset library stores).
+ * `loadBitmap` also handles Android's HEIC pictures; the bitmap is always closed.
+ */
+export async function normalizeIconImage(blob: Blob, max = 240): Promise<{ dataUrl: string; bytes: Uint8Array }> {
+  const bmp = await loadBitmap(blob);
+  try {
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height, 1));
+    const w = Math.max(1, Math.round(bmp.width * scale)); const h = Math.max(1, Math.round(bmp.height * scale));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, w, h);
+    const dataUrl = c.toDataURL('image/png');
+    const png = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob'))), 'image/png'));
+    return { dataUrl, bytes: new Uint8Array(await png.arrayBuffer()) };
+  } finally { bmp.close?.(); }
+}
+
 /** A working copy of a picture, at most `max` pixels on the long side, as JPEG bytes. */
 export async function workingCopy(bmp: ImageBitmap, max = 2400): Promise<{ blob: Blob; width: number; height: number }> {
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
