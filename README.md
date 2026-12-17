@@ -121,7 +121,7 @@ Use only firmware intended for your camera model and a base version listed above
 
 ### In the app
 
-- **Preset library:** keep your own `.xmp` / `.cube` looks outside the project, then search, rename and put them on any slot; import several presets at once, duplicate an added slot, or export a slot's look as a 33-point `.cube` for Lightroom, Resolve or Photoshop.
+- **Preset library:** keep your own `.xmp` / `.cube` looks outside the project, each with its slot label and icon, then search, edit and put them on any slot; import several presets at once, duplicate an added slot, or export a slot's look as a 33-point `.cube` for Lightroom, Resolve or Photoshop.
 - **Preview:** see a look on a sample or your own photo, and compare two slots side by side.
 - **Safety checks:** a summary of what a build contains before it goes to a card, the camera, a phone or a folder, plain-language hints when something fails, a check that the card has room before anything is moved, undo for deleted slots, ratios and power-off pictures, and inspecting a firmware file or comparing two.
 - **Languages and appearance:** English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, German and French; light, dark or following the system.
