@@ -673,7 +673,7 @@ diff --git a/core/src/fw/gr4v120/aspect/brightauto.ts b/core/src/fw/gr4v120/aspe
 diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/build.ts
 --- a/core/src/fw/gr4v120/aspect/build.ts
 +++ b/core/src/fw/gr4v120/aspect/build.ts
-@@ -32,13 +32,23 @@
+@@ -32,13 +32,24 @@
  import { installDirectFlashMenu } from './directflash-menu';
  import { DATESTAMP_BYTE, installDateStamp, installExposureOrientation, lookNames } from './datestamp';
  import { HDR_SWITCH_BYTE, installHdrGainMap } from './hdrgain';
@@ -693,14 +693,15 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +import { installAwbLearn } from './awb2';
 +import { HN_LAST_LAYOUT, handNightStillLine, installHandNight } from './handnight';
 +import { OFFICIAL_ITEMS, WIDE_ITEMS_MAX } from './menuwide';
-+import { CINEMA_STYLES, EXTRA_FIRST_STYLE, FACTORY_STYLES, MAX_EXTRA_SLOTS, installExtraSlots, installHalation } from './slots';
++import { CINEMA_STYLES, EXTRA_FIRST_STYLE, FACTORY_STYLES, MAX_EXTRA_SLOTS, installExtraSlots, installHalation, standardColour } from './slots';
++import { appleAddedTile } from './uiskin/apple-tiles';
  import { hlgSlotSpec, installHlgHook } from './hlg';
 -import { halationLight } from './halation';
 +import { HALATION_TEST, halationLight } from './halation';
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -46,29 +56,46 @@
+@@ -46,29 +57,46 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
@@ -755,7 +756,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -91,10 +118,10 @@
+@@ -91,10 +119,10 @@
    return id;
  }
  
@@ -769,7 +770,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -153,19 +180,23 @@
+@@ -153,19 +181,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -796,7 +797,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,39 +206,51 @@
+@@ -175,39 +207,51 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -865,7 +866,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    iosStyle?: boolean;
    /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
    hlgPhoto?: boolean;
-@@ -215,16 +258,33 @@
+@@ -215,16 +259,33 @@
  
  /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
  export interface TestOptions {
@@ -900,7 +901,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -387,7 +447,7 @@
+@@ -387,7 +448,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -909,7 +910,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -399,8 +459,15 @@
+@@ -399,8 +460,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -927,7 +928,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -431,7 +498,10 @@
+@@ -431,7 +499,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -939,7 +940,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -523,7 +593,7 @@
+@@ -523,7 +594,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -948,7 +949,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -652,7 +722,7 @@
+@@ -652,7 +723,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -957,7 +958,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -715,7 +785,7 @@
+@@ -715,7 +786,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -966,7 +967,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -736,8 +806,8 @@
+@@ -736,8 +807,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -977,7 +978,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -823,7 +893,7 @@
+@@ -823,7 +894,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -986,7 +987,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -957,7 +1027,7 @@
+@@ -957,7 +1028,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -995,7 +996,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1095,6 +1165,18 @@
+@@ -1095,6 +1166,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1014,7 +1015,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1104,9 +1186,16 @@
+@@ -1104,9 +1187,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
@@ -1032,13 +1033,13 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1116,9 +1205,22 @@
+@@ -1116,9 +1206,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
 +  if (features.modernTheme !== undefined && typeof features.modernTheme !== 'boolean') fail('bad-edit', 'modernTheme must be boolean');
 +  // The theme draws the ADJ lever's strip for the camera's five slots and binds its views at the call that adjslots.ts also takes.
-+  if ((features.modernTheme || features.iosStyle) && adjSlots > 0) fail('bad-edit', 'the Modern theme and iOS Style cannot be combined with more than five ADJ slots yet');
++  if ((features.modernTheme || features.iosStyle) && adjSlots > 0) fail('bad-edit', 'the Modern theme and iOS 27 Camera Style cannot be combined with more than five ADJ slots yet');
    if (features.shadowLearn !== undefined && typeof features.shadowLearn !== 'boolean') fail('bad-edit', 'shadowLearn must be boolean');
 -  // Its two RAM words are those of the diagnostics of Direct Flash and the HDR gain map's counters (test builds).
 -  if (features.shadowLearn && (test.directFlashDiag || test.hdrDiag)) fail('internal', 'the learned shadow correction cannot be built with diagnostics');
@@ -1057,7 +1058,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1132,33 +1234,84 @@
+@@ -1132,33 +1235,84 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1150,7 +1151,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1166,9 +1319,10 @@
+@@ -1166,9 +1320,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1163,7 +1164,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1176,7 +1330,7 @@
+@@ -1176,7 +1331,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1172,7 +1173,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1187,19 +1341,89 @@
+@@ -1187,19 +1342,95 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1245,9 +1246,15 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  // screen on the theme's live view (uiskin/handnight.ts).
 +  // Interface theme: Modern or iOS Style, one or the other (iOS Style: the theme's shooting screens with the iOS Style live view
 +  // and the camera's own MENU; uiskin/install.ts, uiskin/stockmenu.ts).
-+  if (features.iosStyle && features.modernTheme) fail('bad-edit', 'the Modern theme and iOS Style are one choice: one or the other');
++  if (features.iosStyle && features.modernTheme) fail('bad-edit', 'the Modern theme and iOS 27 Camera Style are one choice: one or the other');
 +  const iosStyle = !!features.iosStyle, themed = !!features.modernTheme || iosStyle;
-+  const skin = iosStyle ? { appleLive: true } : {};
++  // iOS 27 Camera Style: each added look's style tile, drawn from the look's own parameters (uiskin/apple-tiles.ts), relative to
++  // Standard as it is in this image (the added slots' matrices are; read after installExtraSlots grew the tables)
++  const addedTiles = iosStyle && slots.length > 0 ? (() => {
++    const std = standardColour(patch);
++    return slots.map((x) => appleAddedTile(x, std.matrixQ13, x.hueQ10 ? std.hueQ10 : undefined));
++  })() : [];
++  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles } : {};
 +  if (features.handheldNight && themed) {
 +    icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
 +    installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
@@ -8029,7 +8036,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +  const f4own = (features.constantLight ? FEATURE4_CONSTANT_LIGHT : 0) | (features.sensorShift ? FEATURE4_SENSOR_SHIFT : 0) | (features.movie4k ? FEATURE4_MOVIE_4K : 0) | (features.movieSr ? FEATURE4_MOVIE_SR : 0) | (features.framing ? FEATURE4_FRAMING : 0) | (features.distanceFeet ? FEATURE4_DISTANCE_FEET : 0) | (features.subjectAf ? FEATURE4_SUBJECT_AF : 0);
 +  if (features.wbPerLook && totalSlots === 0) fail('internal', 'white balance per look needs added slots');
 +  if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
-+  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS Style are one choice');
++  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
 +  const f6 = features.iosStyle ? FEATURE6_IOS_STYLE : 0;
 +  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
 +  const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
@@ -9032,7 +9039,8 @@ diff --git a/core/src/fw/gr4v120/aspect/slots.ts b/core/src/fw/gr4v120/aspect/sl
  import { installHalationClamps, installHalationUi } from './halation-ui';
 +import { installHalationLive, installHalationRows, installHalationSnapshot } from './halation-all';
  import type { HalationLook } from './halation';
- import { HUE_LIMIT, HUE_VALUES, hueBlockBytes, hueFromBlock } from '../../../color/hue';
+-import { HUE_LIMIT, HUE_VALUES, hueBlockBytes, hueFromBlock } from '../../../color/hue';
++import { HUE_BLOCK_BYTES, HUE_LIMIT, HUE_VALUES, hueBlockBytes, hueCopy0, hueFromBlock } from '../../../color/hue';
  import { FirmwareError } from '../../types';
  import { installFactoryHidden, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
@@ -9511,18 +9519,7 @@ diff --git a/core/src/fw/gr4v120/aspect/slots.ts b/core/src/fw/gr4v120/aspect/sl
    const raw = CINEMA_RAW[style];
    if (raw === undefined) fail('internal', 'halation: a look without a RAW development number');
    return raw;
-@@ -833,6 +895,10 @@
- function lookupAsm(dst: string, reg: string, tmp: string, table: number): string {
-   return `cmp ${reg},#64;movw ${tmp},#${table & 65535};movt ${tmp},#${table >>> 16};ldrblo ${dst},[${tmp},${reg}];movhs ${dst},#0`;
- }
-+
-+/** The last installHalation's patch, its table of looks with halation (64 bytes by style) and the getter of the setting in use
-+ *  (a Toning byte: halation-all.ts's sp_hal_ui, or Cinema's own getter 0x533CC288). */
-+export let HALATION_LAST: { patch: Patch; styles: number; cur: number } | null = null;
- 
- /**
-  * Halation for `looks` (added slots and Cinema slots with a preset): the parameter's name, list
-@@ -843,12 +909,12 @@
+@@ -843,12 +905,12 @@
   * For such a look, Cinema's Toning on the parameter screens (shooting: ImageControlDetail-
   * Controller, the style at +0x19C; RAW development: RawDevelopmentImageControlDetailSetController,
   * the look asked from the model) shows as Halation: its name (the subtitle, from a table of texts
@@ -9537,16 +9534,7 @@ diff --git a/core/src/fw/gr4v120/aspect/slots.ts b/core/src/fw/gr4v120/aspect/sl
    if (looks.length === 0) return iconbin;
    const byStyle = new Uint8Array(HALATION_LOOKS);
    const byRaw = new Uint8Array(HALATION_LOOKS);
-@@ -859,6 +925,8 @@
-   }
-   const styles = p.append(byStyle, 4);
-   const raws = p.append(byRaw, 4);
-+  // The iOS Style theme's Customize page (uiskin/apple-cust.ts) reads which looks have halation, and the setting in use
-+  HALATION_LAST = { patch: p, styles, cur: all ? all.ui : adr(0x533cc288) };
- 
-   // Name, list icon and slider scale of the parameter.
-   const parts: Uint8Array[] = [iconbin];
-@@ -887,28 +955,33 @@
+@@ -887,28 +949,33 @@
    for (const [site, r] of LOOKUP_BOUNDS) p.setWord(site, movWord(r, Math.max(HALATION_WHITE_ICON_ID, movImmediate(p.word(site)))), 'icon upper bound');
  
    // Shooting: subtitle (r6 the table entry, r5 the controller).
@@ -9585,6 +9573,29 @@ diff --git a/core/src/fw/gr4v120/aspect/slots.ts b/core/src/fw/gr4v120/aspect/sl
    installHalationModule(p, looks, HALATION_STASH);
    return concat(parts);
  }
+@@ -922,6 +989,22 @@
+ }
+ 
+ // -------------------------------------------------------------- reading them back
++
++/**
++ * Standard's matrix (Q13, row-major) and hue sectors (copy 0, Q10) in an image with added slots: what an added slot's matrix and
++ * hue sectors are relative to (the iOS 27 Camera Style tiles, uiskin/apple-tiles.ts). Read through the grown tables, as readExtraSlots.
++ */
++export function standardColour(p: Patch): { matrixQ13: number[]; hueQ10: number[] } {
++  const table = (lo: number, hi: number): number => (movImmediate(p.word(lo)) | (movImmediate(p.word(hi)) << 16)) >>> 0;
++  const tone = table(adr(0x5394dfb4), adr(0x5394dfbc));
++  const rec = wordOf(p.readMapped(tone + 4 * STANDARD, 4));
++  const mv = new DataView(p.readMapped(wordOf(p.readMapped(rec + 4, 4)), 18).buffer);
++  const matrixQ13 = Array.from({ length: 9 }, (_, i) => mv.getInt16(2 * i, true));
++  const maTable = table(adr(0x5394dfe0), adr(0x5394dfe8));
++  const arr = wordOf(p.readMapped(wordOf(p.readMapped(maTable + 4 * STANDARD, 4)) + 8, 4));
++  const block = wordOf(p.readMapped(arr, 4));
++  return { matrixQ13, hueQ10: hueCopy0(p.readMapped(block, HUE_BLOCK_BYTES)) };
++}
+ 
+ /**
+  * The added slots of a grown RTOS image (and its ICONBIN data) as they were built, so that a
 diff --git a/core/src/fw/gr4v120/aspect/softfocus.ts b/core/src/fw/gr4v120/aspect/softfocus.ts
 --- a/core/src/fw/gr4v120/aspect/softfocus.ts
 +++ b/core/src/fw/gr4v120/aspect/softfocus.ts
@@ -9925,6 +9936,210 @@ new file mode 100644
 +  }
 +  return { module: moduleAt, moduleBytes: module.length, model: modelAt, modelBytes: model.length, context: contextAt, contextBytes: 80,
 +    nativeGetterTrampoline: trampoline, dispatch, state: a.state, hooks: installed };
++}
+diff --git a/core/src/fw/gr4v120/aspect/uiskin/apple-tiles.ts b/core/src/fw/gr4v120/aspect/uiskin/apple-tiles.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/uiskin/apple-tiles.ts
+@@ -0,0 +1,199 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * iOS 27 Camera Style: the style tile of each added look, drawn when the firmware is built from the look's own parameters (the ones
++ * slots.ts writes for it), so a look anyone adds gets a tile in its own colours.
++ *
++ * The same picture as the factory looks' tiles (apple-data2.ts): a soft gradient (warm light at the top left, sky at the top
++ * right, foliage at the bottom left, shadows at the bottom right) put through the look as the camera applies it to its
++ * Standard picture (color/camera.ts: Standard's base curve undone, the look's matrix relative to Standard, its hue sectors,
++ * the curve, its tone curves, the post-curve matrix). At 55 px a look's change is small, so it is made larger in its own
++ * direction (Oklab: the change blurred, scaled to a target size, the lightness kept off the ends, the colour kept from
++ * flipping to its complement), then fitted to the 28 x 28 the panel enlarges to 55 x 55 (APPLE2_TILE_RUNTIME).
++ *
++ * The result depends on the look's numbers only: no file, name or picture of the look goes in.
++ */
++import {S,Sinv,undoHue} from '../../../../color/camera';
++import {hueFromQ10,hueSector} from '../../../../color/hue';
++import {APPLE2_TILE_RUNTIME as T} from './apple-data2';
++
++export const APPLE_TILE_SOURCE=28;
++const N=220,FINAL=55;
++
++/** The numbers of an added look the tile is drawn from (slots.ts ExtraSlotSpec). */
++export interface AppleTileLook{matrixQ13:ArrayLike<number>;curves:readonly [ArrayLike<number>,ArrayLike<number>,ArrayLike<number>];postQ9?:ArrayLike<number>;hueQ10?:ArrayLike<number>}
++
++const inv3=(m:readonly number[]):number[]=>{
++ const [a,b,c,d,e,f,g,h,i]=m;const A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g,det=a*A+b*B+c*C;
++ if(!Number.isFinite(det)||Math.abs(det)<1e-12)throw new Error('apple tiles: Standard matrix is singular');
++ return [A/det,-(b*i-c*h)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,-(a*f-c*d)/det,C/det,-(a*h-b*g)/det,(a*e-b*d)/det];
++};
++const mul3=(x:readonly number[],y:readonly number[]):number[]=>Array.from({length:9},(_,k)=>{const r=Math.floor(k/3),c=k%3;return x[r*3]*y[c]+x[r*3+1]*y[3+c]+x[r*3+2]*y[6+c];});
++
++// ---- the picture (display sRGB 0..1), N x N, row-major RGB
++function base():Float64Array{
++ const o=new Float64Array(N*N*3);
++ const blobs:[number,number,number,number[]][]=[[0,0,0.38,[0.14,0.03,-0.10]],[1,0,0.38,[-0.14,0,0.16]],[0,1,0.42,[-0.06,0.08,-0.05]],[1,1,0.42,[0.02,-0.01,0.05]]];
++ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
++  const x=i/(N-1),y=j/(N-1),L=0.90-0.72*(x*0.45+y*0.55),p=(j*N+i)*3;
++  for(let c=0;c<3;c++){let v=L;for(const [cx,cy,r,col] of blobs)v+=Math.exp(-((x-cx)**2+(y-cy)**2)/(2*r*r))*col[c];o[p+c]=v<0?0:v>1?1:v;}
++ }
++ return o;
++}
++
++// ---- the look on the Standard picture
++function applyLook(look:AppleTileLook,mStdQ13:ArrayLike<number>,hueStd:number[][]|null,rgb:Float64Array):Float64Array{
++ const mSlot=Array.from(look.matrixQ13,v=>v/8192),mStd=Array.from(mStdQ13,v=>v/8192);
++ if(mSlot.length!==9||mStd.length!==9)throw new Error('apple tiles: a matrix needs 9 values');
++ const M=mul3(mSlot,inv3(mStd));      // the slot's matrix is M1 . M_STD (color/camera.ts quantizeSlot): M1 acts on Standard's linear signal
++ const hue=look.hueQ10&&hueStd?hueFromQ10(look.hueQ10):null;
++ const post=look.postQ9?Array.from(look.postQ9,v=>v/512):null;
++ const curves=look.curves.map(c=>Float64Array.from(c,v=>v/16383));
++ if(curves.some(c=>c.length!==256))throw new Error('apple tiles: a tone curve needs 256 values');
++ const out=new Float64Array(rgb.length),lin=[0,0,0],pre=[0,0,0],b=[0,0,0];
++ for(let p=0;p<rgb.length;p+=3){
++  for(let c=0;c<3;c++)lin[c]=Sinv(rgb[p+c]);
++  let v0:number,v1:number,v2:number;
++  if(hue){
++   undoHue(hueStd!,lin[0],lin[1],lin[2],pre);
++   const a0=M[0]*pre[0]+M[1]*pre[1]+M[2]*pre[2],a1=M[3]*pre[0]+M[4]*pre[1]+M[5]*pre[2],a2=M[6]*pre[0]+M[7]*pre[1]+M[8]*pre[2];
++   const h=hue[hueSector(a0,a1,a2)];
++   v0=h[0]*a0+h[1]*a1+h[2]*a2;v1=h[3]*a0+h[4]*a1+h[5]*a2;v2=h[6]*a0+h[7]*a1+h[8]*a2;
++  }else{
++   v0=M[0]*lin[0]+M[1]*lin[1]+M[2]*lin[2];v1=M[3]*lin[0]+M[4]*lin[1]+M[5]*lin[2];v2=M[6]*lin[0]+M[7]*lin[1]+M[8]*lin[2];
++  }
++  const v=[v0,v1,v2];
++  for(let c=0;c<3;c++){
++   // S, then the look's curve: 256 entries for inputs i * 64 / 16383
++   const d=S(v[c]),x=d*16383/64,i=Math.floor(x);
++   const y=i>=255?curves[c][255]:i<0?curves[c][0]:curves[c][i]+(curves[c][i+1]-curves[c][i])*(x-i);
++   b[c]=y<0?0:y>1?1:y;
++  }
++  if(post)for(let r=0;r<3;r++){const t=post[r*3]*b[0]+post[r*3+1]*b[1]+post[r*3+2]*b[2];out[p+r]=t<0?0:t>1?1:t;}
++  else{out[p]=b[0];out[p+1]=b[1];out[p+2]=b[2];}
++ }
++ return out;
++}
++
++// ---- Oklab
++const s2l=(c:number)=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;
++const l2s=(c:number)=>{c=c<0?0:c>1?1:c;return c<=0.0031308?c*12.92:1.055*c**(1/2.4)-0.055;};
++const K1=[0.4122214708,0.5363325363,0.0514459929,0.2119034982,0.6806995451,0.1073969566,0.0883024619,0.2817188376,0.6299787005];
++const K2=[0.2104542553,0.7936177850,-0.0040720468,1.9779984951,-2.4285922050,0.4505937099,0.0259040371,0.7827717662,-0.8086757660];
++const K1i=inv3(K1),K2i=inv3(K2);
++const mv=(m:readonly number[],a:number,b:number,c:number,o:number[])=>{o[0]=m[0]*a+m[1]*b+m[2]*c;o[1]=m[3]*a+m[4]*b+m[5]*c;o[2]=m[6]*a+m[7]*b+m[8]*c;};
++function toOk(rgb:Float64Array):Float64Array{
++ const o=new Float64Array(rgb.length),t=[0,0,0];
++ for(let p=0;p<rgb.length;p+=3){mv(K1,s2l(rgb[p]),s2l(rgb[p+1]),s2l(rgb[p+2]),t);mv(K2,Math.cbrt(t[0]),Math.cbrt(t[1]),Math.cbrt(t[2]),t);o[p]=t[0];o[p+1]=t[1];o[p+2]=t[2];}
++ return o;
++}
++/** Oklab -> linear sRGB (may be out of range). */
++function fromOk(L:number,a:number,b:number,o:number[]):void{mv(K2i,L,a,b,o);mv(K1i,o[0]**3,o[1]**3,o[2]**3,o);}
++const inside=(o:number[])=>o.every(v=>v>=-1e-4&&v<=1+1e-4);
++/** Keep L and hue, take chroma back where needed until the colour is in sRGB. */
++function gamut(ok:Float64Array):Float64Array{
++ const out=new Float64Array(ok.length),t=[0,0,0];
++ for(let p=0;p<ok.length;p+=3){
++  const L=ok[p],a=ok[p+1],b=ok[p+2];let k=1;
++  fromOk(L,a,b,t);
++  if(!inside(t)){let lo=0,hi=1;for(let it=0;it<18;it++){const mid=(lo+hi)/2;fromOk(L,a*mid,b*mid,t);if(inside(t))lo=mid;else hi=mid;}k=lo;}
++  fromOk(L,a*k,b*k,t);out[p]=l2s(t[0]);out[p+1]=l2s(t[1]);out[p+2]=l2s(t[2]);
++ }
++ return out;
++}
++
++// ---- the change, blurred (separable Gaussian, edges reflected)
++function blur(src:Float64Array,sigma:number):Float64Array{
++ const r=Math.floor(3*sigma),k:number[]=[];let s=0;
++ for(let t=-r;t<=r;t++){const w=Math.exp(-t*t/(2*sigma*sigma));k.push(w);s+=w;}
++ for(let i=0;i<k.length;i++)k[i]/=s;
++ const refl=(i:number)=>{while(i<0||i>=N)i=i<0?-i:2*(N-1)-i;return i;};
++ const tmp=new Float64Array(N*N),out=new Float64Array(N*N);
++ for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;for(let t=-r;t<=r;t++)v+=k[t+r]*src[y*N+refl(x+t)];tmp[y*N+x]=v;}
++ for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=0;for(let t=-r;t<=r;t++)v+=k[t+r]*tmp[refl(y+t)*N+x];out[y*N+x]=v;}
++ return out;
++}
++interface Fields{dL:Float64Array;da:Float64Array;db:Float64Array;w:Float64Array;Cb:Float64Array}
++function fields(b:Float64Array,f:Float64Array):Fields{
++ const n=N*N,dL=new Float64Array(n),da=new Float64Array(n),db=new Float64Array(n),w=new Float64Array(n),Cb=new Float64Array(n);
++ for(let i=0;i<n;i++){
++  dL[i]=f[i*3]-b[i*3];da[i]=f[i*3+1]-b[i*3+1];db[i]=f[i*3+2]-b[i*3+2];
++  Cb[i]=Math.hypot(b[i*3+1],b[i*3+2]);let t=(Cb[i]-0.01)/0.04;t=t<0?0:t>1?1:t;w[i]=t*t*(3-2*t);
++ }
++ const sg=N/10;
++ return {dL:blur(dL,sg),da:blur(da,sg),db:blur(db,sg),w:blur(w,sg),Cb};
++}
++function softL(x:number,lo=0.16,hi=0.90):number{
++ if(x>hi)x=hi+(0.975-hi)*Math.tanh((x-hi)/(0.975-hi));
++ if(x<lo)x=lo-(lo-0.08)*Math.tanh((lo-x)/(lo-0.08));
++ return x;
++}
++function model(b:Float64Array,F:Fields,k=1,kl=1,cmax=0.19):Float64Array{
++ const o=new Float64Array(b.length);
++ for(let i=0;i<N*N;i++){
++  const a0=b[i*3+1],b0=b[i*3+2],Cb=F.Cb[i],ua=a0/Math.max(Cb,1e-9),ub=b0/Math.max(Cb,1e-9);
++  const da=F.da[i]*k,db=F.db[i]*k,rad=da*ua+db*ub,lim=-0.6*Cb;
++  const rad2=rad<lim?rad+(lim-rad)*F.w[i]:rad;
++  let a=a0+da+(rad2-rad)*ua,bb=b0+db+(rad2-rad)*ub;
++  const Cn=Math.hypot(a,bb),s=cmax*Math.tanh(Cn/cmax)/Math.max(Cn,1e-9);a*=s;bb*=s;
++  o[i*3]=softL(b[i*3]+F.dL[i]*kl);o[i*3+1]=a;o[i*3+2]=bb;
++ }
++ return o;
++}
++function gains(b:Float64Array,F:Fields,abTarget=0.06,lTarget=0.06):[number,number]{
++ const d=model(b,F);let sab=0,sl=0;
++ for(let i=0;i<N*N;i++){const x=d[i*3]-b[i*3],y=d[i*3+1]-b[i*3+1],z=d[i*3+2]-b[i*3+2];sl+=x*x;sab+=y*y+z*z;}
++ const rab=Math.sqrt(sab/(N*N)),rl=Math.sqrt(sl/(N*N)),clip=(v:number,a:number,c:number)=>v<a?a:v>c?c:v;
++ return [clip(abTarget/Math.max(rab,1e-6),1.8,5.0),clip(lTarget/Math.max(rl,1e-6),1.3,3.0)];
++}
++
++// ---- 220 -> 55 (mean of 4 x 4), then the 28 x 28 that the panel's enlargement (i0, i1, w) brings closest to it
++let fitCache:number[][]|null=null;
++function fitMatrix():number[][]{
++ if(fitCache)return fitCache;
++ const n=FINAL,m=APPLE_TILE_SOURCE;
++ if(T.i0.length!==n||T.i1.length!==n||T.w.length!==n)throw new Error('apple tiles: the enlargement table is not 55 long');
++ const U=Array.from({length:n},()=>new Array<number>(m).fill(0));
++ for(let x=0;x<n;x++){U[x][T.i0[x]]+=(256-T.w[x])/256;U[x][T.i1[x]]+=T.w[x]/256;}
++ // pinv = (U^T U)^-1 U^T (U has full column rank: every source column is sampled)
++ const A=Array.from({length:m},(_,i)=>Array.from({length:m},(_,j)=>{let s=0;for(let x=0;x<n;x++)s+=U[x][i]*U[x][j];return s;}));
++ const I=Array.from({length:m},(_,i)=>Array.from({length:m},(_,j)=>i===j?1:0));
++ for(let c=0;c<m;c++){
++  let p=c;for(let r=c+1;r<m;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
++  if(Math.abs(A[p][c])<1e-12)throw new Error('apple tiles: the enlargement cannot be inverted');
++  [A[c],A[p]]=[A[p],A[c]];[I[c],I[p]]=[I[p],I[c]];
++  const d=A[c][c];for(let j=0;j<m;j++){A[c][j]/=d;I[c][j]/=d;}
++  for(let r=0;r<m;r++)if(r!==c&&A[r][c]!==0){const f=A[r][c];for(let j=0;j<m;j++){A[r][j]-=f*A[c][j];I[r][j]-=f*I[c][j];}}
++ }
++ fitCache=Array.from({length:m},(_,i)=>Array.from({length:n},(_,x)=>{let s=0;for(let j=0;j<m;j++)s+=I[i][j]*U[x][j];return s;}));
++ return fitCache;
++}
++function to28(img:Float64Array):Uint8Array{
++ const f=N/FINAL,t55=new Float64Array(FINAL*FINAL*3);
++ for(let y=0;y<FINAL;y++)for(let x=0;x<FINAL;x++)for(let c=0;c<3;c++){
++  let s=0;for(let j=0;j<f;j++)for(let i=0;i<f;i++)s+=img[((y*f+j)*N+x*f+i)*3+c];t55[(y*FINAL+x)*3+c]=s/(f*f)*255;
++ }
++ const P=fitMatrix(),m=APPLE_TILE_SOURCE,rows=new Float64Array(m*FINAL*3),out=new Uint8Array(m*m*4);
++ // rows first (the panel enlarges rows, then columns, with the same table)
++ for(let i=0;i<m;i++)for(let x=0;x<FINAL;x++)for(let c=0;c<3;c++){let s=0;for(let y=0;y<FINAL;y++)s+=P[i][y]*t55[(y*FINAL+x)*3+c];rows[(i*FINAL+x)*3+c]=s;}
++ for(let i=0;i<m;i++)for(let j=0;j<m;j++){
++  for(let c=0;c<3;c++){let s=0;for(let x=0;x<FINAL;x++)s+=P[j][x]*rows[(i*FINAL+x)*3+c];const v=Math.round(s);out[(i*m+j)*4+c]=v<0?0:v>255?255:v;}
++  out[(i*m+j)*4+3]=255;
++ }
++ return out;
++}
++
++let baseCache:{rgb:Float64Array;ok:Float64Array}|null=null;
++/**
++ * The tile of one added look: 28 x 28 RGBA (alpha 255; the panel adds the corners, the inner line and the fade).
++ * `mStdQ13`: Standard's matrix in this firmware (the slot's matrix is relative to it); `hueStdQ10`: Standard's hue sectors
++ * (copy 0), needed only for a look with hue sectors of its own.
++ */
++export function appleAddedTile(look:AppleTileLook,mStdQ13:ArrayLike<number>,hueStdQ10?:ArrayLike<number>):Uint8Array{
++ if(look.hueQ10&&!hueStdQ10)throw new Error('apple tiles: a look with hue sectors needs Standard\'s');
++ baseCache??=(()=>{const rgb=base();return {rgb,ok:toOk(rgb)};})();
++ const {rgb,ok}=baseCache;
++ const real=applyLook(look,mStdQ13,hueStdQ10?hueFromQ10(hueStdQ10):null,rgb);
++ const F=fields(ok,toOk(real));
++ const [k,kl]=gains(ok,F);
++ return to28(gamut(model(ok,F,k,kl)));
 +}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/bottom.ts b/core/src/fw/gr4v120/aspect/uiskin/bottom.ts
 new file mode 100644
@@ -11104,7 +11319,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,122 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
@@ -11121,6 +11336,8 @@ new file mode 100644
 +import {unzlibSync} from 'fflate';
 +import {APPLE_IMAGES} from './apple-data';
 +import {APPLE2_IMAGES} from './apple-data2';
++import {APPLE_TILE_SOURCE} from './apple-tiles';
++import {extraIconId} from '../slots';
 +import {APPLE3_IMAGES} from './apple-data3';
 +import {installAppleBlit} from './apple-blit';
 +import {installApplePanels} from './apple-panels';
@@ -11139,7 +11356,7 @@ new file mode 100644
 + * images (apple-data*.ts) are registered after all of the theme's, and its code installed after the theme's, so that a build
 + * without it is the Modern theme's byte for byte.
 + */
-+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean}={}):Uint8Array{
++export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[]}={}):Uint8Array{
 + const c=createSkinCatalog(patch,iconbin);
 + // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
 + const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
@@ -11188,6 +11405,15 @@ new file mode 100644
 +  const rgba=unzlibSync(Uint8Array.from(atob(a.z),ch=>ch.charCodeAt(0)));if(rgba.length!==a.w*a.h*4)throw new Error('theme: apple image size '+a.n);
 +  c.register(a.n,c.allocate(),a.w,a.h,rgba,tag+' '+a.n,[0,0,a.w,a.h]);
 + }
++ // iOS Style: the added looks' tiles, drawn at build time from each look's own parameters (apple-tiles.ts), one per added look
++ const addedTiles:Record<number,string>={};
++ if(apple)(options.appleAddedTiles??[]).forEach((rgba,k)=>{
++  const n='apple-s-tile-added-'+k;
++  if(c.assets[n])throw new Error('theme: duplicate asset '+n);
++  if(rgba.length!==APPLE_TILE_SOURCE*APPLE_TILE_SOURCE*4)throw new Error('theme: added look tile size '+k);
++  c.register(n,c.allocate(),APPLE_TILE_SOURCE,APPLE_TILE_SOURCE,rgba,'apple2 '+n,[0,0,APPLE_TILE_SOURCE,APPLE_TILE_SOURCE]);
++  addedTiles[extraIconId(k)]=n;
++ });
 + // iOS Style keeps the camera's MENU: its icons draw the camera's own pictures (their numbers here, the code at the end), and
 + // the theme's menu code is not called (runtime.ts)
 + const stockIcons=apple?prepareStockMenu(patch,c,before):null;
@@ -11200,7 +11426,7 @@ new file mode 100644
 + installUiSkinLiveView(patch,done.assets,done.options,{apple});
 + if(blit){
 +  if(!UI_SKIN_LAST_RUNTIME_REPORT)throw new Error('theme: the iOS Style panels need the theme runtime report');
-+  const r=installApplePanels(patch,done.assets,blit,UI_SKIN_LAST_RUNTIME_REPORT);
++  const r=installApplePanels(patch,done.assets,blit,UI_SKIN_LAST_RUNTIME_REPORT,addedTiles);
 +  // the primitives' entries and every panel descriptor made so far (the live view's and the panels'), then the panels'
 +  UI_SKIN_LAST_RUNTIME_REPORT.hooks.push(...r.hooks);Object.assign(UI_SKIN_LAST_RUNTIME_REPORT.symbols,blit.symbols,r.symbols);
 +  UI_SKIN_LAST_RUNTIME_REPORT.regions=[...(UI_SKIN_LAST_RUNTIME_REPORT.regions??[]),...blit.regions,...(r.regions??[])];
@@ -12241,28 +12467,29 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts b/core/src/fw/gr4v12
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,225 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
-+ * iOS Style: the MENU (TopMenu, and the SelectMenu / SubMenu pages opened from it) keeps the camera's own look; the SubMenu /
-+ * SelectMenu pages opened from Fn, ADJ or the live view keep the theme's (installFnPair).
++ * iOS Style: the MENU (TopMenu, and the SelectMenu / SubMenu pages opened from it) keeps the camera's own look, and so does the
++ * Image Control panel's CUSTOMIZE page (STOCK_PAGES); the SubMenu / SelectMenu pages opened from Fn, ADJ or the live view keep
++ * the theme's (installFnPair).
 + *
 + * The theme redraws many of the camera's icons in place (install.ts: THEME_ICONS, the current-value dot 499, THEME_EXTRA), so
-+ * every page that draws such an icon shows the theme's picture. For iOS Style the menu must show the camera's own pictures, while
++ * every page that draws such an icon shows the theme's picture. On the MENU's pages the camera's own pictures must show, while
 + * every other page (live view, panels, direct pages, playback) keeps what the theme gives it. So:
 + *  - each icon whose catalog record the theme replaced gets a second number that shows the camera's own record (aliasDescriptor);
-+ *  - right after the three menu controllers bind their views (the same call sites the Modern menu skin hooks, which an iOS Style
-+ *    build leaves alone), every IconView and ScrollListView among the bound views (BindViews' array of `count` views, r3) gets a clone of its own vtable;
-+ *  - the IconView clone draws with the second number in place of the first (the camera's own one-pair remap, 247 -> 248, applied
-+ *    first, as its descriptor lookup does), the ScrollListView clone tags the rows it may have built since, then draws as before.
-+ * Nothing else changes: layout still measures the theme's record. 15 replaced icons are wider in the theme than the camera's
-+ * (ids 19, 29, 30, 32, 34, 36, 37, 58, 231, 331, 381-383, 385, 386); where a MENU row shows one, the camera's picture is drawn in
-+ * the theme's box (331 in ADJ Mode Setting draws as the camera's; the others did not appear in the menu scenes checked).
++ *  - the icon descriptor lookup (which every icon draw and every icon measure goes through) takes that second number while a
++ *    word says that a MENU page is on screen; the menu transition (the only place the camera changes the controller on screen)
++ *    sets the word. The word is RAM before the camera's heap (placeStockMenuFlag), never the appended image, which is not
++ *    written to at run time. Layout and drawing then both read the camera's record: the pages are the camera's, pixel for pixel.
++ * Nothing of the camera's is walked or written: no view, vtable, list or row. (Build 4 cloned the vtables of the views it found
++ * by walking the menu's lists; a list's rows are records, not views, and on the camera, where memory is not zero-filled, that
++ * walk wrote into whatever the records pointed at: the screen broke up and the camera hung on MENU.)
 + */
 +import {Patch,expectWord,u32le} from '../build';
-+import {branchWord,branchTarget} from '../arm';
++import {branchWord,branchTarget,movWord} from '../arm';
++const fail=(why:string):never=>{throw new Error('stock menu: '+why);};
 +import {assembleVisualWords as assembleWords} from './visual-arm';
-+import {checkedUiVtable} from './vtable';
 +import {adr} from '../../target';
 +
 +export interface StockMenuReport {hooks:{site:number;target:number;expected:number;reason:string}[];symbols:Record<string,number>;stockIds:Record<number,number>}
@@ -12290,69 +12517,62 @@ new file mode 100644
 +}
 +export interface StockMenuIcons {table:Uint16Array;stockIds:Record<number,number>}
 +
-+/** The code (appended after the theme's, iOS Style's included, so that theirs keeps its addresses). */
-+export function installStockMenu(patch:Patch,icons:StockMenuIcons,fn?:FnMenus):StockMenuReport{
++/** The camera's own pictures in the MENU, read only: no view, vtable or list of the camera's is walked or written.
++ * The descriptor lookup (1.20 0x5323f7a0, which every icon draw goes through, after its own one-pair remap 247 -> 248) takes
++ * the stock number of a replaced icon while the controller on screen is one of the MENU's (a RAM word set by the menu transition,
++ * installFnPair: the only place the camera changes the controller on screen). Everything else draws as before. */
++export function installStockMenu(patch:Patch,icons:StockMenuIcons,fn:FnMenus):StockMenuReport{
 + const report:StockMenuReport={hooks:[],symbols:{},stockIds:icons.stockIds};const table=icons.table;
 + const words:number[]=[];for(let i=0;i<1280;i+=2)words.push(table[i]|table[i+1]<<16);
 + const tableAt=patch.append(u32le(words),4);report.symbols.stock_menu_icon_table=tableAt;
++ // the MENU flag: 1 while a MENU controller is on screen (written by the menu transition only). It is a RAM word before the
++ // camera's heap (placeStockMenuFlag, as the other additions keep their state: the appended image is not written to at run
++ // time); the image holds only its address, 0 until it is placed, and both the lookup and the transition do nothing while it is 0
++ const flagAt=patch.append(u32le([0]),4);report.symbols.stock_menu_flag_ptr=flagAt;
 + const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
 + const emit=(name:string,text:string)=>{const at=patch.append(a=>assembleWords(text,a),16);report.symbols[name]=at;return at;};
-+ const clone=(name:string,native:number)=>{const at=patch.append(checkedUiVtable(patch,native),16)+8;report.symbols[name]=at;return at;};
-+ const iconNative=adr(0x53ecec40),listNative=adr(0x53ece690),iconDraw=patch.word(iconNative+0x4c),listDraw=patch.word(listNative+0x4c);
-+ if(iconDraw!==adr(0x5359a3fc)||listDraw!==adr(0x53594c9c))throw new Error('stock menu: native draw slots changed');
-+ const {count,table:pairs}=remapFunctions(patch);
-+ const stockIcon=clone('stock_menu_icon_vtable',iconNative),stockList=clone('stock_menu_list_vtable',listNative);
-+ // The header and the footer build some of their views after BindViews (the footer's key guides: FunctionGuideViews, each with
-+ // its IconViews): their clones run the camera's own OnDraw (+0x48: before their children draw), then tag what is there.
-+ const wrapped=[['header',adr(0x53ecf588)],['footer',adr(0x53ecf6d8)]].map(([name,native])=>({name:name as string,native:native as number,clone:clone(`stock_menu_${name}_vtable`,native as number)}));
-+ patch.setWord(stockIcon+0x4c,emit('stock_menu_icon_draw',`
-+  push {r4,r5,r6,r7,r8,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r7,r5
-+  bl #${count}; mov r8,r0; bl #${pairs}
-+  cmp r0,#0; cmpne r8,#0; ble mapped
-+  mov r3,#0
-+  pair: ldr r2,[r0]; add r0,r0,#4; add r3,r3,#1; ldrh r1,[r2]; cmp r1,r7; beq hit; cmp r8,r3; bgt pair; b mapped
-+  hit: ldrh r7,[r2,#2]
-+  mapped: cmp r7,#1280; bhs draw
-+  ${addr('r2',tableAt)}; add r2,r2,r7,lsl #1; ldrh r7,[r2]
-+  draw: strh r7,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${iconDraw}
-+  strh r5,[r4,#0xea]; pop {r4,r5,r6,r7,r8,pc}
-+ `),'stock menu: menu icons draw the camera\'s own pictures');
-+ // visit(view): tag the IconViews and ScrollListViews of a view's subtree (children [+0xc,+0x10), a list's rows [+0xf4,+0xf8)).
-+ const visit=emit('stock_menu_visit',`
-+  visit: push {r4,r5,r6,lr}; mov r4,r0; ldr r1,[r4]
-+  ${addr('r2',iconNative)}; cmp r1,r2; ${addr('r3',stockIcon)}; streq r3,[r4]
-+  ${wrapped.map(w=>`${addr('r2',w.native)}; cmp r1,r2; ${addr('r3',w.clone)}; streq r3,[r4]`).join('; ')}
-+  ${addr('r2',listNative)}; cmp r1,r2; ${addr('r3',stockList)}; streq r3,[r4]; ldr r1,[r4]; cmp r1,r3; bne children
-+  ldr r5,[r4,#0xf4]; ldr r6,[r4,#0xf8]
-+  rows: cmp r5,r6; bhs children; ldr r0,[r5]; add r5,r5,#4; cmp r0,#0; beq rows; bl visit; b rows
-+  children: ldr r5,[r4,#0xc]; ldr r6,[r4,#0x10]
-+  kids: cmp r5,r6; bhs done; ldr r0,[r5]; add r5,r5,#4; cmp r0,#0; beq kids; bl visit; b kids
-+  done: pop {r4,r5,r6,pc}
++ remapFunctions(patch); // the lookup is the one this code expects
++ // the lookup's bound check (build.ts ICON_BOUND_HELPERS: the site branches to a helper that keeps r3): r4 = the icon number
++ const site=adr(0x5323f7ec),was=patch.word(site);
++ if((was>>>24)!==0xea)throw new Error('stock menu: the icon lookup\'s bound check is not a branch to its helper');
++ const helper=branchTarget(site,was);
++ const lookup=emit('stock_menu_lookup',`
++  push {r0,r1}; ${addr('r0',flagAt)}; ldr r0,[r0]; cmp r0,#0; beq out; ldr r0,[r0]; cmp r0,#0; beq out
++  cmp r4,#1280; bhs out; ${addr('r0',tableAt)}; add r0,r0,r4,lsl #1; ldrh r4,[r0]
++  out: pop {r0,r1}; b #${helper}
 + `);
-+ for(const w of wrapped)patch.setWord(w.clone+0x48,emit(`stock_menu_${w.name}_ondraw`,`
-+  push {r4,lr}; mov r4,r0; bl #${patch.word(w.native+0x48)}; push {r0,r1}; mov r0,r4; bl #${visit}; pop {r0,r1}; pop {r4,pc}
-+ `),'stock menu: header / footer tag the views they built, after the camera\'s own OnDraw');
-+ patch.setWord(stockList+0x4c,emit('stock_menu_list_draw',`
-+  push {r0,r1,r2,r3,r4,lr}; bl #${visit}; pop {r0,r1,r2,r3,r4,lr}; b #${listDraw}
-+ `),'stock menu: a menu list tags the rows it built, then draws as the camera does');
-+ const bindViews=adr(0x53184428);const stockBinds:Record<string,{site:number;bind:number;expected:number}>={};
-+ for(const [name,site] of [['top',adr(0x531b58f4)],['select',adr(0x531dcd1c)],['submenu',adr(0x531e4484)]] as const){
-+  const expected=branchWord(site,bindViews,14,true);expectWord(patch,site,expected);
-+  const f=emit('stock_menu_bind_'+name,`
-+   push {r4,r5,r6,lr}; mov r4,r1; mov r6,r3; bl #${bindViews}; push {r0,r1,r2,r3,ip,lr}
-+   mov r5,#0
-+   each: cmp r5,r6; bge bound; ldr r0,[r4,r5,lsl #2]; add r5,r5,#1; cmp r0,#0; blne #${visit}; b each
-+   bound: pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}
-+  `);
-+  stockBinds[name]={site,bind:f,expected};
-+  if(name==='top'||!fn){
-+   patch.setWord(site,branchWord(site,f,14,true),`stock menu: ${name} menu keeps the camera's icons`);
-+   report.hooks.push({site,target:f,expected,reason:`${name} menu: tag the bound views for the camera's own icons`});
-+  }
-+ }
-+ if(fn)installFnPair(patch,report,fn,stockBinds,addr,emit);
++ patch.setWord(site,branchWord(site,lookup),'stock menu: on the MENU\'s pages a replaced icon reads the camera\'s own record');
++ report.hooks.push({site,target:lookup,expected:was,reason:'icon lookup: the camera\'s own pictures while a MENU page is on screen'});
++ installFnPair(patch,report,fn,flagAt,STOCK_PAGES,addr,emit);
 + return report;
 +}
++
++/** Places the MENU flag: one word (64 bytes, so that the heap stays 64-aligned) of RAM before the camera's heap, as
++ * placeAppleBlitDiag places its words (the heap starts later, the start-up zero fill clears it), and writes its address into
++ * stock_menu_flag_ptr. Once per image, after installStockMenu, by the addition that moves the heap last (apple-touch.ts, right
++ * after placeAppleBlitDiag). `symbols` are the reports that carry the stock menu's symbols (they get stock_menu_flag).
++ * -> the address. */
++export function placeStockMenuFlag(patch:Patch,symbols:Record<string,number>[]):number{
++ const ptr=symbols[0]?.stock_menu_flag_ptr??fail('placeStockMenuFlag before installStockMenu');
++ if(patch.word(ptr)!==0)fail('the stock menu flag placed twice');
++ const heapStart=adr(0x53ad3684),zeroFillEnd=adr(0x53000460);
++ const hw=patch.word(heapStart);
++ if(patch.word(heapStart+4)!==movWord(3,0x5583,true)||(hw>>>12&15)!==3||(hw&0x0fb00000)!==0x03000000)fail('the heap start is not a movw / movt r3');
++ const heap=((((hw>>>4)&0xf000)|(hw&0xfff))|(0x5583<<16))>>>0;
++ if(heap<adr(0x55839080)||heap&0x3f)fail('the heap does not start where it was expected');
++ if(patch.word(zeroFillEnd)!==heap)fail('the start-up zero fill does not reach the heap');
++ const after=heap+64;
++ if(after>0x5583ff00)fail(`no room before the heap (it starts at 0x${heap.toString(16)})`);
++ patch.setWord(heapStart,movWord(3,after&0xffff),'stock menu: the heap starts later, the MENU flag before it');
++ patch.setWord(zeroFillEnd,after,'stock menu: the start-up zero fill also clears the MENU flag');
++ patch.setWord(ptr,heap,'stock menu: the address of the MENU flag (RAM before the heap)');
++ for(const s of symbols)s.stock_menu_flag=heap;
++ return heap;
++}
++
++/** Pages outside the MENU that stay the camera's: the Image Control panel's CUSTOMIZE page (0x2000017, the page the
++ *  panel's button opens: design/checks/probe_apple_panels.py, ic-touch, openLog). */
++export const STOCK_PAGES:readonly number[]=[0x2000017];
 +
 +/** The theme's SubMenu and SelectMenu (the Modern bindings, emitted by runtime.ts / direct.ts and not installed for iOS Style). */
 +export interface FnMenus {submenuBind:number;selectBind:number;submenuVtable:number;selectVtable:number}
@@ -12376,19 +12596,21 @@ new file mode 100644
 + *    look). A page's +0x150 is none only at construction or after a return: one entered with no return id keeps its older one
 + *    (base Enter 0x53185798 stores it only when given), so the walk can follow an older id;
 + *  - a transition with no return id from a page outside the menus (playback reopening the page it was opened from, 0x5339fbd8)
-+ *    leaves the slot as it is: that page comes back in the controller its class last used;
++ *    leaves the slot as it is: that page comes back in the controller its class last used, and the MENU flag follows that
++ *    controller;
 + *  - so the MENU's pages and every list opened from them are the camera's, and the Fn / ADJ / live-view pages and their lists
 + *    are the theme's, as before iOS Style kept the MENU. The menu pages that features add (datestamp-menu.ts and its users) have
 + *    ids 0x20001A0 .. 0x20001E1; a new one must stay below 0x2000200 to count as a menu page here.
 + * Each class's second controller (0x188 / 0x1EC bytes and its views) is made the first time a page needs it and kept.
 + * The controller not in the slot keeps its views and state, as the camera's own controllers do between visits.
 + */
-+function installFnPair(patch:Patch,report:StockMenuReport,fn:FnMenus,stockBinds:Record<string,{site:number;bind:number;expected:number}>,addr:(r:string,n:number)=>string,emit:(name:string,text:string)=>number):void{
++function installFnPair(patch:Patch,report:StockMenuReport,fn:FnMenus,flagAt:number,stockPages:readonly number[],addr:(r:string,n:number)=>string,emit:(name:string,text:string)=>number):void{
 + const THEME=0x454d4854; // "THME"
 + const alloc=adr(0x539084bc),holder=adr(0x53187154),factory=adr(0x531871bc),enter=adr(0x5325e4b8);
++ const bindViews=adr(0x53184428);
 + const cls={
-+  submenu:{size:0x180,slot:0xc4,ctor:adr(0x531e4414),newAt:adr(0x53188120),ctorAt:adr(0x5318812c),native:adr(0x53dd0e68),theme:fn.submenuVtable,themeBind:fn.submenuBind},
-+  select:{size:0x1e4,slot:0xb0,ctor:adr(0x531dcc88),newAt:adr(0x53188918),ctorAt:adr(0x53188924),native:adr(0x53dcd3d0),theme:fn.selectVtable,themeBind:fn.selectBind},
++  submenu:{size:0x180,slot:0xc4,ctor:adr(0x531e4414),newAt:adr(0x53188120),ctorAt:adr(0x5318812c),native:adr(0x53dd0e68),theme:fn.submenuVtable,themeBind:fn.submenuBind,bindSite:adr(0x531e4484)},
++  select:{size:0x1e4,slot:0xb0,ctor:adr(0x531dcc88),newAt:adr(0x53188918),ctorAt:adr(0x53188924),native:adr(0x53dcd3d0),theme:fn.selectVtable,themeBind:fn.selectBind,bindSite:adr(0x531dcd1c)},
 + } as const;
 + const mov=(n:number)=>(0xe3a00000|(()=>{for(let r=0;r<16;r++){const v=((n<<(2*r))|(n>>>(32-2*r)))>>>0;if(v<256)return r<<8|v;}throw new Error('fn menus: immediate');})())>>>0;
 + for(const [name,c] of Object.entries(cls)){
@@ -12398,11 +12620,11 @@ new file mode 100644
 +  const made=emit(`fn_menu_${name}_factory_ctor`,`mov r1,#0; str r1,[r0,#${c.size}]; str r1,[r0,#${c.size+4}]; b #${c.ctor}`);
 +  patch.setWord(c.ctorAt,branchWord(c.ctorAt,made,14,true),`fn menus: the factory's ${name} controller is the camera's`);
 +  report.hooks.push({site:c.ctorAt,target:made,expected:branchWord(c.ctorAt,c.ctor,14,true),reason:`fn menus: the factory's ${name} controller, the camera's look`});
-+  // the binding: the theme's for the second controller, the camera's (installStockMenu) for the factory's
-+  const b=stockBinds[name];
-+  const pick=emit(`fn_menu_${name}_bind`,`push {r4}; ldr r4,[r0,#${c.size}]; ${addr('ip',THEME)}; cmp r4,ip; pop {r4}; beq #${c.themeBind}; b #${b.bind}`);
-+  patch.setWord(b.site,branchWord(b.site,pick,14,true),`fn menus: ${name} binds as the camera (MENU) or as the theme (Fn)`);
-+  report.hooks.push({site:b.site,target:pick,expected:b.expected,reason:`${name} menu: the camera's icons (MENU) or the theme's binding (Fn pages)`});
++  // the binding: the theme's for the second controller, the camera's own BindViews (untouched views) for the factory's
++  const expected=branchWord(c.bindSite,bindViews,14,true);expectWord(patch,c.bindSite,expected);
++  const pick=emit(`fn_menu_${name}_bind`,`push {r4}; ldr r4,[r0,#${c.size}]; ${addr('ip',THEME)}; cmp r4,ip; pop {r4}; beq #${c.themeBind}; b #${bindViews}`);
++  patch.setWord(c.bindSite,branchWord(c.bindSite,pick,14,true),`fn menus: ${name} binds as the camera (MENU) or as the theme (Fn)`);
++  report.hooks.push({site:c.bindSite,target:pick,expected,reason:`${name} menu: the camera's own binding (MENU) or the theme's (Fn pages)`});
 +  // a second controller, made the factory's way: r0 = its look word (THEME or 0)
 +  emit(`fn_menu_${name}_make`,`push {r4,r5,r6,lr}; mov r5,r0; mov r0,#${c.size+8}; bl #${alloc}; mov r4,r0; str r5,[r4,#${c.size}]; mov r1,#0; str r1,[r4,#${c.size+4}]; mov r0,r4; bl #${c.ctor}; mov r0,r4; pop {r4,r5,r6,pc}`);
 + }
@@ -12413,7 +12635,8 @@ new file mode 100644
 +  page: cmp r4,#0x10000000; beq camera
 +  sub r0,r4,#0x2000000; cmp r0,#0x200; bhs theme
 +  cmp r0,#0x60; blo known; cmp r0,#0x63; bls camera
-+  known: cmp r5,#0; bne have; bl #${holder}; mov r1,r4; bl #${factory}; movs r5,r0; beq camera
++  known: ${stockPages.map(p=>`${addr('r1',p)}; cmp r4,r1; beq camera`).join('; ')}
++  cmp r5,#0; bne have; bl #${holder}; mov r1,r4; bl #${factory}; movs r5,r0; beq camera
 +  have: ldr r0,[r5]
 +  ${addr('r1',S.native)}; cmp r0,r1; ${addr('r1',L.native)}; cmpne r0,r1; beq camera
 +  ${addr('r1',S.theme)}; cmp r0,r1; ${addr('r1',L.theme)}; cmpne r0,r1; beq theme
@@ -12446,7 +12669,27 @@ new file mode 100644
 +  done: pop {r4,r5,r6,r7,r8,pc}
 + `);
 + const site=adr(0x53184258),expected=branchWord(site,enter,14,true);expectWord(patch,site,expected);
-+ const at=emit('fn_menu_transition',`push {r0,r1,r2,r3,ip,lr}; mov r0,r4; mov r1,r5; mov r2,r7; bl #${choose}; pop {r0,r1,r2,r3,ip,lr}; b #${enter}`);
++ // then the controller it enters (the camera's getter), and the MENU flag for the icon lookup (installStockMenu): 1 when the page
++ // entered calls for the camera's look (a MENU tab, a stock page, or `look` of the page it comes from: going forward, its return
++ // id, else the page it leaves; coming back, the page itself and its controller), 0 for any page outside the menus' ids
++ const at=emit('fn_menu_transition',`
++  push {r4,r5,r6,r7,r8,lr}; mov r6,r0
++  mov r0,r4; mov r1,r5; mov r2,r7; bl #${choose}
++  mov r0,r6; bl #${enter}; mov r8,r0
++  sub r0,r5,#0x2000000; cmp r0,#0x200; bhs theme
++  cmp r0,#0x60; blo stock; cmp r0,#0x63; bls camera
++  stock: ${stockPages.map(p=>`${addr('r1',p)}; cmp r5,r1; beq camera`).join('; ')}
++  ldrb r0,[r4,#0x154]; cmp r0,#0; bne back
++  cmp r7,#0x10000000; beq from_old
++  mov r0,r7; mov r1,#0; b ask
++  from_old: ldr r0,[r4,#0x124]; sub r1,r0,#0x2000000; cmp r1,#0x200; bhs back; mov r1,r4; b ask
++  back: mov r0,r5; mov r1,r8
++  ask: bl #${look}; cmp r0,#1; moveq r0,#1; movne r0,#0; b set
++  camera: mov r0,#1; b set
++  theme: mov r0,#0
++  set: ${addr('r1',flagAt)}; ldr r1,[r1]; cmp r1,#0; strne r0,[r1]
++  mov r0,r8; pop {r4,r5,r6,r7,r8,pc}
++ `);
 + patch.setWord(site,branchWord(site,at,14,true),'fn menus: the transition picks the camera\'s or the theme\'s SubMenu / SelectMenu');
 + report.hooks.push({site,target:at,expected,reason:'menu transition: the MENU\'s pages the camera\'s controllers, the Fn pages the theme\'s'});
 +}
