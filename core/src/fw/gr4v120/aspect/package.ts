@@ -146,6 +146,10 @@ const FEATURE5_AF_DISTANCE = 16;
 const FEATURE5_MODERN_THEME = 32;
 /** Fifth feature byte: bit 6, BT.2100 HLG Photo slot (`hlg.ts`). */
 const FEATURE5_HLG_PHOTO = 64;
+/** Fifth feature byte: bit 7, a sixth feature byte follows it. */
+const FEATURE5_MORE = 128;
+/** Sixth feature byte: bit 0, the iOS Style live view on the Modern theme (`uiskin/apple-live.ts`; only with the Modern theme). */
+const FEATURE6_IOS_STYLE = 1;
 
 /**
  * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
@@ -183,7 +187,9 @@ function encodeRecord(specs: readonly RatioSpec[], revision: BuildRevision, feat
   const f4own = (features.constantLight ? FEATURE4_CONSTANT_LIGHT : 0) | (features.sensorShift ? FEATURE4_SENSOR_SHIFT : 0) | (features.movie4k ? FEATURE4_MOVIE_4K : 0) | (features.movieSr ? FEATURE4_MOVIE_SR : 0) | (features.framing ? FEATURE4_FRAMING : 0) | (features.distanceFeet ? FEATURE4_DISTANCE_FEET : 0) | (features.subjectAf ? FEATURE4_SUBJECT_AF : 0);
   if (features.wbPerLook && totalSlots === 0) fail('internal', 'white balance per look needs added slots');
   if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
-  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0);
+  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
+  const f6 = features.iosStyle ? FEATURE6_IOS_STYLE : 0;
+  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
   const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
   if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
     if (revision < 3) fail('internal', 'the HDR gain map, ADJ slots, bright Auto, exposure preview, the soft focus line, the learned shadow correction, the film grain and the third and fourth feature bytes need revision 3');
@@ -200,6 +206,7 @@ function encodeRecord(specs: readonly RatioSpec[], revision: BuildRevision, feat
       bytes.push(g.length & 0xff, g.length >>> 8, ...g);
     }
     if (f5) bytes.push(f5);
+    if (f6) bytes.push(f6);
   }
   while (bytes.length % 4) bytes.push(0);
   return Uint8Array.from(bytes);
@@ -350,7 +357,7 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
           if (f4 & FEATURE4_MORE) {
             if (p >= rec.length) return null;
             const f5 = rec[p++];
-            if (f5 === 0 || (f5 & ~(FEATURE5_WB_PER_LOOK | FEATURE5_HALATION_ALL | FEATURE5_LOCK_PROTECT | FEATURE5_AF_DISTANCE | FEATURE5_HANDHELD_NIGHT | FEATURE5_MODERN_THEME | FEATURE5_HLG_PHOTO)) !== 0) return null;
+            if (f5 === 0 || (f5 & ~(FEATURE5_WB_PER_LOOK | FEATURE5_HALATION_ALL | FEATURE5_LOCK_PROTECT | FEATURE5_AF_DISTANCE | FEATURE5_HANDHELD_NIGHT | FEATURE5_MODERN_THEME | FEATURE5_HLG_PHOTO | FEATURE5_MORE)) !== 0) return null;
             if (f5 & FEATURE5_HLG_PHOTO) features.hlgPhoto = true;
             const totalSlots = extraSlots + (features.hlgPhoto ? 1 : 0);
             if ((f5 & FEATURE5_HALATION_ALL) && totalSlots === 0) return null;
@@ -359,6 +366,13 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
             if (f5 & FEATURE5_AF_DISTANCE) features.afDistance = true;
             if (f5 & FEATURE5_HANDHELD_NIGHT) features.handheldNight = true;
             if (f5 & FEATURE5_MODERN_THEME) features.modernTheme = true;
+            if (f5 & FEATURE5_MORE) {
+              if (p >= rec.length) return null;
+              const f6 = rec[p++];
+              if (f6 === 0 || (f6 & ~FEATURE6_IOS_STYLE) !== 0) return null;
+              if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
+              if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
+            }
             if (f5 & FEATURE5_WB_PER_LOOK) {
               if (totalSlots === 0) return null;
               features.wbPerLook = true;
@@ -368,7 +382,7 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
       }
     }
     if (extraSlots + (features.hlgPhoto ? 1 : 0) > MAX_EXTRA_SLOTS) return null;
-    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
+    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
   }
   for (; p < rec.length; p++) if (rec[p] !== 0) return null;
   return { specs: out, features, extraSlots, shutdownPictures };

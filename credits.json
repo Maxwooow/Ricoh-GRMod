@@ -37,7 +37,8 @@
         { "name": "radium-wang/ricoh-gr4-firmware-analysis-and-feature-expansion", "url": "https://github.com/radium-wang/ricoh-gr4-firmware-analysis-and-feature-expansion" },
         { "name": "DoYitNow/gr-custom-tool", "url": "https://github.com/DoYitNow/gr-custom-tool" },
         { "name": "DPReview", "note": { "zh": "样张", "en": "Sample picture" } },
-        { "name": "Barlow Condensed", "note": { "zh": "图标字体", "en": "Icon font" } }
+        { "name": "Barlow Condensed", "note": { "zh": "图标字体", "en": "Icon font" } },
+        { "name": "Inter", "url": "https://rsms.me/inter/", "note": { "zh": "iOS 27 相机风格主题的文字（SIL OFL 1.1）", "en": "iOS 27 Camera Style text (SIL OFL 1.1)" } }
       ]
     }
   ]

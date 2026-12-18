@@ -130,7 +130,7 @@ export function movie4kTitles(patch: Patch): string[] {
  * addition that copies the submenu or the list table (it adds records the same way), and after the
  * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
  */
-export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): void {
+export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): { resSet: number } {
   if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
   // --- The switch and its four callers.
   expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -290,6 +290,8 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
     patch.setWord(at.id, FRAME_RATE_MENU_ID, '4K movies: Frame Rate / Resolution opens the submenu');
   }
   if (options.phaseAf) installMovie4kPhase(patch);
+  // The iOS Style theme's movie grid sets the resolution as this list does (row 0 FHD, 1 4K; r0 unused)
+  return { resSet: set };
 }
 
 /**

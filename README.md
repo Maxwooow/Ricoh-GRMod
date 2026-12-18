@@ -64,6 +64,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Handheld Night:** a switch in the shooting menu; in the dark one press takes 4 frames that the camera aligns and merges into one DNG and JPEG with less noise, on GR IV 1.20 / 1.21.
 - **Protect Shortcut:** in single-picture playback the lock button in the middle of the mode dial protects or unprotects the picture shown, on GR IV 1.20 / 1.21.
 - **Modern UI (experimental):** remakes part of the camera's interface (live view, playback, ADJ, the direct-setting pages and the menus) in a modern style, on GR IV 1.20 / 1.21; icons or layout may show problems on some pages, and it cannot be combined with more ADJ lever items yet. Contributed by orbitsail.
+- **iOS 27 Camera Style:** the other interface theme (one or the other with the Modern UI) that redraws the shooting screens in the style of the iPhone camera app: the live view, with touch on its right side (exposure, white balance, Image Control, focus, flash, ISO, the quick grid, focal lengths, photo / video), the white balance and Image Control screens as side panels, and the filter pages; the MENU (the camera's settings menus, with their left column of tabs, and every page opened from them) and the Image Control panel's CUSTOMIZE page stay as the camera has them, playback, ADJ and the direct-setting pages are drawn as in the Modern UI, and the setting pages that the Fn button opens keep the theme's look. GR IV 1.20 / 1.21; tested on a GR IV HDF, on GR IV and GR IV Monochrome only in the emulator (the ND / HDF cell follows the body). With every other addition the file can be too large; leave out the shutdown pictures then. Contributed by orbitsail.
 - **Constant Light:** keeps the AF assist lamp lit, switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21.
 - **Sensor Shift:** shift and turn the sensor by hand with the shake reduction unit to fine-tune the framing, from ADJ mode, the Fn button or the held Movie button, on GR IV 1.20 / 1.21.
 - **Distance unit:** Snap Focus Distance and the manual focus scale in feet (and inches) instead of metres, on GR IV 1.20 / 1.21.
@@ -108,6 +109,7 @@ Use only firmware intended for your camera model and a base version listed above
 | Handheld Night | 1.20, 1.21 | ✓ |  |  |
 | Protect Shortcut | 1.20, 1.21 | ✓ |  |  |
 | Modern UI (experimental) | 1.20, 1.21 | ✓ |  |  |
+| iOS 27 Camera Style | 1.20, 1.21 | ✓ |  |  |
 | Constant Light | 1.20, 1.21 | ✓ |  |  |
 | Sensor Shift | 1.20, 1.21 | ✓ |  |  |
 | Distance unit (feet) | 1.20, 1.21 | ✓ |  |  |

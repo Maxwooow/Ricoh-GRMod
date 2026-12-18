@@ -173,6 +173,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.afDistance) lines.push(t('afDistanceLine'));
   if (summary.handheldNight) lines.push(t('nightLine'));
   if (summary.theme === 'modern') lines.push(t('themeLine'));
+  if (summary.theme === 'ios') lines.push(t('themeLineIos'));
   const videoPlus = !!summary.videoAf && !!summary.movie4k && !!summary.movieSr;   // Video Recording Enhancements; a firmware of an earlier version may hold some of the three
   if (videoPlus) lines.push(t('videoPlusLine'));
   else if (summary.videoAf) lines.push(t('videoAfLine'));

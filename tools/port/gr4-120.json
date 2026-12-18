@@ -248,6 +248,16 @@
     "core/src/fw/gr4v120/aspect/subjectaf-code.ts",
     "core/src/fw/gr4v120/aspect/subjectaf-model-code.ts",
     "core/src/fw/gr4v120/aspect/handnight-code.ts",
-    "core/src/fw/gr4v120/aspect/handnight-theme-code.ts"
+    "core/src/fw/gr4v120/aspect/handnight-theme-code.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-blit.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-cust.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-data.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-data2.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-data3.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-live.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-panels.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-text.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/apple-zh.ts"
   ]
 }
