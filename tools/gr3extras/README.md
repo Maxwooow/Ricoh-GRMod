@@ -30,3 +30,7 @@ them up in the generated address tables, so they are not part of the generated p
   (`lamp`: the lamp on LED objects made by the camera's own constructors, the self-timer's and AF assist's real on / off,
   shutdown), the HDR gain map's On / Off (`hdr`: the encode wrapper's switch) and the matte's brightness (`shade`); the
   still menu, the lists and the titles in 21 languages with the camera's own menu code.
+- `adjslots_check.py`: more ADJ lever slots (`adjSlots` 6..8), with the camera's own AdjModeController (constructor, strip,
+  can-be-used, touchable icons, taps, next / previous / first slot, the slot last used) and SubMenuController / list code
+  (ADJ Mode Setting's N lines, OK, the lists of slots 6..N), against the official image; the settings guard; PNG pictures of
+  the strip as the controller lays it out. `adjslots/` holds the module's GR III source and its `gen.py`.

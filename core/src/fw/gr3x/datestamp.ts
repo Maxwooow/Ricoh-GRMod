@@ -74,6 +74,7 @@ import type { Gr3xPictureIds } from './shutdown';
 import { adr, byRelease } from './target';
 import { installGr3xLineHandlers, installGr3xStillMenu } from './menu-lines';
 import type { Gr3xResolvedLine } from './menu-lines';
+import type { Gr3xAdjSlotsMenuParts } from './adjslots';
 
 export const GR3X_DATE_SETTINGS_POINTER = adr(0x55063f34);
 export const GR3X_DATE_OFFSET = 0x9a2;
@@ -358,7 +359,10 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
    * of the still menu), the End Screen list in the looks mode for its id (the factory sets `mode`, and clears it
    * for the End Screen list itself), and its keys (OK those of `keysId`, every other key the End Screen list's).
    * Not with the End Screen pictures (they use the same list). */
-  look?: { draw: number; id: number; mode: number; keysId: number; okKeys: readonly number[] } }) {
+  look?: { draw: number; id: number; mode: number; keysId: number; okKeys: readonly number[] };
+  /** Extras' more ADJ lever slots (adjslots.ts): their lists (after all others), ADJ Mode Setting's line count and the
+   * record of its lines 6..N (after the other added submenu records; never opened). */
+  adjSlots?: Gr3xAdjSlotsMenuParts }) {
   const iconOff = o.onOffText ? TEXT_ICON_OFF : ICON_OFF, iconOn = o.onOffText ? TEXT_ICON_ON : ICON_ON;
   const ids = o.date;
   if (o.picture && o.endScreen) fail('IIIx pictures: list or submenu');
@@ -368,7 +372,8 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
   if (r8 && (!sub || !o.onOffText || [ids!.orient, ids!.shortName, ids!.longName, ids!.iconShortName, ids!.iconLongName].some(v => v === undefined)))
     fail('IIIx round 8 date imprint: the submenu, OFF / ON texts and the texts and icons of the third line and the two styles');
   const added = o.lines ?? [];
-  if (!ids && !o.picture && !o.endScreen && !added.length) fail('no IIIx menu additions');
+  const adj = o.adjSlots;
+  if (!ids && !o.picture && !o.endScreen && !added.length && !adj) fail('no IIIx menu additions');
   if (o.look && (o.picture || o.endScreen)) fail('IIIx look menu: not with the End Screen pictures');
   if (o.look && [...(ids ? [GR3X_DATE_MENU_ID, GR3X_DATE_SWITCH_ID, GR3X_DATE_STYLE_ID, GR3X_DATE_ORIENT_ID] : []), ...added.map(l => l.id), END_SCREEN_ID, HORIZON_ID, D_RANGE_ID].includes(o.look.id)) fail('IIIx look menu id in use');
   // --- Checks of the official code and data this relies on.
@@ -561,23 +566,36 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
     rv.setUint32(4, l.title, true); rv.setUint32(8, l.count, true); rv.setUint32(0x10, l.draw, true); rv.setUint32(0x18, l.set, true); rv.setUint32(0x20, l.isCurrent, true);
     return record;
   });
-  const table = p.append(new Uint8Array([...p.read(SELECT_TABLE, GR3X_DATE_RECORD * SELECT_RECORD), ...records.flatMap(r => [...r])]));
+  // The ADJ slots' lists come after all others (records modelled on ADJ Mode Setting 1's, mapped to its controller).
+  const adjLists = adj ? adj.lists : [];
+  const table = p.append(new Uint8Array([...p.read(SELECT_TABLE, GR3X_DATE_RECORD * SELECT_RECORD), ...records.flatMap(r => [...r]), ...adjLists.flatMap(l => [...l.record])]));
   for (const [low, high, r] of SELECT_SITES) {
     p.patch(low, movWord(r, lo(SELECT_TABLE)), movWord(r, lo(table)), `${what}: list records, low half`);
     p.patch(high, movWord(r, hi(SELECT_TABLE), true), movWord(r, hi(table), true), `${what}: list records, high half`);
   }
-  const current = p.code(lists.map((l, k) => `movw ip,#${lo(l.id)};movt ip,#${hi(l.id)};cmp r1,ip;
+  const current = p.code([...lists, ...adjLists].map((l, k) => `movw ip,#${lo(l.id)};movt ip,#${hi(l.id)};cmp r1,ip;
     moveq r3,#${GR3X_DATE_RECORD + k};strbeq r3,[r0,#${SELECT_RECORD_BYTE}];bxeq lr;`).join('') + `
     add r3,r1,#0xfe000000;b #${SELECT_SET_CURRENT + 4};`);
   p.patch(SELECT_SET_CURRENT, 0xe28134fe, branchWord(SELECT_SET_CURRENT, current), o.picture ? `${what}: list record` : 'date imprint: list record');
-  if (submenus.length) {
+  if (submenus.length || adj) {
     for (const [low, high, r] of SUB_SITES)
       if (p.word(low) !== movWord(r, lo(SUB_TABLE)) || p.word(high) !== movWord(r, hi(SUB_TABLE), true)) fail('IIIx submenu table site');
-    const subTable = p.append(new Uint8Array([...p.read(SUB_TABLE, GR3X_SUB_FIRST_RECORD * SUB_RECORD), ...submenus.flatMap(m => [...m.record])]));
+    const official = p.read(SUB_TABLE, GR3X_SUB_FIRST_RECORD * SUB_RECORD);
+    // ADJ slots: ADJ Mode Setting's line count, the record of its lines 6..N after the opened ones.
+    if (adj) {
+      if (official[adj.submenu * SUB_RECORD + 6] !== 5) fail('IIIx ADJ Mode Setting submenu record');
+      official[adj.submenu * SUB_RECORD + 6] = adj.count;
+      entries.adjSlotsExtraRecord = GR3X_SUB_FIRST_RECORD + submenus.length;
+    }
+    const subTable = p.append(new Uint8Array([...official, ...submenus.flatMap(m => [...m.record]), ...(adj ? [...adj.extraRecord] : [])]));
     for (const [low, high, r] of SUB_SITES) {
       p.patch(low, movWord(r, lo(SUB_TABLE)), movWord(r, lo(subTable)), 'added menus: submenu records, low half');
       p.patch(high, movWord(r, hi(SUB_TABLE), true), movWord(r, hi(subTable), true), 'added menus: submenu records, high half');
     }
+    Object.assign(entries, { submenuTable: subTable });
+  }
+  if (submenus.length) {
+    const subTable = entries.submenuTable;
     const subCurrent = p.code(submenus.map((m, k) => `movw ip,#${lo(m.id)};movt ip,#${hi(m.id)};cmp r1,ip;
       moveq r3,#${GR3X_SUB_FIRST_RECORD + k};strbeq r3,[r0,#${SUB_RECORD_BYTE}];bxeq lr;`).join('') + `
       add r3,r1,#0xfe000000;b #${SUB_SET_CURRENT + 4};`);
@@ -628,7 +646,7 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
     ids ? 'date imprint and added lines' : 'added menu lines', o.look ? { draw: o.look.draw, id: o.look.id } : null));
 
   // --- Controller ids: Horizon Correction's list controller and key map.
-  const mapped = [...lists.map(l => [l.id, HORIZON_ID] as const), ...submenus.map(m => [m.id, D_RANGE_ID] as const),
+  const mapped = [...lists.map(l => [l.id, HORIZON_ID] as const), ...adjLists.map(l => [l.id, adj!.mapTo] as const), ...submenus.map(m => [m.id, D_RANGE_ID] as const),
     ...(o.endScreen ? [[GR3X_PICTURE_LIST_ID, END_SCREEN_ID] as const] : [])];
   // With the End Screen submenu the factory also sets the End Screen list's mode: picture list
   // (asked for GR3X_PICTURE_LIST_ID) or the camera's own (asked for End Screen itself).
@@ -657,5 +675,5 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
 export const GR3X_MENU_SITES = {
   BUILDER, MENU_TABLE, STILL_MENU, DESCRIPTOR, MAX_ITEMS, D_PAGES, D_FIRST, D_COUNT, D_DRAW, D_ID, D_VISIBLE, ND_ITEM, HDF_ITEM,
   OFFICIAL_FIRSTS, FIRSTS_WITHOUT_ND, FIRSTS_WITHOUT_HDF, APP, SPEC_MODEL, MODEL_NUMBER, FACTORY, FACTORY_LAST, FACTORY_MOVW,
-  KEY_MAP_READ, CURRENT_ID_GETTER, LINE_VALUE_ICON, TOP_SET_TITLE, HORIZON_ID,
+  KEY_MAP_READ, CURRENT_ID_GETTER, LINE_VALUE_ICON, TOP_SET_TITLE, HORIZON_ID, SELECT_TABLE, SUB_TABLE,
 } as const;

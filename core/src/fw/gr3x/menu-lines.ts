@@ -103,6 +103,10 @@ export const GR3X_SETTING_BITS: Readonly<Record<string, { byte: number; shift: n
   hdrGainMap: { byte: 0x905, shift: 0, bits: 1 },
   /** The matte's brightness (matte.ts, shadeMenu): 0 50 %, 1 black, 2 25 %, 3 none. */
   shadeMenu: { byte: 0x906, shift: 0, bits: 2 },
+  /** More ADJ lever slots (adjslots.ts): slots 6, 7, 8 (bits 0..4 the ADJ function; bits 5..7 of 0x932 the slot last used). */
+  adjSlot6: { byte: 0x932, shift: 0, bits: 8 },
+  adjSlot7: { byte: 0x933, shift: 0, bits: 8 },
+  adjSlot8: { byte: 0x9b1, shift: 0, bits: 8 },
 };
 
 // ---------------------------------------------------------------------------------------------------

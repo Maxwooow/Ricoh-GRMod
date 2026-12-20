@@ -16,6 +16,7 @@ import { GR3X_PARAMETER_SETTER_LOOKS, GR3X_STANDARD_ACTIVE_CHECKS, GR3X_STANDARD
 import { GR3X_TONE_RECORD_TAIL, installGr3xR10Parameters, installGr3xR10PictureInfo, installGr3xR10Raw, installGr3xR10Tables } from './films-r10';
 import { gr3xFactoryLookOrder } from './look-layout';
 import { installGr3xGuardR10 } from './guard';
+import { GR3X_ADJ_SLOT_BYTES } from './adjslots';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
 import { GR3X_SLOTS_NATIVE } from './slots-native';
 import { GR3X_SLOTS2_NATIVE } from './slots2-native';
@@ -480,7 +481,8 @@ export async function buildGr3xImageControls(raw: Uint8Array, options: Gr3xLookO
     const params = installGr3xR10Parameters(r10Program, { films: capacity, prints: slots.slice(0, capacity).map(s => s.print >>> 0), hiddenMask, setterSites: GR3X_PARAMETER_SETTER_LOOKS,
       ...(features.wbPerLook === true ? { wbPerLook: true } : {}), ...(liveEntries ? { liveLayout: liveEntries } : {}), ...(lookMenuTexts ? { lookMenuTexts } : {}) });
     const guard = installGr3xGuardR10({ code, patch, u32, sites }, { films: capacity, maxRatio: gr3xMaxId(menu.menu), ...(layout && !lookMenu ? { hidden: layout.hidden } : {}),
-      ...(features.adjSoftFocus ? { softFocusR10: true } : {}), ...(features.extras?.softFocusMenu ? { softFocusMenu: true } : {}) }, params.moduleSymbols.sp_before_recall);
+      ...(features.adjSoftFocus ? { softFocusR10: true } : {}), ...(features.extras?.softFocusMenu ? { softFocusMenu: true } : {}),
+      ...(features.adjSoftFocus && features.extras?.adjSlots ? { adjExtraSlots: GR3X_ADJ_SLOT_BYTES.slice(0, features.extras.adjSlots - 5) } : {}) }, params.moduleSymbols.sp_before_recall);
     const order = (layout ? layout.order.filter(id => !layout.hidden.includes(id)) : gr3xFactoryLookOrder(capacity));
     // The Custom entries' place in RAW development's list too (as in the still lists, custom-position.ts).
     const shownFilm = order.findIndex(id => id >= GR3X_FIRST_FILM);

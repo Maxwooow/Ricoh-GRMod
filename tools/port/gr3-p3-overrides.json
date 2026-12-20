@@ -442,5 +442,9 @@
  "0x53b2f368": {
   "new": "0x53b340c8",
   "reason": "the shooting screen's item functions (0x2F member pointers, focus distance): each of the 46 functions at its 2.21 place (the same first 12 instructions up to relocation; item 26 0x53172d40 and item 43 0x53175bc0 as the map has them); its one reference is the movw/movt of the screen's update (0x53173760 -> 0x5317480c)"
+ },
+ "0x53b38e2c": {
+  "new": "0x53b3dbbc",
+  "reason": "AdjModeController's vtable entry 9 (can the ADJ lever be used): the vtable is the constructor's literal (2.20 0x53b38e08 at 0x531a21b4, 2.21 0x53b3db98 at 0x531a310c), entry 9 holds the mapped function (0x531a0070 -> 0x531a0fc8); the only word holding it"
  }
 }
