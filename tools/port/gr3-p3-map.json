@@ -166,6 +166,30 @@
     "core/src/fw/gr3x170/endscreen.ts"
    ]
   },
+  "0x53173b54": {
+   "new": "0x53174c00",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53173d24": {
+   "new": "0x53174dd0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53173d8c": {
+   "new": "0x53174e38",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
   "0x531775f8": {
    "new": "0x531786ac",
    "how": "aligned",
@@ -550,6 +574,14 @@
    "ok": true,
    "files": [
     "tools/gr3x170/adj_softfocus_probe.py"
+   ]
+  },
+  "0x531a2314": {
+   "new": "0x531a326c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x531a31d8": {
@@ -2070,6 +2102,14 @@
     "tools/gr3x170/shutdown_probe.py"
    ]
   },
+  "0x53223de8": {
+   "new": "0x53226400",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
   "0x532271ec": {
    "new": "0x53229830",
    "how": "aligned + refs 0x53229830x1",
@@ -2197,6 +2237,14 @@
    "ok": true,
    "files": [
     "tools/gr3x170/native/endscreen.c"
+   ]
+  },
+  "0x53243f18": {
+   "new": "0x532465c8",
+   "how": "aligned + refs 0x532465c8x58",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x53245338": {
@@ -3011,6 +3059,14 @@
     "core/src/fw/gr3x170/films-r10.ts"
    ]
   },
+  "0x5326c28c": {
+   "new": "0x5326e93c",
+   "how": "aligned + refs 0x5326e93cx4",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
   "0x5326c2a4": {
    "new": "0x5326e954",
    "how": "aligned + refs 0x5326e954x1",
@@ -3059,6 +3115,46 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/films-r10.ts"
+   ]
+  },
+  "0x53271364": {
+   "new": "0x53273a14",
+   "how": "aligned + refs 0x53273a14x8",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53271384": {
+   "new": "0x53273a34",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532713bc": {
+   "new": "0x53273a6c",
+   "how": "aligned + refs 0x53273a6cx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53271494": {
+   "new": "0x53273b44",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532714e8": {
+   "new": "0x53273b98",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x532751d0": {
@@ -3574,6 +3670,30 @@
     "core/src/fw/gr3x170/adj-softfocus.ts"
    ]
   },
+  "0x53295288": {
+   "new": "0x53297938",
+   "how": "aligned + refs 0x53297938x10",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532953c0": {
+   "new": "0x53297a70",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532959a8": {
+   "new": "0x53298058",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
   "0x53295e94": {
    "new": "0x53298544",
    "how": "aligned + refs 0x53298544x2",
@@ -3581,6 +3701,14 @@
    "files": [
     "core/src/fw/gr3x170/profile.ts",
     "tools/gr3x170/rear_dial_probe.py"
+   ]
+  },
+  "0x53295f78": {
+   "new": "0x53298628",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x532960bc": {
@@ -3613,6 +3741,14 @@
    "ok": true,
    "files": [
     "tools/gr3x170/rear_dial_probe.py"
+   ]
+  },
+  "0x53298afc": {
+   "new": "0x5329b1ac",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x532a9950": {
@@ -3653,6 +3789,62 @@
    "ok": true,
    "files": [
     "tools/gr3x170/look_icons_verify.py"
+   ]
+  },
+  "0x532aadb4": {
+   "new": "0x532ad46c",
+   "how": "aligned + refs 0x532ad46cx2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532aaf60": {
+   "new": "0x532ad618",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532ab1cc": {
+   "new": "0x532ad884",
+   "how": "aligned + refs 0x532ad884x2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532ab440": {
+   "new": "0x532adaf8",
+   "how": "aligned + refs 0x532adaf8x2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532ab508": {
+   "new": "0x532adbc0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532ab520": {
+   "new": "0x532adbd8",
+   "how": "aligned + refs 0x532adbd8x7",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532ab634": {
+   "new": "0x532adcec",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x532abdd0": {
@@ -5778,7 +5970,24 @@
    "how": "aligned + refs 0x5354c4c0x37",
    "ok": true,
    "files": [
-    "core/src/fw/gr3x170/matte.ts"
+    "core/src/fw/gr3x170/matte.ts",
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53549a8c": {
+   "new": "0x5354c504",
+   "how": "aligned + refs 0x5354c504x28",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53549b58": {
+   "new": "0x5354c5d0",
+   "how": "aligned + refs 0x5354c5d0x12",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x53549fd8": {
@@ -5884,6 +6093,14 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/raw-development.ts"
+   ]
+  },
+  "0x5355d85c": {
+   "new": "0x535602d4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x5357ac14": {
@@ -8328,6 +8545,22 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/factory.ts"
+   ]
+  },
+  "0x53b2f584": {
+   "new": "0x53b342e4",
+   "how": "aligned + refs 0x53b342e4x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53b304bc": {
+   "new": "0x53b3521c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x53b341b4": {

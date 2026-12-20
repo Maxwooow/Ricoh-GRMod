@@ -113,7 +113,7 @@ export interface FirmwareInfo {
     dimLightAf?: boolean;
     /** A learned auto white balance for the three Auto modes (GR IV 1.20 and 1.21; see `gr4v120/aspect/awb2.ts`). */
     awbLearn?: boolean;
-    /** Movies in the exposure mode of the mode dial (GR IV 1.20 and 1.21; see `gr4v120/aspect/movieexp.ts`). */
+    /** Movies in the exposure mode of the mode dial (GR IV 1.20 and 1.21, see `gr4v120/aspect/movieexp.ts`; GR III / IIIx after round 10, experimental, see `gr3x/movieexp.ts`). */
     movieExposure?: boolean;
     /** Constant Light can be added: the front lamp kept lit, switched in the still menu, on the ADJ lever and by an Fn function (GR IV 1.20 / 1.21, `BuildOptions.constantLight`). */
     constantLight?: boolean;
@@ -467,7 +467,8 @@ export interface BuildOptions {
    * of the mode dial (P, Av, Tv, M, the user modes) with the still mode's ISO setting, instead of always in P with ISO
    * auto; the movie screen shows shutter speed, aperture and ISO, and the dials and the ISO button work as for stills.
    * In M the shutter speed stops at the slowest one the frame rate allows; M with B / T set for stills records in P.
-   * There is no camera menu for it. Off unless asked for.
+   * There is no camera menu for it. Off unless asked for. GR III / IIIx (after round 10, `gr3x/movieexp.ts`): the same,
+   * experimental until tested on a camera; there the front dial does nothing in P for a movie (no program shift).
    */
   movieExposure?: boolean;
   /**
@@ -712,7 +713,7 @@ export class Engine {
         ...(lookLayout ? { lookLayout: { order: [...lookLayout.order], hidden: [...lookLayout.hidden] } } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(liveLayout ? { liveLayout: true } : {}), ...(lookMenu ? { lookMenu: true } : {}),
         ...(extras?.customGrid ? { customGrid: extras.customGrid } : {}), ...(extras?.distanceFeet ? { distanceFeet: true } : {}), ...(extras?.batteryPercent ? { batteryPercent: true } : {}), ...(extras?.shadowLearn ? { shadowLearn: true } : {}),
         ...(extras?.ratioShade ? { ratioShade: true } : {}), ...(extras?.ratioShadeTone ? { ratioShadeTone: extras.ratioShadeTone } : {}), ...(extras?.hdrGainMap ? { hdrGainMap: true } : {}),
-        ...(extras?.halationSwitch !== undefined ? { halationSwitch: extras.halationSwitch } : {}), ...(extras?.softFocusMenu ? { softFocusMenu: true } : {}) },
+        ...(extras?.halationSwitch !== undefined ? { halationSwitch: extras.halationSwitch } : {}), ...(extras?.softFocusMenu ? { softFocusMenu: true } : {}), ...(extras?.movieExposure ? { movieExposure: true } : {}) },
       ratios: gr3xCustoms(r.manifest.menu).map(x => {
         const plan = planGr3xRatio(x.ratio);
         return { id: x.id, name: x.name, ratio: x.ratio, actual: plan.actual, sizes: plan.sizes };
@@ -766,7 +767,7 @@ export class Engine {
         // GR Mod 0.8 dropped that route, and it was never tested on these cameras: not offered.
         // Power-off pictures, the date imprint, 20 films, the menu order: GR III 2.10 and GR IIIx 1.60 (one program).
         capabilities: { build: true, presets: true, wallpaper: false, factoryEntry: false, menuPictures: profile.fullFeatures, lookLayout: profile.fullFeatures },
-        features: { softFocus: 'adj', dateStamp: profile.fullFeatures, monoUnlock: false, maxFilms: profile.fullFeatures ? GR3X_MAX_FILMS : 9, ...(gr3.gr3xDimLightAfOffered(profile) ? { dimLightAf: true } : {}), ...(profile.fullFeatures && gr3.gr3xWbPerLookOffered() ? { wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true } : {}), ...(profile.fullFeatures ? { customGrid: true, distanceFeet: true, batteryPercent: true, shadowLearn: true, ratioShade: true, hdrGainMap: true, halationSwitch: true, softFocusMenu: true } : {}) },
+        features: { softFocus: 'adj', dateStamp: profile.fullFeatures, monoUnlock: false, maxFilms: profile.fullFeatures ? GR3X_MAX_FILMS : 9, ...(gr3.gr3xDimLightAfOffered(profile) ? { dimLightAf: true } : {}), ...(profile.fullFeatures && gr3.gr3xWbPerLookOffered() ? { wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true } : {}), ...(profile.fullFeatures ? { customGrid: true, distanceFeet: true, batteryPercent: true, shadowLearn: true, ratioShade: true, hdrGainMap: true, halationSwitch: true, softFocusMenu: true, movieExposure: true } : {}) },
         version: profile.version, sha256: profile.sha256,
         slots: GR3X_FILM_IDS.slice(0, profile.fullFeatures ? GR3X_MAX_FILMS : 9).map((id, i) => ({
           id, defaultName: GR3X_FILM_NAMES[i], icon: lookResources.film.slice(),
@@ -923,7 +924,7 @@ export class Engine {
         ...(matched && extras?.distanceFeet ? { distanceFeet: true } : {}),
         ...(matched && extras?.batteryPercent ? { batteryPercent: true } : {}), ...(matched && extras?.shadowLearn ? { shadowLearn: true } : {}),
         ...(matched && extras?.ratioShade ? { ratioShade: true } : {}), ...(matched && extras?.ratioShadeTone ? { ratioShadeTone: extras.ratioShadeTone } : {}), ...(matched && extras?.hdrGainMap ? { hdrGainMap: true } : {}),
-        ...(matched && extras?.halationSwitch !== undefined ? { halationSwitch: extras.halationSwitch } : {}), ...(matched && extras?.softFocusMenu ? { softFocusMenu: true } : {}) };
+        ...(matched && extras?.halationSwitch !== undefined ? { halationSwitch: extras.halationSwitch } : {}), ...(matched && extras?.softFocusMenu ? { softFocusMenu: true } : {}), ...(matched && extras?.movieExposure ? { movieExposure: true } : {}) };
     }
     const describe = (d: Uint8Array): FirmwareSummary['slots'] =>
       this.g4.SLOTS.map((s) => {
@@ -1274,7 +1275,7 @@ export class Engine {
     if (options.dimLightAf !== undefined && typeof options.dimLightAf !== 'boolean') throw new FirmwareError('bad-edit', 'dimLightAf must be boolean');
     if (options.dimLightAf && !this.info.features.dimLightAf) throw new FirmwareError('bad-edit', 'the dim-light AF needs GR III / IIIx firmware');
     if (this.info.family === 'gr3x') {
-      if (Object.entries(options).some(([k, v]) => k !== 'monoUnlock' && k !== 'adjSoftFocus' && k !== 'dateStamp' && k !== 'shutdownPictures' && k !== 'filmCount' && k !== 'guard' && k !== 'lookLayout' && k !== 'gr3Round' && k !== 'dimLightAf' && k !== 'wbPerLook' && k !== 'customsBeforeFilms' && k !== 'liveLayout' && k !== 'lookMenu' && k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && !(k === 'theme' && v === 'original') && v !== undefined && v !== false && !(Array.isArray(v) && !v.length)))
+      if (Object.entries(options).some(([k, v]) => k !== 'monoUnlock' && k !== 'adjSoftFocus' && k !== 'dateStamp' && k !== 'shutdownPictures' && k !== 'filmCount' && k !== 'guard' && k !== 'lookLayout' && k !== 'gr3Round' && k !== 'dimLightAf' && k !== 'wbPerLook' && k !== 'customsBeforeFilms' && k !== 'liveLayout' && k !== 'lookMenu' && k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'movieExposure' && !(k === 'theme' && v === 'original') && v !== undefined && v !== false && !(Array.isArray(v) && !v.length)))
         throw new FirmwareError('gr3x-unsupported', 'added Image Control slots and the test settings of the date imprint are not ported to GR III / IIIx');
       if (options.shutdownPictures?.length && !this.info.capabilities.menuPictures)
         throw new FirmwareError('gr3x-unsupported', 'this GR III / IIIx file has no End Screen pictures');
@@ -1349,7 +1350,7 @@ export class Engine {
       if (options.halationSwitch !== undefined && filmCount === undefined) throw new FirmwareError('bad-edit', 'the halation switch needs at least one film');
       const extras = normalizeGr3xExtras({ ...(options.customGrid ? { customGrid: options.customGrid } : {}), ...(options.distanceFeet ? { distanceFeet: true } : {}), ...(options.batteryPercent ? { batteryPercent: true, ...(options.batteryDiag ? { batteryDiag: true } : {}) } : {}), ...(options.shadowLearn ? { shadowLearn: true } : {}),
         ...(options.ratioShade ? { ratioShade: true, ...(options.ratioShadeTone ? { ratioShadeTone: options.ratioShadeTone } : {}) } : {}), ...(options.hdrGainMap ? { hdrGainMap: true } : {}),
-        ...(options.halationSwitch !== undefined ? { halationSwitch: options.halationSwitch } : {}), ...(options.softFocusMenu ? { softFocusMenu: true } : {}) });
+        ...(options.halationSwitch !== undefined ? { halationSwitch: options.halationSwitch } : {}), ...(options.softFocusMenu ? { softFocusMenu: true } : {}), ...(options.movieExposure ? { movieExposure: true } : {}) });
       if (extras?.softFocusMenu && !options.adjSoftFocus) throw new FirmwareError('bad-edit', 'the soft focus menu line needs soft focus on the ADJ lever');
       if (extras && !round10) throw new FirmwareError('bad-edit', 'the additions after round 10 need a round 10 build');
       const r = await this.fixedGr3x(softFocus, looks, menu, !!options.adjSoftFocus, !!options.dateStamp,
