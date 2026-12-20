@@ -20,3 +20,6 @@ them up in the generated address tables, so they are not part of the generated p
   Screen pictures and films it is also run on.
 - `settings_survey.py`: the free bytes of the user-settings record (menu-lines.ts, GR3X_FREE_SETTING_BYTES), from the
   camera's own merge and Save-to-U code run in the emulator, in all three releases.
+- `afdist_check.py`: the focus distance while autofocusing (`afDistance`): the seven changed words, the stubs and GR IV's
+  module (compiled with GR III's offsets by `afdist/gen.py`) with the camera's scale and focus-frame functions and its
+  own view code (factory, text view, scale constructor and destructor); metres or feet.
