@@ -62,7 +62,7 @@ HEAP, HEAP_END = 0x58000000, 0x5C000000
 STACK, STACK_TOP = 0x5E000000, 0x5E0F0000
 STOP = 0x5F0F0000
 CONFIG, PLANES = 0x5F000000, 0x60000000
-OBJ, REC = 0x5D000000, 0x5D010000
+OBJ, REC, ARG = 0x5D000000, 0x5D010000, 0x5D040000
 R = [globals()['UC_ARM_REG_R%d' % i] for i in range(13)]
 
 TABLES = (REPO / 'core/src/fw/gr4v120/aspect/grain-tables.ts').read_text()
@@ -202,6 +202,8 @@ def develop_run(uc, look, grain, old, flags):
     rec = bytearray(0x800); rec[0x77c] = look; rec[0x795] = grain; rec[0x786] = (look + grain) % 12
     uc.mem_write(REC, bytes(rec))
     regs = [0x1000 * (i + 1) + look for i in range(13)]; regs[3] = REC
+    # r1: the step's argument + 0x8000 (its flag at +0x2ac: a picture being taken; read by halationAll's adapter)
+    regs[1] = ARG; uc.mem_write(ARG, bytes(0x400)); uc.mem_write(ARG + 0x2ac, b'\x01')
     for i in range(13):
         uc.reg_write(R[i], regs[i])
     uc.reg_write(UC_ARM_REG_SP, STACK_TOP); uc.reg_write(UC_ARM_REG_LR, 0x5A5A5A5A)
