@@ -50,7 +50,8 @@ IMG = {'grain': open(grain_path, 'rb').read(), 'base': open(base_path, 'rb').rea
        'grain_films': open(grain_films_path, 'rb').read(), 'base_films': open(base_films_path, 'rb').read(), 'official': OFF}
 
 GRANULATION, QUERY, RUN = adr(0x5367ad3c), adr(0x53680f2c), adr(0x5368104c)
-DISPATCH, DISPATCH_END = adr(0x53680dc0), adr(0x53681068)
+# the dispatcher: from its two calls (the same code in every release; its first word and the next function's checked)
+DISPATCH, DISPATCH_END = QUERY - (0x53680f2c - 0x53680dc0), RUN + (0x53681068 - 0x5368104c)
 DEVELOP, DEV_SITE, DEV_BEQ = adr(0x536db7f8), adr(0x536db7fc), adr(0x536db800)
 EXECUTE = adr(0x535047d4)
 STASH = adr(0x55804378)
@@ -175,6 +176,7 @@ class Dispatch:
 
 
 def dispatch_checks():
+    check(word(OFF, DISPATCH) == 0xE1A0C00D and word(OFF, DISPATCH + 4) == 0xE92DDFF0 and word(OFF, DISPATCH_END) == 0xE1A0C00D, 'the dispatcher\'s bounds')
     off, gr = Dispatch(OFF), Dispatch(IMG['grain'])
     n = 0
     for need in (0, 0x400):
