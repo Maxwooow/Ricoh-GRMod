@@ -4236,6 +4236,14 @@
 "how": "aligned + refs 0x53669cc0x1",
 "ok": true
 },
+"0x5367ad3c": {
+"new": "0x5367ae2c",
+"how": "aligned + refs 0x5367ae2cx2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grain.ts"
+]
+},
 "0x5367c158": {
 "new": "0x5367c248",
 "how": "aligned + refs 0x5367c248x2",
@@ -4280,6 +4288,22 @@
 "new": "0x5367c8d8",
 "how": "aligned",
 "ok": true
+},
+"0x53680f2c": {
+"new": "0x5368101c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grain.ts"
+]
+},
+"0x5368104c": {
+"new": "0x5368113c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grain.ts"
+]
 },
 "0x536a2a30": {
 "new": "0x536a2b20",
@@ -4529,6 +4553,22 @@
 "new": "0x536db7d4",
 "how": "aligned",
 "ok": true
+},
+"0x536db800": {
+"new": "0x536db7d8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grain.ts"
+]
+},
+"0x536dbaa4": {
+"new": "0x536dba7c",
+"how": "aligned + refs 0x536dba7cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grain.ts"
+]
 },
 "0x536dbd48": {
 "new": "0x536dbd20",
