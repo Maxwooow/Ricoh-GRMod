@@ -20,3 +20,7 @@ them up in the generated address tables, so they are not part of the generated p
   Screen pictures and films it is also run on.
 - `settings_survey.py`: the free bytes of the user-settings record (menu-lines.ts, GR3X_FREE_SETTING_BYTES), from the
   camera's own merge and Save-to-U code run in the emulator, in all three releases.
+- `adjslots_check.py`: more ADJ lever slots (`adjSlots` 6..8), with the camera's own AdjModeController (constructor, strip,
+  can-be-used, touchable icons, taps, next / previous / first slot, the slot last used) and SubMenuController / list code
+  (ADJ Mode Setting's N lines, OK, the lists of slots 6..N), against the official image; the settings guard; PNG pictures of
+  the strip as the controller lays it out. `adjslots/` holds the module's GR III source and its `gen.py`.
