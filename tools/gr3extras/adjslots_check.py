@@ -482,7 +482,7 @@ def picture(e, iconbin, st, path, title):
         if s.get('shown'):
             dr.rectangle([x, y, x + w - 1, y + h - 1], fill=(48, 48, 52, 255), outline=(140, 140, 140, 255))
             dr.text((x + 2, y + h + 2), str(key[1] + 1), fill=(200, 200, 200, 255))
-        else: dr.rectangle([x, y, x + w - 1, y + h - 1], outline=(34, 34, 40, 255))   # hidden (not drawn by the camera)
+        # a hidden frame is not drawn (as on the camera)
     for v, i in e.views.items():
         key = sem(i); kind, x, y, w, h, parent = e.entries[i]
         if key[0] not in ('icon', 'sel'): continue
