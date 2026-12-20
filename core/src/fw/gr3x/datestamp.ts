@@ -353,7 +353,12 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
   /** Round 10: the start-up fill is already extended (round10.ts). */
   zeroFillDone?: boolean;
   /** After round 10: lines the extras add to the still menu (menu-lines.ts), each opening a list. */
-  lines?: readonly Gr3xResolvedLine[] }) {
+  lines?: readonly Gr3xResolvedLine[];
+  /** The Image Control order's screen (look-menu.ts) beside the date imprint or added lines: its line (the last
+   * of the still menu), the End Screen list in the looks mode for its id (the factory sets `mode`, and clears it
+   * for the End Screen list itself), and its keys (OK those of `keysId`, every other key the End Screen list's).
+   * Not with the End Screen pictures (they use the same list). */
+  look?: { draw: number; id: number; mode: number; keysId: number; okKeys: readonly number[] } }) {
   const iconOff = o.onOffText ? TEXT_ICON_OFF : ICON_OFF, iconOn = o.onOffText ? TEXT_ICON_ON : ICON_ON;
   const ids = o.date;
   if (o.picture && o.endScreen) fail('IIIx pictures: list or submenu');
@@ -364,6 +369,8 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
     fail('IIIx round 8 date imprint: the submenu, OFF / ON texts and the texts and icons of the third line and the two styles');
   const added = o.lines ?? [];
   if (!ids && !o.picture && !o.endScreen && !added.length) fail('no IIIx menu additions');
+  if (o.look && (o.picture || o.endScreen)) fail('IIIx look menu: not with the End Screen pictures');
+  if (o.look && [...(ids ? [GR3X_DATE_MENU_ID, GR3X_DATE_SWITCH_ID, GR3X_DATE_STYLE_ID, GR3X_DATE_ORIENT_ID] : []), ...added.map(l => l.id), END_SCREEN_ID, HORIZON_ID, D_RANGE_ID].includes(o.look.id)) fail('IIIx look menu id in use');
   // --- Checks of the official code and data this relies on.
   const guards: readonly (readonly [number, number])[] = [
     ...(ids ? [[BUILDER, 0xe1a0c00d], [BUILDER + 4, movWord(3, lo(MENU_TABLE))], [BUILDER + 0x10, movWord(3, hi(MENU_TABLE), true)]] as const : []),
@@ -578,7 +585,7 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
     Object.assign(entries, { submenuTable: subTable, submenuSetCurrent: subCurrent });
   }
 
-  if (ids && !added.length) {
+  if (ids && !added.length && !o.look) {
     // --- Two still-menu descriptors, one per model.
     const descriptor = (drop: number, firsts: readonly number[]) => {
       const d = still.slice(), v = new DataView(d.buffer);
@@ -617,8 +624,8 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
   }
 
   // --- Extras' lines: the still menu (one descriptor per model, wide beyond 38 lines; menu-lines.ts).
-  if (added.length) Object.assign(entries, installGr3xStillMenu(p, stillLines, ids ? { draw: line, id: GR3X_DATE_MENU_ID } : null, setupOut.setup ?? null,
-    ids ? 'date imprint and added lines' : 'added menu lines'));
+  if (added.length || o.look) Object.assign(entries, installGr3xStillMenu(p, stillLines, ids ? { draw: line, id: GR3X_DATE_MENU_ID } : null, setupOut.setup ?? null,
+    ids ? 'date imprint and added lines' : 'added menu lines', o.look ? { draw: o.look.draw, id: o.look.id } : null));
 
   // --- Controller ids: Horizon Correction's list controller and key map.
   const mapped = [...lists.map(l => [l.id, HORIZON_ID] as const), ...submenus.map(m => [m.id, D_RANGE_ID] as const),
@@ -630,10 +637,17 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
       (mode >= 0 ? `mov ip,#${mode};movw r3,#${lo(GR3X_PICTURE_MODE)};movt r3,#${hi(GR3X_PICTURE_MODE)};${r8 ? 'strb' : 'str'} ip,[r3];` : '') + `b done;f${k}:`).join('') +
     `done:movw r3,#${FACTORY_MOVW};b #${FACTORY + 4};`)
     : p.code(mapped.map(([id, to]) => `movw ip,#${lo(id)};movt ip,#${hi(id)};cmp r1,ip;
-    movweq r1,#${lo(to)};movteq r1,#${hi(to)};`).join('') + `movw r3,#${FACTORY_MOVW};b #${FACTORY + 4};`);
+    movweq r1,#${lo(to)};movteq r1,#${hi(to)};`).join('') +
+    // The order's screen: the End Screen list in the looks mode for its id, the camera's mode for the list itself (look-menu.ts's factory).
+    (o.look ? `movw ip,#${lo(o.look.id)};movt ip,#${hi(o.look.id)};cmp r1,ip;bne fend;movw r1,#${lo(END_SCREEN_ID)};movt r1,#${hi(END_SCREEN_ID)};mov ip,#1;b fset;
+    fend:movw ip,#${lo(END_SCREEN_ID)};movt ip,#${hi(END_SCREEN_ID)};cmp r1,ip;bne fdone;mov ip,#0;fset:movw r3,#${lo(o.look.mode)};movt r3,#${hi(o.look.mode)};str ip,[r3];fdone:` : '') +
+    `movw r3,#${FACTORY_MOVW};b #${FACTORY + 4};`);
   p.patch(FACTORY, movWord(3, FACTORY_LAST), branchWord(FACTORY, factory), o.picture ? `${what}: list controller` : 'date imprint: list controller');
+  // The order's screen (r5: the key, look-menu.ts): OK those of `keysId`, every other key the End Screen list's.
   const keys = p.code('ldr r0,[r0];' + mapped.map(([id, to]) => `movw ip,#${lo(id)};movt ip,#${hi(id)};cmp r0,ip;
-    movweq r0,#${lo(to)};movteq r0,#${hi(to)};`).join('') + 'bx lr;');
+    movweq r0,#${lo(to)};movteq r0,#${hi(to)};`).join('') +
+    (o.look ? `movw ip,#${lo(o.look.id)};movt ip,#${hi(o.look.id)};cmp r0,ip;bxne lr;movw r0,#${lo(END_SCREEN_ID)};movt r0,#${hi(END_SCREEN_ID)};
+    ${o.look.okKeys.map((k, i) => `${i ? 'cmpne' : 'cmp'} r5,#${k};`).join('')}movweq r0,#${lo(o.look.keysId)};movteq r0,#${hi(o.look.keysId)};` : '') + 'bx lr;');
   p.patch(KEY_MAP_READ, bl(KEY_MAP_READ, CURRENT_ID_GETTER), bl(KEY_MAP_READ, keys), o.picture ? `${what}: key map of the lists` : 'date imprint: key map of the list');
   void assembleWords;
   return { ...entries, dateListTable: table, dateSetCurrent: current, dateFactory: factory, dateKeys: keys };

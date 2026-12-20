@@ -493,8 +493,15 @@ export async function buildGr3xImageControls(raw: Uint8Array, options: Gr3xLookO
     const customs = features.customsBeforeFilms === true || live
       ? installGr3xCustomPosition({ code, patch, u32 }, features.customsBeforeFilms === true && firstFilm >= 0 ? firstFilm : order.length, live) : {};
     // The order's menu screen (look-menu.ts).
-    const screen = lookMenu ? installGr3xLookMenu({ code, append, patch, u32, read: originalRead }, { module: params.moduleSymbols, entries: liveEntries!.length, text: lookMenuTexts![0] }) : {};
-    return { ...tables, ...params, ...guard, ...raw, ...info, ...customs, ...screen, ...(lookMenuTexts ? { lookMenuTexts: [...lookMenuTexts] } : {}),
+    // Beside the date imprint or added menu lines the base layer made its line, factory and key map (adj.ts, lookShared).
+    const baseEntries = menu.entries as Record<string, number | undefined>;
+    const lookShared = lookMenu && baseEntries.lookMenuLine !== undefined;
+    if (lookShared && baseEntries.lookMenuText !== lookMenuTexts![0]) throw new FirmwareError('bad-edit', 'IIIx look menu: the line\'s text is not the one the menu was made with');
+    const screen = lookMenu ? installGr3xLookMenu({ code, append, patch, u32, read: originalRead }, { module: params.moduleSymbols, entries: liveEntries!.length, text: lookMenuTexts![0], ...(lookShared ? { menuDone: true } : {}) }) : {};
+    // (The base layer's line, key map and still menus under the names the screen's own have, for the probe.)
+    const sharedScreen = lookShared ? { lookMenuLine: baseEntries.lookMenuLine!, lookMenuKeys: baseEntries.dateKeys!, lookMenuFactory: baseEntries.dateFactory!,
+      lookMenuStillModel0: baseEntries.stillMenuModel0!, lookMenuStillModel1: baseEntries.stillMenuModel1! } : {};
+    return { ...tables, ...params, ...guard, ...raw, ...info, ...customs, ...screen, ...sharedScreen, ...(lookMenuTexts ? { lookMenuTexts: [...lookMenuTexts] } : {}),
       ...(liveEntries ? { liveEntries } : {}) };
   })() : undefined;
   const own = adjustable && options.ownParameters === true && !round10 ? (() => {

@@ -15,7 +15,7 @@ models (0: GR III with ND filter, 1: HDF):
     the model (ND / HDF lines) and as "shown" for all others, in both images alike;
   - for every tab: the lines it keeps (count, page firsts, controller ids, draw member pointers): the built menu's
     are the official ones in the official order, plus in the still tab the soft focus line right after Image
-    Control and the date imprint's at the end;
+    Control, the date imprint's at the end and, when the build has it, the Image Control order's after that;
   - OK on every line of every tab (0x53198b38): the controller id it opens is the line's;
   - the line drawing (0x53199ba4) of every tab: the row count given to the list view and the draw member called
     for each row are the builder's, in order;
@@ -65,6 +65,7 @@ CURSOR = bl_target(OFF, OK + 0x18); OK_CALLS = [bl_target(OFF, OK + 0x34), bl_ta
 OK_TAIL = bl_target(OFF, OK + 0x54)
 DRAW_COUNT = bl_target(OFF, DRAW + 0x2c); DRAW_STATE = bl_target(OFF, DRAW + 0x4c); LIST_ITEM = bl_target(OFF, DRAW + 0x88)
 IMAGE_CONTROL, DATE_ID, SOFT_ID, HORIZON_ID, NO_ITEM = 0x02000012, 0x020001a0, 0x020001d1, 0x0200007d, 0x10000000
+LOOK_ID = 0x020001a8   # the Image Control order's screen (look-menu.ts), the last line when it is beside other added lines
 SOFT_BYTE = 0x9a1
 RET = 0x30000000; STACK = 0x20000000; THIS = 0x11000000; REC = 0x12000000
 fails = []
@@ -187,6 +188,7 @@ for model in (0, 1):
                 exp.append(it[0])
                 if it[0] == IMAGE_CONTROL: exp.append(SOFT_ID)
             if any(x[0] == DATE_ID for x in bi) and not any(x[0] == DATE_ID for x in oi): exp.append(DATE_ID)
+            if any(x[0] == LOOK_ID for x in bi) and not any(x[0] == LOOK_ID for x in oi): exp.append(LOOK_ID)
             check([x[0] for x in bi] == exp, f'model {model} still tab: ids {[hex(x[0]) for x in bi]}')
             # official lines: their draw member pointers unchanged
             od = {x[0]: x[1:] for x in oi}

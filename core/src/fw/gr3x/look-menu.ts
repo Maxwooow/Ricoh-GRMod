@@ -25,8 +25,12 @@
  * (handler 0x53214138: 0xd8 alone), for every other key the End Screen list's (left, key 11, 0xd8 then 0xa2, back
  * to the menu; MENU 0xda then 0x35). Camera tests: round 4 gave every key 0x04000023's (left took the row too, MENU
  * 0x35 alone did nothing); round 5 D-Range's (0x020000ba, 0x53215d50: left 0xa2 alone and MENU did nothing).
- * The layout is saved at power off (record 15). Not with the date imprint or the End Screen pictures (they use
- * the same sites).
+ * The layout is saved at power off (record 15). Alone in the menu it is installed here whole (as GR Mod 0.9.9 did;
+ * those files rebuild byte for byte). Beside the date imprint or the extras' added lines (menu-lines.ts), which use
+ * the same builder, factory and key map sites, its line, factory and key map parts are made with theirs
+ * (datestamp.ts's installGr3xMenuAdditions with `look`: the line last in the still menu, in the wide layout
+ * beyond 38 lines) and only the list's part is installed here (`menuDone`). Not with the End Screen pictures
+ * (they use the same list).
  */
 import { branchWord, movWord } from '../aspect/arm';
 import { FirmwareError } from '../types';
@@ -140,7 +144,19 @@ export interface Gr3xLookMenuOptions {
   entries: number;
   /** The line's text. */
   text: number;
+  /** Beside the date imprint or added menu lines: the still menu's line, the factory and the key map were made
+   * with theirs (datestamp.ts's installGr3xMenuAdditions with `look`, gr3xLookMenuLine); only the list's part here. */
+  menuDone?: boolean;
 }
+
+/** The still menu's line of the order's screen (this r0, line r1): no value, the name. */
+export function gr3xLookMenuLine(p: Pick<Gr3xLookMenuProgram, 'code'>, text: number): number {
+  if (!Number.isInteger(text) || text < 0 || text > 0xffff) fail('line text');
+  return p.code(`push {r4,lr};mov r4,r1;mov r0,r4;mov r1,#0;bl #${M.LINE_VALUE_ICON};mov r0,r4;movw r1,#${text};mov r2,r1;
+    pop {r4,lr};b #${M.TOP_SET_TITLE};`);
+}
+/** What datestamp.ts's installGr3xMenuAdditions needs for the screen (`look`), but the line's draw function. */
+export const gr3xLookMenuIds = () => ({ id: GR3X_LOOK_MENU_ID, mode: GR3X_LOOK_MENU_MODE(), keysId: GR3X_LOOK_MENU_KEYS_ID, okKeys: OK_KEYS });
 
 export function installGr3xLookMenu(p: Gr3xLookMenuProgram, o: Gr3xLookMenuOptions) {
   const n = o.entries;
@@ -149,9 +165,10 @@ export function installGr3xLookMenu(p: Gr3xLookMenuProgram, o: Gr3xLookMenuOptio
   const MODE = GR3X_LOOK_MENU_MODE(), ID = GR3X_LOOK_MENU_ID, END = GR3X_END_SCREEN_ID;
   // --- The camera's code and data as audited.
   const guards: readonly (readonly [number, number])[] = [
-    [M.BUILDER, 0xe1a0c00d], [M.BUILDER + 4, movWord(3, lo(M.MENU_TABLE))], [M.BUILDER + 0x10, movWord(3, hi(M.MENU_TABLE), true)],
-    [M.FACTORY, movWord(3, M.FACTORY_LAST)], [M.FACTORY + 4, 0xe1a0c00d], [M.FACTORY + 8, movWord(3, 0x200, true)],
-    [M.KEY_MAP_READ, bl(M.KEY_MAP_READ, M.CURRENT_ID_GETTER)], [M.CURRENT_ID_GETTER, 0xe5900000], [M.CURRENT_ID_GETTER + 4, 0xe12fff1e],
+    ...(o.menuDone ? [] : [[M.BUILDER, 0xe1a0c00d], [M.BUILDER + 4, movWord(3, lo(M.MENU_TABLE))], [M.BUILDER + 0x10, movWord(3, hi(M.MENU_TABLE), true)],
+      [M.FACTORY, movWord(3, M.FACTORY_LAST)], [M.FACTORY + 4, 0xe1a0c00d], [M.FACTORY + 8, movWord(3, 0x200, true)],
+      [M.KEY_MAP_READ, bl(M.KEY_MAP_READ, M.CURRENT_ID_GETTER)]] as const),
+    [M.CURRENT_ID_GETTER, 0xe5900000], [M.CURRENT_ID_GETTER + 4, 0xe12fff1e],
     [M.APP, 0xe1a0c00d], [M.SPEC_MODEL, 0xe1a0c00d], [M.LINE_VALUE_ICON, 0xe1a0c00d], [M.TOP_SET_TITLE, 0xe1a0c00d],
     [E.REFRESH, 0xe1a0c00d], [E.CONFIRM, 0xe5900168], [E.UP, 0xe1a0c00d], [E.DOWN, 0xe1a0c00d], [E.FOOTER, 0xe1a0c00d],
     [E.ROWS_AT, 0xe3a02002], [E.TYPES_AT, 0xe54b3034], [E.TYPES_AT - 4, 0xe3a03015], [E.TYPES_AT + 8, 0xe54b3033],
@@ -160,7 +177,7 @@ export function installGr3xLookMenu(p: Gr3xLookMenuProgram, o: Gr3xLookMenuOptio
   ];
   for (const [at, w] of guards) if (p.u32(at) !== w >>> 0) fail(`guard at ${at.toString(16)}`);
   const still = p.read(M.STILL_MENU, M.DESCRIPTOR), dv = new DataView(still.buffer);
-  if (new DataView(p.read(M.MENU_TABLE, 4).buffer).getUint32(0, true) !== M.STILL_MENU) fail('still menu descriptor');
+  if (!o.menuDone && new DataView(p.read(M.MENU_TABLE, 4).buffer).getUint32(0, true) !== M.STILL_MENU) fail('still menu descriptor');
   if (still[M.D_PAGES] !== 7 || [...still.subarray(M.D_FIRST, M.D_FIRST + 7)].join() !== M.OFFICIAL_FIRSTS.join() || still[M.D_COUNT] !== M.MAX_ITEMS) fail('still menu pages');
   const id = (i: number) => dv.getUint32(M.D_ID + i * 4, true), visible = (i: number) => dv.getUint32(M.D_VISIBLE + i * 8, true);
   if (id(M.ND_ITEM) !== 0x02000069 || visible(M.ND_ITEM) !== adr(0x531966e4) || id(M.HDF_ITEM) !== byRelease({ '1.60': 0x0200013f, '1.70': 0x0200013f, '1.71': 0x02000145 }) || visible(M.HDF_ITEM) !== adr(0x53196708)) fail('ND / HDF items');
@@ -192,6 +209,9 @@ export function installGr3xLookMenu(p: Gr3xLookMenuProgram, o: Gr3xLookMenuOptio
   p.patch(E.ROWS_AT, 0xe3a02002, (0xe3a02000 | rows) >>> 0, 'look menu: rows of the End Screen list');
   const typesAt = p.code(`strb r3,[fp,#-0x34];${addr('r1', types)}b #${E.TYPES_AT + 4};`);
   p.patch(E.TYPES_AT, 0xe54b3034, branchWord(E.TYPES_AT, typesAt), 'look menu: row types');
+  const list = { lookMenuConfirm: confirm, lookMenuUp: up, lookMenuDown: down, lookMenuFooter: footer, lookMenuRefresh: refresh,
+    lookMenuTypes: types, lookMenuTypesAt: typesAt, lookMenuRows: rows, lookMenuText: o.text };
+  if (o.menuDone) return list;
 
   // --- The still menu's line (this r0, line r1): no value, the name.
   const line = p.code(`push {r4,lr};mov r4,r1;mov r0,r4;mov r1,#0;bl #${M.LINE_VALUE_ICON};mov r0,r4;movw r1,#${o.text};mov r2,r1;

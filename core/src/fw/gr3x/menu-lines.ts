@@ -283,10 +283,11 @@ export function gr3xWiden(official: Uint8Array): Uint8Array {
  * The still menu with the added `lines` after their official lines and (when `date`) the date imprint's line
  * at the end, one descriptor per model (0 ND, 1 HDF), in the official layout up to 38 lines and in the wide
  * layout beyond. `setup` is the Setup tab's descriptor in use (the End Screen submenu's copy, or the official
- * one). Replaces datestamp.ts's two descriptors and builder hook when there are added lines.
+ * one). Replaces datestamp.ts's two descriptors and builder hook when there are added lines. `last`: a line
+ * after all of them (the Image Control order's screen, look-menu.ts, when it is not alone in the menu).
  */
 export function installGr3xStillMenu(p: Gr3xLineProgram, lines: readonly Gr3xStillLine[], date: { draw: number; id: number } | null,
-  setup: { address: number; bytes: Uint8Array } | null, what: string): Record<string, number> {
+  setup: { address: number; bytes: Uint8Array } | null, what: string, last: { draw: number; id: number } | null = null): Record<string, number> {
   // --- The official code and data this relies on.
   const guards: readonly (readonly [number, number])[] = [
     [BUILDER, 0xe1a0c00d], [BUILDER + 4, movWord(3, lo(MENU_TABLE))], [BUILDER + 0x10, movWord(3, hi(MENU_TABLE), true)],
@@ -306,7 +307,8 @@ export function installGr3xStillMenu(p: Gr3xLineProgram, lines: readonly Gr3xSti
     if (l.after !== null && Array.from({ length: MAX_ITEMS }, (_, i) => i).filter(i => id(i) === l.after).length !== 1) fail('the line an added line follows is not in the still menu');
     if (l.after === id(ND_ITEM) || l.after === id(HDF_ITEM)) fail('an added line cannot follow a model-specific line');
   }
-  if (new Set([...lines.map(l => l.id), ...(date ? [date.id] : [])]).size !== lines.length + (date ? 1 : 0)) fail('two lines with one id');
+  if (new Set([...lines.map(l => l.id), ...(date ? [date.id] : []), ...(last ? [last.id] : [])]).size !== lines.length + (date ? 1 : 0) + (last ? 1 : 0)) fail('two lines with one id');
+  if (last) for (let i = 0; i < MAX_ITEMS; i++) if (id(i) === last.id) fail('a line id is the camera\'s');
 
   const firsts = [...still.subarray(D_FIRST, D_FIRST + still[D_PAGES])];
   type Item = { i: number } | { draw: number; id: number };
@@ -319,6 +321,8 @@ export function installGr3xStillMenu(p: Gr3xLineProgram, lines: readonly Gr3xSti
     }
     for (const l of lines) if (l.after === null) order.push({ draw: l.draw, id: l.id });
     if (date) order.push(date);
+    // The Image Control order's screen (look-menu.ts), when it comes with other lines: the very last line.
+    if (last) order.push(last);
     return order;
   };
   const drops = [HDF_ITEM, ND_ITEM] as const; // model 0 (ND) shows no HDF line, model 1 (HDF) no ND line

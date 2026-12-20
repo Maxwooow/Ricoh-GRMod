@@ -33,6 +33,7 @@ import { installGr3xShadowLearn } from './shadowml';
 import { installGr3xMatte } from './matte';
 import { installGr3xHdrGainMap } from './hdrgain';
 import { GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
+import { gr3xLookMenuIds, gr3xLookMenuLine } from './look-menu';
 import { GR3X_SNAP_FEET, GR3X_SNAP_METRES, GR3X_SNAP_TEXT_IDS, GR3X_UNIT_ICON_H, GR3X_UNIT_ICON_W, GR3X_UNIT_LABELS, gr3xUnitLabelPixels, installGr3xScaleFeet } from './units';
 import { installGr3xGuardR10 } from './guard';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
@@ -162,6 +163,8 @@ export interface Gr3xAdjLayer {
   monoFilms?: readonly boolean[];
   /** Round 8: the films' names for the date imprint (English, as the camera's English menu shows them). */
   filmNames?: readonly string[];
+  /** The order's screen (look-menu.ts): its name is text number (this layer's columns + this) of the image-control layer. */
+  lookMenuTextAfter?: number;
 }
 
 export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly Gr3xMenuRatio[] = GR3X_T4_MENU, features: Gr3xAdjFeatures = {}, layer: Gr3xAdjLayer = {}) {
@@ -199,7 +202,7 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   if (features.wbPerLook === true && (!round10 || !layer.looksFollow || !gr3xWbPerLookOffered())) fail('IIIx white balance per look: round 10 with films');
   if (features.customsBeforeFilms === true && (!round10 || !layer.looksFollow || !gr3xWbPerLookOffered())) fail('IIIx Custom entries before the films: round 10 with films');
   if (features.liveLayout === true && (!round10 || !layer.looksFollow || !gr3xWbPerLookOffered())) fail('IIIx layout kept in the camera: round 10 with films');
-  if (features.lookMenu === true && (features.liveLayout !== true || dateImprint || (features.pictures?.length ?? 0) > 0)) fail('IIIx look menu: with the layout kept in the camera, not with the date imprint or End Screen pictures');
+  if (features.lookMenu === true && (features.liveLayout !== true || (features.pictures?.length ?? 0) > 0)) fail('IIIx look menu: with the layout kept in the camera, not with the End Screen pictures');
   const p = GR3X_PROFILE, m = GR3X_ADJ;
   const rtos = decoded.subarray(p.rtosOffset, p.rtosOffset + p.rtosLength);
   const iconSection = sectionsOf(decoded).find(s => s.name === 'ICONBIN');
@@ -467,9 +470,17 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     if (films.length > 20) fail('IIIx film names');
     return { ...GR3X_FACTORY_LOOK_NAMES, ...Object.fromEntries(films.map((n, k) => [GR3X_STASH_FILM + k, n])) } as Record<number, string>;
   })() : undefined;
+  // The order's screen beside the date imprint or added lines: its line, factory and key map parts with theirs
+  // (look-menu.ts; alone it is installed whole by the image-control layer, as GR Mod 0.9.9's files).
+  const lookShared = features.lookMenu === true && (dateImprint || lines.length > 0);
+  if (lookShared && (layer.lookMenuTextAfter === undefined || !Number.isInteger(layer.lookMenuTextAfter) || layer.lookMenuTextAfter < 0)) fail('IIIx look menu: the line\'s text');
+  const lookText = lookShared ? columns + layer.lookMenuTextAfter! : 0;
+  const lookLine = lookShared ? gr3xLookMenuLine({ code }, lookText) : 0;
   const dateEntries = dateImprint || pictureCount || lines.length ? {
     ...(endScreen ?? {}),
+    ...(lookShared ? { lookMenuLine: lookLine, lookMenuText: lookText } : {}),
     ...installGr3xMenuAdditions({ code, append, patch, word, read }, { ...(dateImprint ? { date: dateIds, dateForm } : {}),
+      ...(lookShared ? { look: { draw: lookLine, ...gr3xLookMenuIds() } } : {}),
       ...(pictureCount && !pictureSub ? { picture: pictureIds } : {}),
       ...(endScreen ? { endScreen: { typeText: endIds.typeText, pictureText: endIds.pictureText, lineType: endScreen.endScreenLineType, linePicture: endScreen.endScreenLinePicture } } : {}),
       ...(round7 ? { onOffText: true } : {}), ...(date8 ? { round8: true } : {}), ...(round10 ? { zeroFillDone: true } : {}), ...(lines.length ? { lines } : {}) }),

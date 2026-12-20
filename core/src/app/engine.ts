@@ -1342,7 +1342,7 @@ export class Engine {
       if (options.lookMenu !== undefined && typeof options.lookMenu !== 'boolean') throw new FirmwareError('bad-edit', 'lookMenu must be boolean');
       if (options.lookMenu && !this.info.features.lookMenu) throw new FirmwareError('bad-edit', 'the look menu is not offered for this GR III / IIIx file');
       if (options.lookMenu && !options.liveLayout) throw new FirmwareError('bad-edit', 'the look menu needs the layout kept in the camera (liveLayout)');
-      if (options.lookMenu && (options.dateStamp || options.shutdownPictures?.length)) throw new FirmwareError('bad-edit', 'the look menu cannot be combined with the date imprint or End Screen pictures yet');
+      if (options.lookMenu && options.shutdownPictures?.length) throw new FirmwareError('bad-edit', 'the look menu cannot be combined with End Screen pictures yet');
       if (options.lookLayout) validateGr3xLookLayout(options.lookLayout, filmCount ?? 0);
       // After round 10: additions brought over from GR IV one by one (fw/gr3x/extras.ts).
       if (options.customGrid !== undefined && !Gr4Program111.aspect.validCustomGrid(options.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');

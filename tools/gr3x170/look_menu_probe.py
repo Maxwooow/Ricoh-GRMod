@@ -113,12 +113,25 @@ def verify(data,manifest,seed=1128,steps=1500):
         calls+=1
     cpu.hook_del(h)
     still=bytes(cpu.mem_read(STILL_MENU,0x384))
+    # Beside the date imprint or added lines (the base layer's menu, wide: 46 places a tab, ids at 0x8c + 46 * 8):
+    # the model's descriptor, the official lines in their order without the other model's, the line the very last.
+    shared='lookMenuWithoutHdf' not in f;rep['shared_menu']=shared
     for model,drop in ((0,25),(1,13)):
         n.model_number=model;n.run_to(BUILDER,BUILDER+4,{})
-        d=struct.unpack('<I',cpu.mem_read(MENU_TABLE,4))[0];assert d==(f['lookMenuWithoutHdf'] if model==0 else f['lookMenuWithoutNd'])
+        d=struct.unpack('<I',cpu.mem_read(MENU_TABLE,4))[0]
+        official=[struct.unpack_from('<I',still,0x1bc+4*i)[0] for i in range(38) if i!=drop]
+        if shared:
+            assert d==f['lookMenuStillModel%d'%model]
+            desc=bytes(cpu.mem_read(d,0x8c+46*20));count=desc[0x8b];assert 38<count<=46,count
+            ids=[struct.unpack_from('<I',desc,0x8c+46*8+4*i)[0] for i in range(46)]
+            assert ids[count-1]==MENU_ID and ids.count(MENU_ID)==1 and all(x==0x10000000 for x in ids[count:]),(model,[hex(x) for x in ids])
+            assert [x for x in ids[:count] if x in official]==official,(model,[hex(x) for x in ids])
+            assert struct.unpack_from('<I',desc,0x8c+8*(count-1))[0]==text and struct.unpack_from('<I',desc,0x8c+46*12+8*(count-1))[0]==0;calls+=1
+            continue
+        assert d==(f['lookMenuWithoutHdf'] if model==0 else f['lookMenuWithoutNd'])
         desc=bytes(cpu.mem_read(d,0x384))
         ids=[struct.unpack_from('<I',desc,0x1bc+4*i)[0] for i in range(38)]
-        want=[struct.unpack_from('<I',still,0x1bc+4*i)[0] for i in range(38) if i!=drop]+[MENU_ID]
+        want=official+[MENU_ID]
         assert ids==want,(model,[hex(x) for x in ids])
         assert struct.unpack_from('<I',desc,0x8c+8*37)[0]==text and desc[0x8b]==38;calls+=1
     n.log=[];n.call(text,0x62068000,LINEW);assert n.log==[('value',0),('line',f['lookMenuText'],f['lookMenuText'])],n.log;calls+=1

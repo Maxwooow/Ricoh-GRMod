@@ -101,7 +101,14 @@ for (const [release, F210, SET_SETTER, ROW_TEXT] of RELEASES) describe.skipIf(!h
     const live = await engine.buildFirmware(film, RATIOS, [], { filmCount: 1, liveLayout: true });
     expect((await engine.inspect(live.file)).lookMenu).toBeUndefined();
     await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, lookMenu: true })).rejects.toThrow(/liveLayout/);
-    await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, liveLayout: true, lookMenu: true, dateStamp: true })).rejects.toThrow(/date imprint/);
+    // Beside the date imprint (and the extras' menu lines) its line is the still menu's last; not with End Screen pictures.
+    const dated = await engine.buildFirmware(film, RATIOS, [], { filmCount: 1, liveLayout: true, lookMenu: true, dateStamp: true, adjSoftFocus: true, softFocusMenu: true });
+    const datedBack = await engine.inspect(dated.file);
+    expect(datedBack.verified).toBe(true);
+    expect(datedBack.lookMenu).toBe(true);
+    expect(datedBack.dateStamp).toBe(true);
+    const picture = { id: 0x1007, name: 'P', jpeg: engine.encodeMenuPicture(new Uint8Array(720 * 480 * 3).fill(90)) };
+    await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, liveLayout: true, lookMenu: true, shutdownPictures: [picture] })).rejects.toThrow(/End Screen pictures/);
   }, 600_000);
   it('needs a film and a boolean', async () => {
     const engine = await Engine.open(new Uint8Array(readFileSync(F210!)));

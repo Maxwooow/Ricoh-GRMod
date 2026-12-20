@@ -73,7 +73,10 @@ export async function buildGr3xLookMenuResearch(raw: Uint8Array, looks: readonly
     }
   }
   // The image-control layer follows: it installs the settings guard and the look word itself (round 7).
-  const base = await buildGr3xAdjResearch(raw, ratioMenu, features, { looksFollow: true, ...(monoFilms ? { monoFilms } : {}), ...(filmNames ? { filmNames } : {}) });
+  // The order's screen (look-menu.ts): its three texts are the last of this layer's (the base columns, the looks,
+  // the texts before them), which the base layer needs for the line when it makes the still menu.
+  const base = await buildGr3xAdjResearch(raw, ratioMenu, features, { looksFollow: true, ...(monoFilms ? { monoFilms } : {}), ...(filmNames ? { filmNames } : {}),
+    ...(features.lookMenu === true && extraTexts.length >= 3 ? { lookMenuTextAfter: looks.length + extraTexts.length - 3 } : {}) });
   const { decoded } = await openGr3xOfficial(raw);
   for (const look of looks) for (const [lang, text] of Object.entries(look.names ?? {}))
     if (text) validateGr3xLookNameFor(text, gr3xAllowedChars(decoded, lang as typeof GR3X_TEXT_ROWS[number]));

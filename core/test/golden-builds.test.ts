@@ -129,6 +129,7 @@ function gr3Recipes(eng: Engine): [string, () => Args][] {
     ['5 films, white balance per look, Custom entries first', () => [films(5), ratios, [], { filmCount: 5, wbPerLook: true, customsBeforeFilms: true }]],
     ['5 films, the order kept in the camera with its screen, white balance per look, ADJ soft focus', () => [films(5), ratios, [], { filmCount: 5, adjSoftFocus: true, wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true,
       lookLayout: { order: [64, 11, 12, 13, 14, 15, 16, 22, 17, 18, 19, 20, 21, 65, 66, 67, 68], hidden: [18, 66] } }]],
+    ['5 films, the order's screen beside the date imprint and the soft focus menu line', () => [films(5), ratios, [], { filmCount: 5, adjSoftFocus: true, softFocusMenu: true, dateStamp: true, wbPerLook: true, liveLayout: true, lookMenu: true }]],
     ['seven ratios', () => [[], [['65:24', 'XPan'], ['2.39:1', 'Scope'], ['4:3', '4:3'], ['16:9', '16:9'], ['5:4', '5:4'], ['2:1', '2:1'], ['7:6', '7:6']].map(([ratio, name]) => ({ ratio, name }))]],
   ];
 }
