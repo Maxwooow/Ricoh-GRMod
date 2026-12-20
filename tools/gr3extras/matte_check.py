@@ -375,7 +375,9 @@ def static(new, old, plain):
     def moved(i):
         x, y = struct.unpack_from('<I', plain.R, i)[0], struct.unpack_from('<I', new.R, i)[0]
         if x >> 25 & 7 == 5 and y >> 25 & 7 == 5 and x >> 24 == y >> 24:
-            return min(plain.bl_target(BASE + i), new.bl_target(BASE + i)) >= BASE + len(old.R)
+            # (a conditional branch of another addition into appended code: its target from the word itself)
+            target = lambda w: BASE + i + 8 + 4 * ((w & 0xffffff) - (0x1000000 if w & 0x800000 else 0))
+            return min(target(x), target(y)) >= BASE + len(old.R)
         # --menu: the list table's movw / movt pairs (datestamp.ts, a longer copy at another place)
         if 'menuhooks' in A and x & 0x0ff00000 in (0x03000000, 0x03400000) and x & 0xfff0f000 == y & 0xfff0f000:
             return True

@@ -130,6 +130,11 @@ function gr3Recipes(eng: Engine): [string, () => Args][] {
     ['5 films, the order kept in the camera with its screen, white balance per look, ADJ soft focus', () => [films(5), ratios, [], { filmCount: 5, adjSoftFocus: true, wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true,
       lookLayout: { order: [64, 11, 12, 13, 14, 15, 16, 22, 17, 18, 19, 20, 21, 65, 66, 67, 68], hidden: [18, 66] } }]],
     ['5 films, the order screen beside the date imprint and the soft focus menu line', () => [films(5), ratios, [], { filmCount: 5, adjSoftFocus: true, softFocusMenu: true, dateStamp: true, wbPerLook: true, liveLayout: true, lookMenu: true }]],
+    ['extras: focus distance, movie exposure, Constant Light, HDR gain map with its switch', () => [[], ratios, [], { afDistance: true, movieExposure: true, constantLight: true, hdrGainMap: true }]],
+    ['extras: ADJ slots 6', () => [[], ratios, [], { adjSlots: 6 }]],
+    ['extras: every addition, 5 films, date, the order screen', () => [films(5), ratios, [], { filmCount: 5, adjSoftFocus: true, softFocusMenu: true, dateStamp: true, wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true,
+      distanceFeet: true, batteryPercent: true, shadowLearn: true, hdrGainMap: true, ratioShade: true, shadeMenu: true, filmGrain: true, halationAll: true, constantLight: true, afDistance: true, movieExposure: true, adjSlots: 8, dimLightAf: true,
+      customGrid: { g3: [true, false, true, false, true, false, true, false], g4: [true, true, false, false, true, true, false, false] } } as BuildOptions]],
     ['seven ratios', () => [[], [['65:24', 'XPan'], ['2.39:1', 'Scope'], ['4:3', '4:3'], ['16:9', '16:9'], ['5:4', '5:4'], ['2:1', '2:1'], ['7:6', '7:6']].map(([ratio, name]) => ({ ratio, name }))]],
   ];
 }

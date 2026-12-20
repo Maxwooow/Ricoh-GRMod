@@ -490,7 +490,7 @@ def main():
         base = open(without, 'rb').read()
         def moved(i):
             x, y = struct.unpack_from('<I', base, i)[0], struct.unpack_from('<I', img, i)[0]
-            if x >> 25 == y >> 25 == 0x75:   # b / bl, cond al
+            if x >> 25 & 7 == 5 and y >> 25 & 7 == 5 and x >> 24 == y >> 24:   # b / bl, any condition (other additions' hooks too)
                 tx = BASE + i + 8 + 4 * (((x & 0xFFFFFF) ^ 0x800000) - 0x800000)
                 ty = BASE + i + 8 + 4 * (((y & 0xFFFFFF) ^ 0x800000) - 0x800000)
                 return min(tx, ty) >= BASE + len(off)
