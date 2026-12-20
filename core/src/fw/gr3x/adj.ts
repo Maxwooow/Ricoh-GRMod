@@ -32,6 +32,7 @@ import { GR3X_BATTERY_ICON_COUNT, GR3X_BATTERY_ICON_H, GR3X_BATTERY_ICON_W, gr3x
 import { installGr3xShadowLearn } from './shadowml';
 import { installGr3xMatte } from './matte';
 import { installGr3xHdrGainMap } from './hdrgain';
+import { installGr3xAfDistance } from './afdist';
 import { GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
 import { GR3X_SNAP_FEET, GR3X_SNAP_METRES, GR3X_SNAP_TEXT_IDS, GR3X_UNIT_ICON_H, GR3X_UNIT_ICON_W, GR3X_UNIT_LABELS, gr3xUnitLabelPixels, installGr3xScaleFeet } from './units';
 import { installGr3xGuardR10 } from './guard';
@@ -450,6 +451,8 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const shadowEntries = extras?.shadowLearn ? installGr3xShadowLearn({ code, append, patch, word }) : {};
   // The HDR gain map: always on (the menu's switch, when there is one, goes in as `offBit`).
   const hdrEntries = extras?.hdrGainMap ? installGr3xHdrGainMap({ code, append, patch, word }) : {};
+  // The focus distance while autofocusing (afdist.ts), in feet with distances in feet.
+  const afdistEntries = extras?.afDistance ? installGr3xAfDistance({ code, append, patch, word }, extras.distanceFeet === true) : {};
   const endScreen = pictureSub ? installGr3xEndScreen({ code, append, patch, word }, { ...endIds,
     choices: pictures.map(x => x.id!), resources: pictures.map((_, k) => GR3X_JPEG_TABLE_COUNT + k), ...(date8 ? { modeByte: true } : {}),
     ...(round10 ? { r10: { sites, u32: word } } : {}) }) : undefined;
@@ -509,7 +512,7 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     schema: 1, kind: 'gr3x-adj-patchset' as const, profile: profile.id,
     originalRtosSha256: profile.rtosSha256, originalLength: p.rtosLength, base: BASE,
     sites, append: { address: geometry.append.address, bytes: hex(payload) }, geometry,
-    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...softEntries, ...dateEntries, ...lookEntries },
+    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...afdistEntries, ...softEntries, ...dateEntries, ...lookEntries },
     catalogs: { order, textRoots, textColumns: columns, iconRoot, iconCount },
     adjSoftFocus: softFocus,
     dateImprint: dateImprint ? { ...dateIds, form: dateForm, ...(round7 ? { iconOff: 296, iconOn: 297 } : {}), ...(lookNames ? { names: lookNames } : {}) } : undefined,
