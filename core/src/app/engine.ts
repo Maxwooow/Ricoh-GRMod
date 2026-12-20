@@ -127,13 +127,13 @@ export interface FirmwareInfo {
     distanceFeet?: boolean;
     /** Soft focus can also be a line of the still menu (GR III / IIIx; on GR IV 1.20 / 1.21 it comes with `adjSoftFocus`; see `gr3x/menu-lines.ts`). */
     softFocusMenu?: boolean;
-    /** White balance per look: every look remembers its own still white balance (GR IV 1.20 and 1.21, with added slots; see `gr4v120/aspect/slots.ts`; GR III 2.10 / IIIx 1.60 with films, see `gr3x/wbperlook.ts`). */
+    /** White balance per look: every look remembers its own still white balance (GR IV 1.20 and 1.21, with added slots; see `gr4v120/aspect/slots.ts`; GR III / IIIx with films, see `gr3x/wbperlook.ts`). */
     wbPerLook?: boolean;
-    /** The two Custom entries can go before the films in the still Image Control lists (GR III 2.10 / IIIx 1.60 with films; see `gr3x/custom-position.ts`). */
+    /** The two Custom entries can go before the films in the still Image Control lists (GR III / IIIx with films; see `gr3x/custom-position.ts`). */
     customsBeforeFilms?: boolean;
-    /** The Image Control lists' order and hidden looks can be kept in the camera (GR III 2.10 / IIIx 1.60 with films; see `gr3x/native/films.c`). */
+    /** The Image Control lists' order and hidden looks can be kept in the camera (GR III / IIIx with films; see `gr3x/native/films.c`). */
     liveLayout?: boolean;
-    /** A screen of the still menu can order the Image Control lists and show / hide their looks (GR III 2.10 / IIIx 1.60; see `gr3x/look-menu.ts`). */
+    /** A screen of the still menu can order the Image Control lists and show / hide their looks (GR III / IIIx; see `gr3x/look-menu.ts`). */
     lookMenu?: boolean;
     /** Halation for every look: every look, factory or added, has the Halation row and the effect (GR IV 1.20 and 1.21, with added slots; see `gr4v120/aspect/halation-all.ts`). */
     halationAll?: boolean;
@@ -506,7 +506,7 @@ export interface BuildOptions {
    */
   softFocusMenu?: boolean;
   /**
-   * White balance per look (GR IV 1.20 and 1.21 with at least one added slot, GR III 2.10 / IIIx 1.60 with at least one
+   * White balance per look (GR IV 1.20 and 1.21 with at least one added slot, GR III / IIIx with at least one
    * film; `features.wbPerLook`; on GR III / IIIx Custom 1 and Custom 2 keep their own too): every look,
    * factory or added, remembers its own still white balance (the WB mode, the G-M and B-A shift of each mode, the
    * colour temperature) and gets it back when it is chosen again, also after power-off. A look not used before starts
@@ -514,13 +514,13 @@ export interface BuildOptions {
    * asked for.
    */
   wbPerLook?: boolean;
-  /** GR III 2.10 / IIIx 1.60 with films (`features.customsBeforeFilms`): the two Custom entries of the still Image Control
+  /** GR III / IIIx with films (`features.customsBeforeFilms`): the two Custom entries of the still Image Control
    * lists (menu and strip) right before the first film shown, instead of after the films. */
   customsBeforeFilms?: boolean;
-  /** GR III 2.10 / IIIx 1.60 with films (`features.liveLayout`): the Image Control lists' order and hidden looks (and
+  /** GR III / IIIx with films (`features.liveLayout`): the Image Control lists' order and hidden looks (and
    * the Custom entries' place) kept in the camera, HTData record 15, starting from this build's. */
   liveLayout?: boolean;
-  /** GR III 2.10 / IIIx 1.60 (`features.lookMenu`, needs `liveLayout`): a line "Image Control Order" at the end of the still
+  /** GR III / IIIx (`features.lookMenu`, needs `liveLayout`): a line "Image Control Order" at the end of the still
    * menu opens a screen of the layout's entries, shown ones, a "--- Hidden ---" line, then the hidden ones: OK takes or
    * puts down the entry under the cursor, up / down move it (below the line hides it), left or MENU goes back. Not with
    * the date imprint or End Screen pictures. */
@@ -1328,19 +1328,19 @@ export class Engine {
       const lookLayout = options.lookLayout && !isGr3xFactoryLayout(options.lookLayout, filmCount ?? 0) ? options.lookLayout : undefined;
       // White balance per look (gr3x/wbperlook.ts): in the films' module of round 10, so with at least one film.
       if (options.wbPerLook !== undefined && typeof options.wbPerLook !== 'boolean') throw new FirmwareError('bad-edit', 'wbPerLook must be boolean');
-      if (options.wbPerLook && !this.info.features.wbPerLook) throw new FirmwareError('bad-edit', 'white balance per look needs GR III 2.10 or GR IIIx 1.60 firmware');
+      if (options.wbPerLook && !this.info.features.wbPerLook) throw new FirmwareError('bad-edit', 'white balance per look is not offered for this GR III / IIIx file');
       if (options.wbPerLook && (!round10 || !looks || looks.filmCount === undefined)) throw new FirmwareError('bad-edit', 'white balance per look needs at least one added film (round 10)');
       // The two Custom entries before the films (gr3x/custom-position.ts): with films, round 10.
       if (options.customsBeforeFilms !== undefined && typeof options.customsBeforeFilms !== 'boolean') throw new FirmwareError('bad-edit', 'customsBeforeFilms must be boolean');
-      if (options.customsBeforeFilms && !this.info.features.customsBeforeFilms) throw new FirmwareError('bad-edit', 'the Custom entries before the films need GR III 2.10 or GR IIIx 1.60 firmware');
+      if (options.customsBeforeFilms && !this.info.features.customsBeforeFilms) throw new FirmwareError('bad-edit', 'the Custom entries before the films are not offered for this GR III / IIIx file');
       if (options.customsBeforeFilms && (!round10 || !looks || looks.filmCount === undefined)) throw new FirmwareError('bad-edit', 'the Custom entries before the films need at least one added film (round 10)');
       // The lists' order kept in the camera (gr3x/native/films.c -DLIVE_LAYOUT): with films, round 10.
       if (options.liveLayout !== undefined && typeof options.liveLayout !== 'boolean') throw new FirmwareError('bad-edit', 'liveLayout must be boolean');
-      if (options.liveLayout && !this.info.features.liveLayout) throw new FirmwareError('bad-edit', 'the layout kept in the camera needs GR III 2.10 or GR IIIx 1.60 firmware');
+      if (options.liveLayout && !this.info.features.liveLayout) throw new FirmwareError('bad-edit', 'the layout kept in the camera is not offered for this GR III / IIIx file');
       if (options.liveLayout && (!round10 || !looks || looks.filmCount === undefined)) throw new FirmwareError('bad-edit', 'the layout kept in the camera needs at least one added film (round 10)');
       // The order's screen in the still menu (gr3x/look-menu.ts): with the layout kept in the camera.
       if (options.lookMenu !== undefined && typeof options.lookMenu !== 'boolean') throw new FirmwareError('bad-edit', 'lookMenu must be boolean');
-      if (options.lookMenu && !this.info.features.lookMenu) throw new FirmwareError('bad-edit', 'the look menu needs GR III 2.10 or GR IIIx 1.60 firmware');
+      if (options.lookMenu && !this.info.features.lookMenu) throw new FirmwareError('bad-edit', 'the look menu is not offered for this GR III / IIIx file');
       if (options.lookMenu && !options.liveLayout) throw new FirmwareError('bad-edit', 'the look menu needs the layout kept in the camera (liveLayout)');
       if (options.lookMenu && (options.dateStamp || options.shutdownPictures?.length)) throw new FirmwareError('bad-edit', 'the look menu cannot be combined with the date imprint or End Screen pictures yet');
       if (options.lookLayout) validateGr3xLookLayout(options.lookLayout, filmCount ?? 0);

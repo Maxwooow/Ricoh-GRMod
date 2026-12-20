@@ -229,6 +229,18 @@ diff --git a/tools/gr3x171/loader_probe.py b/tools/gr3x171/loader_probe.py
  
  class LoaderProbe(NativeProbe):
      def __init__(self,data):
+diff --git a/tools/gr3x171/look_menu_probe.py b/tools/gr3x171/look_menu_probe.py
+--- a/tools/gr3x171/look_menu_probe.py
++++ b/tools/gr3x171/look_menu_probe.py
+@@ -86,7 +86,7 @@
+     for idv,mode_after,to in ((MENU_ID,1,END_ID),(END_ID,0,END_ID),(0x02000050,None,0x02000050)):
+         before=0x77;cpu.mem_write(MODE,struct.pack('<I',before))
+         n.run_to(FACTORY,FACTORY+4,{1:idv})
+-        assert cpu.reg_read(reg.UC_ARM_REG_R1)==to and cpu.reg_read(reg.UC_ARM_REG_R3)==0x13b,(hex(idv),hex(cpu.reg_read(reg.UC_ARM_REG_R1)))
++        assert cpu.reg_read(reg.UC_ARM_REG_R1)==to and cpu.reg_read(reg.UC_ARM_REG_R3)==0x141,(hex(idv),hex(cpu.reg_read(reg.UC_ARM_REG_R1)))
+         assert n.mode()==(before if mode_after is None else mode_after),(hex(idv),n.mode())
+         calls+=1
+     # The keys: OK (14, 50) those of 0x04000023 (confirm alone), every other key the End Screen list's (r5: the key).
 diff --git a/tools/gr3x171/native_probe.py b/tools/gr3x171/native_probe.py
 --- a/tools/gr3x171/native_probe.py
 +++ b/tools/gr3x171/native_probe.py

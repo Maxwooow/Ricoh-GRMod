@@ -83,6 +83,19 @@
 "how": "aligned",
 "ok": true
 },
+"0x5316ca28": {
+"new": "0x5316cae8",
+"how": "aligned + refs 0x5316cae8x135",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
 "0x5316f3b8": {
 "new": "0x5316f478",
 "how": "aligned + refs 0x5316f478x3",
@@ -304,10 +317,64 @@
 "how": "aligned + refs 0x531a051cx1",
 "ok": true
 },
+"0x531a0538": {
+"new": "0x531a060c",
+"how": "aligned + refs 0x531a060cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
 "0x531a0690": {
 "new": "0x531a0764",
 "how": "aligned + refs 0x531a0764x1",
 "ok": true
+},
+"0x531a06f0": {
+"new": "0x531a07c4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
+"0x531a0ba0": {
+"new": "0x531a0c74",
+"how": "aligned + refs 0x531a0c74x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
 },
 "0x531a0dd8": {
 "new": "0x531a0eac",
@@ -358,6 +425,26 @@
 "new": "0x531a1564",
 "how": "aligned + refs 0x531a1564x1",
 "ok": true
+},
+"0x531a1500": {
+"new": "0x531a15d4",
+"how": "aligned + refs 0x531a15d4x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
 },
 "0x531a1e34": {
 "new": "0x531a1f08",
@@ -444,15 +531,131 @@
 "how": "aligned",
 "ok": true
 },
+"0x531ab750": {
+"new": "0x531ab828",
+"how": "aligned + refs 0x531ab828x2",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x531ab764": {
+"new": "0x531ab83c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
 "0x531ab7e4": {
 "new": "0x531ab8bc",
 "how": "aligned + refs 0x531ab8bcx1",
 "ok": true
 },
+"0x531ab854": {
+"new": "0x531ab92c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
+"0x531ab884": {
+"new": "0x531ab95c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
+"0x531ab8ac": {
+"new": "0x531ab984",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
+"0x531ab998": {
+"new": "0x531aba70",
+"how": "aligned + refs 0x531aba70x1",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x531ab9ac": {
+"new": "0x531aba84",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
 "0x531abc4c": {
 "new": "0x531abd24",
 "how": "aligned",
 "ok": true
+},
+"0x531abe0c": {
+"new": "0x531abee4",
+"how": "aligned + refs 0x531abee4x3",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
 },
 "0x531ac654": {
 "new": "0x531ac72c",
@@ -1074,6 +1277,32 @@
 "how": "aligned + refs 0x5320499cx2",
 "ok": true
 },
+"0x532048fc": {
+"new": "0x532049d4",
+"how": "aligned",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53204928": {
+"new": "0x53204a00",
+"how": "aligned + refs 0x53204a00x1",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
 "0x532049fc": {
 "new": "0x53204ad4",
 "how": "aligned + refs 0x53204ad4x1",
@@ -1218,15 +1447,128 @@
 "how": "aligned + refs 0x5320bb74x95",
 "ok": true
 },
+"0x5320c000": {
+"new": "0x5320c0d8",
+"how": "aligned",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
 "0x5320c09c": {
 "new": "0x5320c174",
 "how": "aligned + refs 0x5320c174x16",
 "ok": true
 },
+"0x53214138": {
+"new": "0x53214210",
+"how": "aligned + refs 0x53214210x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x532157f8": {
+"new": "0x532158d0",
+"how": "aligned + refs 0x532158d0x1",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53221a00": {
+"new": "0x53221ad8",
+"how": "aligned",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53221a38": {
+"new": "0x53221b10",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
 "0x53221a4c": {
 "new": "0x53221b24",
 "how": "aligned",
 "ok": true
+},
+"0x53221a50": {
+"new": "0x53221b28",
+"how": "aligned",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53222a74": {
+"new": "0x53222b4c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts"
+]
+},
+"0x53223200": {
+"new": "0x532232d8",
+"how": "aligned",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
 },
 "0x53227114": {
 "new": "0x532271ec",
@@ -1824,6 +2166,138 @@
 "how": "aligned",
 "ok": true
 },
+"0x5327215c": {
+"new": "0x53272234",
+"how": "aligned + refs 0x53272234x8",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x532721e4": {
+"new": "0x532722bc",
+"how": "aligned + refs 0x532722bcx19",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53272344": {
+"new": "0x5327241c",
+"how": "aligned + refs 0x5327241cx32",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53272378": {
+"new": "0x53272450",
+"how": "aligned + refs 0x53272450x30",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x532728f8": {
+"new": "0x532729d0",
+"how": "aligned + refs 0x532729d0x32",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x5327292c": {
+"new": "0x53272a04",
+"how": "aligned + refs 0x53272a04x30",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53272eac": {
+"new": "0x53272f84",
+"how": "aligned + refs 0x53272f84x7",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
+"0x53272ee0": {
+"new": "0x53272fb8",
+"how": "aligned + refs 0x53272fb8x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
 "0x532750f8": {
 "new": "0x532751d0",
 "how": "aligned + refs 0x532751d0x29",
@@ -1858,6 +2332,26 @@
 "new": "0x5327a0f0",
 "how": "aligned",
 "ok": true
+},
+"0x5327b374": {
+"new": "0x5327b44c",
+"how": "aligned + refs 0x5327b44cx8",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
 },
 "0x5327b394": {
 "new": "0x5327b46c",
@@ -2238,6 +2732,19 @@
 "new": "0x532b7e00",
 "how": "aligned",
 "ok": true
+},
+"0x532bd61c": {
+"new": "0x532bd70c",
+"how": "aligned + refs 0x532bd70cx6",
+"ok": true,
+"files": [
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
 },
 "0x532bd6b4": {
 "new": "0x532bd7a4",
@@ -5598,13 +6105,47 @@
 "ok": true,
 "why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
 },
+"0x5580438c": {
+"new": "0x55803c4c",
+"how": "override",
+"ok": true,
+"why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
+"files": [
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
+]
+},
 "0x55804390": {
 "new": "0x55803c50",
 "how": "override",
 "ok": true,
 "why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
 "files": [
-"core/src/fw/gr3x/hdrgain.ts"
+"core/src/fw/gr3x/custom-position.ts",
+"core/src/fw/gr3x/datestamp.ts",
+"core/src/fw/gr3x/endscreen.ts",
+"core/src/fw/gr3x/films-r10.ts",
+"core/src/fw/gr3x/hdrgain.ts",
+"core/src/fw/gr3x/look-layout.ts",
+"core/src/fw/gr3x/look-menu.ts",
+"core/src/fw/gr3x/wbperlook.ts",
+"tools/gr3x/custom_position_probe.py",
+"tools/gr3x/gen_films.py",
+"tools/gr3x/live_layout_probe.py",
+"tools/gr3x/look_menu_probe.py",
+"tools/gr3x/native/films.c",
+"tools/gr3x/wbperlook_probe.py"
 ]
 },
 "0x55804394": {

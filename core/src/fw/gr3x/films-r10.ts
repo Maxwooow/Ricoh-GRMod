@@ -167,9 +167,9 @@ export interface Gr3xR10ParameterOptions {
   prints: readonly number[];
   hiddenMask: number;
   setterSites: readonly number[];
-  /** White balance per look (GR III 2.10 / IIIx 1.60: films.c built with -DWB_PER_LOOK). */
+  /** White balance per look (films.c built with -DWB_PER_LOOK). */
   wbPerLook?: boolean;
-  /** The lists' order kept in the camera: the build's entries (look | 0x80 hidden, 0x7e / 0x7f Custom 1 / 2), 1.60 only. */
+  /** The lists' order kept in the camera: the build's entries (look | 0x80 hidden, 0x7e / 0x7f Custom 1 / 2). */
   liveLayout?: readonly number[];
   /** The menu screen of the order (look-menu.ts): its texts (title, separator, title while moving). */
   lookMenuTexts?: readonly [number, number, number];
@@ -222,7 +222,7 @@ export function installGr3xR10Parameters(p: Gr3xR10Program, o: Gr3xR10ParameterO
     store_read: STORE_READ, store_size: STORE_SIZE, heap_alloc: HEAP_ALLOC, sp_gap: GR3X_R10.slotState,
     settings_object: GR3X_SETTINGS_OBJECT, slot_prints: prints,
     // White balance per look: the camera's StillWhiteBalance setter, the first G-M and B-A setters (the others 0x20
-    // apart) and StillWhiteBalanceColorTemp's (docs/technical-notes.md). Looked up only then (1.60 only, wbperlook.ts).
+    // apart) and StillWhiteBalanceColorTemp's (docs/technical-notes.md). Looked up only then (wbperlook.ts).
     ...(ext ? { wb_mode_set: adr(0x532721e4), wb_gm_set: adr(0x53272378), wb_ba_set: adr(0x5327292c), wb_temp_set: adr(0x53272ee0),
       ll_default: liveDefault, ll_word: GR3X_LIVE_LAYOUT_WORD(), lm_ctx: lookMenuContext } : {}),
   });

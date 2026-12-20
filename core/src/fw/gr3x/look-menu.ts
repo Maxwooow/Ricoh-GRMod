@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /**
- * GR III 2.10 / IIIx 1.60 (round 10, with films and `liveLayout`): a screen in the camera's menu to order the
+ * GR III / IIIx (round 10, with films and `liveLayout`; addresses of 2.10 / 1.60): a screen in the camera's menu to order the
  * Image Control lists and show or hide their looks (the layout kept in the camera, native/films.c -DLIVE_LAYOUT).
  *
  * A line at the end of the still menu's last page (as datestamp.ts adds the date imprint's: two copies of the
@@ -32,7 +32,7 @@ import { branchWord, movWord } from '../aspect/arm';
 import { FirmwareError } from '../types';
 import { GR3X_MENU_SITES as M } from './datestamp';
 import { GR3X_END_SCREEN_ID, GR3X_END_SCREEN_SITES as E } from './endscreen';
-import { adr } from './target';
+import { adr, byRelease } from './target';
 
 /** The line's (and the screen's) controller id: unused (GR III's end at 0x02000140; GR Mod's from 0x020001a0). */
 export const GR3X_LOOK_MENU_ID = 0x020001a8;
@@ -163,7 +163,7 @@ export function installGr3xLookMenu(p: Gr3xLookMenuProgram, o: Gr3xLookMenuOptio
   if (new DataView(p.read(M.MENU_TABLE, 4).buffer).getUint32(0, true) !== M.STILL_MENU) fail('still menu descriptor');
   if (still[M.D_PAGES] !== 7 || [...still.subarray(M.D_FIRST, M.D_FIRST + 7)].join() !== M.OFFICIAL_FIRSTS.join() || still[M.D_COUNT] !== M.MAX_ITEMS) fail('still menu pages');
   const id = (i: number) => dv.getUint32(M.D_ID + i * 4, true), visible = (i: number) => dv.getUint32(M.D_VISIBLE + i * 8, true);
-  if (id(M.ND_ITEM) !== 0x02000069 || visible(M.ND_ITEM) !== adr(0x531966e4) || id(M.HDF_ITEM) !== 0x0200013f || visible(M.HDF_ITEM) !== adr(0x53196708)) fail('ND / HDF items');
+  if (id(M.ND_ITEM) !== 0x02000069 || visible(M.ND_ITEM) !== adr(0x531966e4) || id(M.HDF_ITEM) !== byRelease({ '1.60': 0x0200013f, '1.70': 0x0200013f, '1.71': 0x02000145 }) || visible(M.HDF_ITEM) !== adr(0x53196708)) fail('ND / HDF items');
   for (let i = 0; i < M.MAX_ITEMS; i++) if (id(i) === ID) fail('id in use');
   for (const v of [adr(0x531966e4), adr(0x53196708)])
     if (p.u32(v + 0xc) !== bl(v + 0xc, M.APP) || p.u32(v + 0x10) !== bl(v + 0x10, M.SPEC_MODEL) || p.u32(v + 0x14) !== bl(v + 0x14, M.MODEL_NUMBER)) fail('model visibility');

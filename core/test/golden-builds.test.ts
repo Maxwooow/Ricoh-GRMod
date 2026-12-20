@@ -126,6 +126,9 @@ function gr3Recipes(eng: Engine): [string, () => Args][] {
     ['extras: distances in feet', () => [[], ratios, [], { distanceFeet: true }]],
     ['extras: custom grid, feet, 20 films, date, pictures, order', () => [films(20), ratios, [], { filmCount: 20, adjSoftFocus: true, dateStamp: true, shutdownPictures: pictures(), lookLayout: { order, hidden: [18, 83] },
       customGrid: { g3: [true, false, true, true, false, true, true, true], g4: [true, true, true, true, true, true, false, false] }, distanceFeet: true }]],
+    ['5 films, white balance per look, Custom entries first', () => [films(5), ratios, [], { filmCount: 5, wbPerLook: true, customsBeforeFilms: true }]],
+    ['5 films, the order kept in the camera with its screen, white balance per look, ADJ soft focus', () => [films(5), ratios, [], { filmCount: 5, adjSoftFocus: true, wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true,
+      lookLayout: { order: [64, 11, 12, 13, 14, 15, 16, 22, 17, 18, 19, 20, 21, 65, 66, 67, 68], hidden: [18, 66] } }]],
     ['seven ratios', () => [[], [['65:24', 'XPan'], ['2.39:1', 'Scope'], ['4:3', '4:3'], ['16:9', '16:9'], ['5:4', '5:4'], ['2:1', '2:1'], ['7:6', '7:6']].map(([ratio, name]) => ({ ratio, name }))]],
   ];
 }

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /**
- * White balance per look on GR III 2.10 (`gr3x/wbperlook.ts`, films.c with -DWB_PER_LOOK, hooks in
- * films-r10.ts). Needs GRMOD_GR3_FIRMWARE (2.10); GRMOD_GR3_220_FIRMWARE / GRMOD_GR3_221_FIRMWARE for
- * "not offered". GRMOD_WB_OUT, when set, gets the built file (for tools/gr3x/wbperlook_probe.py).
+ * White balance per look on GR III (`gr3x/wbperlook.ts`, films.c with -DWB_PER_LOOK, hooks in
+ * films-r10.ts), the Custom entries before the films, the lists' order kept in the camera and its screen:
+ * GR III 2.10, 2.20 and 2.21 (GRMOD_GR3_FIRMWARE, GRMOD_GR3_220_FIRMWARE, GRMOD_GR3_221_FIRMWARE; each release
+ * that is there is tested). GRMOD_WB_OUT, when set, gets 2.10's built file (for tools/gr3x/wbperlook_probe.py).
  */
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,12 @@ import { Engine } from '../src/app/engine';
 import { Firmware, sectionsOf } from '../src/fw/container';
 
 const RATIOS = [{ ratio: '16:9', name: '16:9' }];
-const F210 = process.env.GRMOD_GR3_FIRMWARE;
+/** Per release: the file, the photo-set setter and the Image Control menu row's text function (the address tables' values). */
+const RELEASES = [
+  ['2.10', process.env.GRMOD_GR3_FIRMWARE, 0x5327b374, 0x531a0538],
+  ['2.20', process.env.GRMOD_GR3_220_FIRMWARE, 0x5327b44c, 0x531a060c],
+  ['2.21', process.env.GRMOD_GR3_221_FIRMWARE, 0x5327dafc, 0x531a1564],
+] as const;
 const have = (p?: string): p is string => !!p && existsSync(p);
 const film = [{ slot: 'CY' as const, names: { en: 'Film 1' } }];
 
@@ -21,7 +27,7 @@ function rtosWords(file: Uint8Array): Uint32Array {
   return new Uint32Array(decoded.slice(rtos.offset, rtos.offset + rtos.size).buffer);
 }
 
-describe.skipIf(!have(F210))('white balance per look, GR III 2.10', () => {
+for (const [release, F210, SET_SETTER, ROW_TEXT] of RELEASES) describe.skipIf(!have(F210))(`white balance per look, GR III ${release}`, () => {
   it('is offered, builds with a film, reads back, and leaves the other builds unchanged', async () => {
     const raw = new Uint8Array(readFileSync(F210!));
     const engine = await Engine.open(raw);
@@ -40,10 +46,10 @@ describe.skipIf(!have(F210))('white balance per look, GR III 2.10', () => {
     expect(plainBack.kind).toBe('modified');
     expect(plainBack.wbPerLook).toBeUndefined();
     // The photo-set setter is patched only with the option.
-    const at = (0x5327b374 - 0x53000000) / 4;
+    const at = (SET_SETTER - 0x53000000) / 4;
     expect(rtosWords(plain.file)[at]).toBe(0xe5903004);
     expect(rtosWords(wb.file)[at]).not.toBe(0xe5903004);
-    if (process.env.GRMOD_WB_OUT) {
+    if (process.env.GRMOD_WB_OUT && release === '2.10') {
       writeFileSync(process.env.GRMOD_WB_OUT, wb.file);
       writeFileSync(process.env.GRMOD_WB_OUT + '.manifest.json', JSON.stringify(wb.checks ?? null));
     }
@@ -63,9 +69,9 @@ describe.skipIf(!have(F210))('white balance per look, GR III 2.10', () => {
       expect(back.customsBeforeFilms).toBe(true);
       expect(back.wbPerLook).toBe(options.wbPerLook);
       // The menu row's text function goes through the map.
-      expect(rtosWords(b.file)[(0x531a0538 - 0x53000000) / 4]).not.toBe(0xe1a0c00d);
+      expect(rtosWords(b.file)[(ROW_TEXT - 0x53000000) / 4]).not.toBe(0xe1a0c00d);
     }
-    expect(rtosWords(plain.file)[(0x531a0538 - 0x53000000) / 4]).toBe(0xe1a0c00d);
+    expect(rtosWords(plain.file)[(ROW_TEXT - 0x53000000) / 4]).toBe(0xe1a0c00d);
     await expect(engine.buildFirmware([], RATIOS, [], { customsBeforeFilms: true })).rejects.toThrow(/film/);
   }, 600_000);
   it('keeps the lists\' order in the camera on request, with the other options, and reads back', async () => {
@@ -104,18 +110,3 @@ describe.skipIf(!have(F210))('white balance per look, GR III 2.10', () => {
     await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, gr3Round: 9, wbPerLook: true })).rejects.toThrow(/round 10/);
   }, 600_000);
 });
-
-for (const [name, path] of [['2.20', process.env.GRMOD_GR3_220_FIRMWARE], ['2.21', process.env.GRMOD_GR3_221_FIRMWARE]] as const) {
-  describe.skipIf(!have(path))(`white balance per look, GR III ${name}`, () => {
-    it('is not offered', async () => {
-      const engine = await Engine.open(new Uint8Array(readFileSync(path!)));
-      expect(engine.info.features.wbPerLook).toBeUndefined();
-      expect(engine.info.features.customsBeforeFilms).toBeUndefined();
-      expect(engine.info.features.liveLayout).toBeUndefined();
-      expect(engine.info.features.lookMenu).toBeUndefined();
-      await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, liveLayout: true })).rejects.toThrow(/2\.10/);
-      await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, customsBeforeFilms: true })).rejects.toThrow(/2\.10/);
-      await expect(engine.buildFirmware(film, RATIOS, [], { filmCount: 1, wbPerLook: true })).rejects.toThrow(/2\.10/);
-    }, 600_000);
-  });
-}

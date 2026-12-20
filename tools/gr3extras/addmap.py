@@ -9,17 +9,20 @@ same programs). Every address written as adr(0x........) in the files is mapped 
 tools/port/addrmap.py and its overrides, the results 2.20 -> 2.21, and both steps are merged into
 tools/port/gr3-p2-map.json and gr3-p3-map.json (existing entries must agree). An address that is not
 `ok` is reported and left out: resolve it by hand into the overrides (tools/port/README.md), then
-run this again. With --dry nothing is written.
+run this again. With --dry nothing is written. With --all every firmware address literal of the files
+is taken (0x53...... to 0x55......, as tools/port/generate.py substitutes them: for the sources of
+generated copies, tools/gr3x), not only the adr(...) ones.
 """
 import json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 D = Path(os.environ.get('GRMOD_RTOS_DIR', '.'))
 dry = '--dry' in sys.argv[1:]
+every = '--all' in sys.argv[1:]
 files = [a for a in sys.argv[1:] if not a.startswith('--')]
 want = set()
 for f in files:
-    for m in re.finditer(r'adr\(\s*(0x[0-9a-fA-F]{8})', (REPO / f).read_text()): want.add(int(m.group(1), 16))
+    for m in re.finditer(r'\b(0x5[345][0-9a-fA-F]{6})(?![0-9a-fA-F])' if every else r'adr\(\s*(0x[0-9a-fA-F]{8})', (REPO / f).read_text()): want.add(int(m.group(1), 16))
 tmp = Path(tempfile.mkdtemp(prefix='addmap-'))
 def run(old, new, ram, overrides, out, sources):
     r = subprocess.run([sys.executable, str(REPO / 'tools/port/addrmap.py'), str(D / old), str(D / new), '--ram', ram, '--overrides', str(REPO / overrides), '--out', str(out)] + sources,
@@ -49,5 +52,5 @@ def merge(path, new, names):
     if not dry: (REPO / path).write_text(json.dumps(m, indent=1 if raw.startswith('{\n ') else 0) + ('\n' if raw.endswith('\n') else ''))
     print(path, 'added', added, '(dry run)' if dry else '')
 merge('tools/port/gr3-p2-map.json', p2, files)
-merge('tools/port/gr3-p3-map.json', p3, [f.replace('fw/gr3x/', 'fw/gr3x170/') for f in files])
+merge('tools/port/gr3-p3-map.json', p3, [f.replace('fw/gr3x/', 'fw/gr3x170/').replace('tools/gr3x/', 'tools/gr3x170/') for f in files])
 if bad2 or bad3 or missing: sys.exit(1)

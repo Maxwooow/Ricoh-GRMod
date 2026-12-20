@@ -74,11 +74,17 @@
     ],
     [
       "python3",
+      "tools/gr3x171/gen_films.py",
+      "--wb"
+    ],
+    [
+      "python3",
       "tools/port/native_scan.py",
       "tools/port/gr3-p3-map.json",
       "core/src/fw/gr3x171/endscreen-native.ts",
       "core/src/fw/gr3x171/endscreen2-native.ts",
       "core/src/fw/gr3x171/films-native.ts",
+      "core/src/fw/gr3x171/films-wb-native.ts",
       "core/src/fw/gr3x171/map-native.ts",
       "core/src/fw/gr3x171/slots-native.ts",
       "core/src/fw/gr3x171/slots2-native.ts",

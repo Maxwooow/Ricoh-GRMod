@@ -414,5 +414,25 @@
  "0x55803c7c": {
   "new": "0x55803f3c",
   "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x53221b10": {
+  "new": "0x532240c8",
+  "reason": "look menu: ActionModel::OnEvent's `mov r5,r1` (the key), the eighth instruction of the function in both (2.20 0x53221af4, 2.21 0x532240ac: same prologue, the stack check's movw differs); 2.21's dispatch constants changed (ids from 0x02000141 on), so the alignment did not carry it"
+ },
+ "0x53222b4c": {
+  "new": "0x532251b0",
+  "reason": "look menu: the one `bl` to the keys' handler of 0x04000021..23 / 26..29 (2.20 0x53214210, 2.21 0x5321657c by the map) inside ActionModel::OnEvent; run in the emulator, the dispatch gives those seven ids that handler in 2.10, 2.20 and 2.21"
+ },
+ "0x5316cae8": {
+  "new": "0x5316da64",
+  "reason": "look menu probe: the controller's Back (ldr r1,[r0,#0x150]; cmp r1,#0x10000000; strb r4,[r0,#0x154]; bl), 14 instructions equal up to the bl; the function before it posts event 0x194 in 2.21 where 2.20 posts 0x193, which stopped the alignment"
+ },
+ "0x532158d0": {
+  "new": "0x53217c3c",
+  "reason": "look menu probe: the keys' handler of the End Screen list (controller 0x020000ad): ActionModel::OnEvent's dispatch run in the emulator gives that id 0x532157f8 in 2.10, 0x532158d0 in 2.20 and 0x53217c3c in 2.21"
+ },
+ "0x53221b28": {
+  "new": "0x532240e0",
+  "reason": "look menu probe: the instruction after ActionModel::OnEvent's key map read (2.20 0x53221b24 -> 2.21 0x532240dc by the map); 2.21 has `movw r3,#0x107` there for 2.20's `mov r3,#0x104` (the ids changed)"
  }
 }
