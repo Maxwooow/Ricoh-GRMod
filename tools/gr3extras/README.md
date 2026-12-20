@@ -26,3 +26,7 @@ them up in the generated address tables, so they are not part of the generated p
 - `afdist_check.py`: the focus distance while autofocusing (`afDistance`): the seven changed words, the stubs and GR IV's
   module (compiled with GR III's offsets by `afdist/gen.py`) with the camera's scale and focus-frame functions and its
   own view code (factory, text view, scale constructor and destructor); metres or feet.
+- `switches_check.py`: the switches of the second batch, each a line of the still menu through menu-lines.ts: Constant Light
+  (`lamp`: the lamp on LED objects made by the camera's own constructors, the self-timer's and AF assist's real on / off,
+  shutdown), the HDR gain map's On / Off (`hdr`: the encode wrapper's switch) and the matte's brightness (`shade`); the
+  still menu, the lists and the titles in 21 languages with the camera's own menu code.

@@ -45,16 +45,18 @@
  *    otherwise lets the camera write its own two blocks: a GR III header that differs costs the
  *    gain map, not the photo. GR III's header layout has not been seen on a GR III JPEG.
  *
- * On / Off: `offBit` (later, the menu's settings byte) is the one place: the wrapper reads that
- * byte after Execute and skips the module when the bit is set (0 = On, as GR IV's 0x10A bit 0, so
- * that settings that never had the byte mean On). Off, no gain map is kept and the writer writes
- * the camera's two blocks. Without `offBit` the gain map is always on.
+ * On / Off: `offBit`, the still menu's HDR line (menu-lines.ts gr3xHdrLine: bit 0 of settings byte 0x905), is
+ * the one place: the wrapper reads that byte of the user-settings record after Execute and skips the module
+ * when the bit is set (0 = On, as GR IV's 0x10A bit 0, so that settings that never had the byte mean On; no
+ * record yet: On). Off, no gain map is kept and the writer writes the camera's two blocks. Without `offBit`
+ * the gain map is always on.
  */
 import { wordsToBytes } from '../aspect/arm';
 import { HDR_CTX_MAGIC, ZIGZAG, hdrTables } from '../gr4v120/aspect/hdrgain';
 import { HDRGAIN_CODE, HDRGAIN_CODE_LENGTH } from '../gr4v120/aspect/hdrgain-code';
 import { FirmwareError } from '../types';
 import { GR3X_JPEG_EXECUTE } from './jpeg-stage';
+import { GR3X_SETTINGS_RECORD_POINTER } from './menu-lines';
 import { adr } from './target';
 
 /** JpegEncodeMacroProcess's vtable slot 10: the only pointer to Execute. */
@@ -82,7 +84,7 @@ export interface Gr3xHdrProgram {
   word(address: number): number;
 }
 export interface Gr3xHdrOptions {
-  /** The menu's switch: a settings byte and the bit that means Off. Absent: always on. */
+  /** The menu's switch: a byte of the user-settings record (*0x55063F34, menu-lines.ts) and the bit that means Off. Absent: always on. */
   offBit?: { byte: number; bit: number };
 }
 
@@ -108,7 +110,7 @@ export function installGr3xHdrGainMap(p: Gr3xHdrProgram, o: Gr3xHdrOptions = {})
   // Execute's entry: the camera's first word or a branch (the picture modules' chain).
   const entry = p.word(GR3X_JPEG_EXECUTE);
   if (entry !== 0xe1a0c00d && entry >>> 24 !== 0xea) fail('Execute\'s entry');
-  if (o.offBit && !(o.offBit.bit >= 0 && o.offBit.bit < 8)) throw new FirmwareError('internal', 'IIIx HDR gain map: switch bit');
+  if (o.offBit && !(o.offBit.bit >= 0 && o.offBit.bit < 8 && o.offBit.byte >= 0 && o.offBit.byte < 0xb28)) throw new FirmwareError('internal', 'IIIx HDR gain map: switch bit');
 
   const raw = Uint8Array.from(atob(HDRGAIN_CODE), c => c.charCodeAt(0));
   if (raw.length !== HDRGAIN_CODE_LENGTH || raw.length % 4) throw new FirmwareError('internal', 'IIIx HDR gain map: module length');
@@ -123,7 +125,8 @@ export function installGr3xHdrGainMap(p: Gr3xHdrProgram, o: Gr3xHdrOptions = {})
   ]));
   const module = p.append(raw);
   // The switch, when there is one: the only place that reads it.
-  const off = o.offBit ? `${addr('r2', o.offBit.byte)}ldrb r2,[r2];tst r2,#${1 << o.offBit.bit};bne off;` : '';
+  // The record pointer is 0 until the settings are loaded: then On.
+  const off = o.offBit ? `${addr('r2', GR3X_SETTINGS_RECORD_POINTER)}ldr r2,[r2];cmp r2,#0;beq on;ldrb r2,[r2,#${o.offBit.byte}];tst r2,#${1 << o.offBit.bit};bne off;on:` : '';
   // Execute (r0 = process, r1 = message, configuration [r1+8]), then the module. r0 (Execute's
   // result) is given back; r1 too (as GR IV's wrapper), r2, r3, ip are scratch.
   const wrap = p.code(`push {r0,r1,r4,lr};bl #${GR3X_JPEG_EXECUTE};str r0,[sp];${off}

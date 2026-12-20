@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Emulator checks of the GR III / IIIx matte live view (core/src/fw/gr3x/matte.ts). Development tool.
 
-    python3 tools/gr3extras/matte_check.py RELEASE OFFICIAL.rtos BUILT.rtos PLAIN.rtos RATIOS [--tone dark|light] [--other-lines]
+    python3 tools/gr3extras/matte_check.py RELEASE OFFICIAL.rtos BUILT.rtos PLAIN.rtos RATIOS [--tone dark|light] [--other-lines] [--menu]
 
 RELEASE is 2.10, 2.20 or 2.21 (GR IIIx 1.60 / 1.70 / 1.71 are the same programs). BUILT is a build with
 the matte, PLAIN the same build without it (same ratios, same other additions); RATIOS the added ratios
 in menu order, comma-separated (identities 4, 5, ...), e.g. 16:9,4:3,2.39:1,65:24. --tone is the tone
 BUILT was made with. --other-lines when BUILT also has custom grid lines (grid.ts): the lines and the
-diagonals are then only checked to lie in the window (and to run corner to corner of it).
+diagonals are then only checked to lie in the window (and to run corner to corner of it). --menu when BUILT
+has the brightness line (shadeMenu): Draw (3.) is then checked for each value of its field (settings byte
+0x906 bits 0-1 of the record *0x55063F34: 0 black at 50 %, 1 black, 2 grey at 25 %, 3 no bands) and with no
+record (50 %), and built vs plain may also differ by the still menu's hooks (the line itself: switches_check.py).
 
 Addresses: 2.10's, mapped through tools/port/gr3-p2-map.json / gr3-p3-map.json; the few that the maps
 do not list are found from a mapped neighbour, with the code compared to 2.10's instruction by instruction.
@@ -167,6 +170,10 @@ CANVAS_FILL = 0x11223344
 MARK, FRAME_OFF, DRAWN_OFF, DRAWN_FLAG, ASPECT_BYTE = 0xf6, 0x30, 0x44, 0x40, 0x4c2
 A = {}
 MOVIE = 0
+# --menu: the brightness field the next Draw sees (None: the record pointer left as it is, 'none': pointer 0).
+SHADE_FIELD = None
+SHADE_BYTE = 0x906
+SHADE_COLOURS = (16, 1, 19, 0)   # menu-lines.ts GR3X_SHADE_COLOURS
 
 
 class Emu:
@@ -369,9 +376,12 @@ def static(new, old, plain):
         x, y = struct.unpack_from('<I', plain.R, i)[0], struct.unpack_from('<I', new.R, i)[0]
         if x >> 25 & 7 == 5 and y >> 25 & 7 == 5 and x >> 24 == y >> 24:
             return min(plain.bl_target(BASE + i), new.bl_target(BASE + i)) >= BASE + len(old.R)
+        # --menu: the list table's movw / movt pairs (datestamp.ts, a longer copy at another place)
+        if 'menuhooks' in A and x & 0x0ff00000 in (0x03000000, 0x03400000) and x & 0xfff0f000 == y & 0xfff0f000:
+            return True
         return BASE + len(old.R) <= x < BASE + 0x4000000 and BASE + len(old.R) <= y < BASE + 0x4000000
     diff = {BASE + i for i in range(0, len(old.R), 4) if plain.R[i:i + 4] != new.R[i:i + 4] and not moved(i)}
-    extra = sorted(diff - words)
+    extra = sorted(diff - words - set(A.get('menuhooks', ())))
     check(not extra, 'built vs plain: other words differ: ' + ', '.join(hex(x) for x in extra[:12]))
     check(words <= {BASE + i for i in range(0, len(old.R), 4) if old.R[i:i + 4] != new.R[i:i + 4]}, 'a matte word is official')
     print('static: live-mode calls patched (officially the capture aspect getter); constructor clears +0xF4..+0xF7 with a zero register; '
@@ -449,6 +459,9 @@ def draw(img, ram, aspect, mark, width, height, userdata=True, frame=(0, 0, 720,
     e.w32(VIEW + 0xec, CHILD[0])
     e.w32(VIEW + 0xf0, CHILD[1])
     e.w8(USERDATA + ASPECT_BYTE, aspect)
+    if SHADE_FIELD is not None:
+        e.w32(A['record'], 0 if SHADE_FIELD == 'none' else USERDATA)
+        e.w8(USERDATA + SHADE_BYTE, 0 if SHADE_FIELD == 'none' else 0xa4 | SHADE_FIELD)   # other bits of the byte set
     e.w8(VIEW + MARK, mark)
     e.w8(VIEW + 0x9e, visible)
     e.w8(VIEW + 0xf4, style)
@@ -651,6 +664,7 @@ def main():
     opts = sys.argv[1:]
     tone = opts[opts.index('--tone') + 1] if '--tone' in opts else 'dark'
     other_lines = '--other-lines' in opts
+    menu = '--menu' in opts
     args = [a for a in opts if not a.startswith('--') and a not in ('dark', 'light')]
     rel, offp, newp, plainp, ratios = args[:5]
     old, new, plain = Image(offp, rel), Image(newp, rel), Image(plainp, rel)
@@ -664,7 +678,12 @@ def main():
              ctorclear=m(0x5339c01c), tail=m(0x53177538), setvisible=m(0x533ad3c0), fillfactory=m(0x5320804c), fillget=m(0x532081ec),
              diag1=m(0x5339c2d8), diag2=m(0x5339c318), setpoints=m(0x53392384), setcolour=m(0x533924dc), line=m(0x5339c0b0),
              flagobj=m(0x53654150), flag=m(0x53654220), singleton=m(0x536659ac), preview=m(0x5366632c),
-             afrect=m(0x532afbb4), ensure=m(0x5320ad88))
+             afrect=m(0x532afbb4), ensure=m(0x5320ad88), record=m(0x55063f34))
+    if menu:
+        # the still menu's hooks (menu-lines.ts / datestamp.ts): builder, the list's factory, SetCurrentMenu, key map; wide layout;
+        # the text readers' bound (2.21: the immediate of a compare, adj.ts textBounds), which the line's texts move
+        A['menuhooks'] = [m(x) for x in (0x5319a778, 0x5316f3b8, 0x531b9640, 0x53221a4c, 0x5316fcec, 0x5319a950, 0x5319a970, 0x5319a97c,
+                                         0x53198b54, 0x53198b60, 0x53199bc8, 0x53198d6c, 0x533966d4, 0x533970ec)]
     A['livefn'] = ad.near(0x53669424, 0x53669440)
     A['secfn'] = ad.near(0x53437170, 0x534371c4, 40)
     A['ctor'] = ad.near(0x5339bfb8, 0x5339c01c, 26)
@@ -704,7 +723,17 @@ def main():
         check(regs == oregs, f'UpdateViewGrid grid={grid} aspect={aspect}: registers {regs} vs official {oregs}')
         n += 1
     print(f'UpdateViewGrid: {n} cases; SetVisible as official unless an added ratio is selected, then (view, 1); mark 1 | 2 * grid on')
-    draw_checks(new, old, old, ids, shade, other_lines)
+    if menu:
+        global SHADE_FIELD
+        for field in ('none', 0, 1, 2, 3):
+            SHADE_FIELD = field
+            c = SHADE_COLOURS[0 if field == 'none' else field]
+            want = old.u32(A['palette'] + c * 4) if c else CANVAS_FILL
+            print(f'brightness field {field}: colour {c} = {want:#010x}' + (' (no bands)' if not c else ''))
+            draw_checks(new, old, old, ids, want, other_lines)
+        SHADE_FIELD = None
+    else:
+        draw_checks(new, old, old, ids, shade, other_lines)
     for k, r in names.items():
         w, h, left, top, _ = expected_window(ids[k], 720, 480)
         print(f'  {r}: on 720x480 the window is {w}x{h}+{left}+{top}')

@@ -55,6 +55,10 @@
   "new": "0x532240dc",
   "reason": "aligned in 2.21 (aligned); +-8 words equal up to relocation except at [1, 6] (neighbouring code Ricoh changed; checked side by side)"
  },
+ "0x53229e50": {
+  "new": "0x5322c4c4",
+  "reason": "ShutDownPreparationState handler of the shutdown model (lamp.ts, Constant Light off at shutdown): the only function that loads the string \"ShutDownPreparationState:APP[%s] BE[%s] FE[%s] HT[%s]\" (2.20 0x53b20c0c, movw lr at 0x53229ee4; 2.21 0x53b2596c, movw lr at 0x5322c558); its first 64 bytes are the same words in both"
+ },
  "0x5327a0dc": {
   "new": "0x5327c78c",
   "reason": "aligned in 2.21 (aligned); +-8 words equal up to relocation"
