@@ -22,7 +22,7 @@ describe('GR III / IIIx extras of the looks', () => {
   it('the colour looks are the camera\'s looks without kinds 10 and 15, and their settings bytes are free ones', () => {
     expect([...GR3X_HALATION_ALL_LOOKS]).toEqual([11, 12, 17, 18, 19, 21, 22]);
     expect(GR3X_HALATION_ALL_LOOKS.map((l) => GR3X_HALATION_ALL_COLUMNS[l])).toEqual([0, 1, 7, 8, 9, 11, 6]);
-    expect(GR3X_HALATION_ALL_LOOKS.some((l) => (GR3X_GRAIN_LOOKS as readonly number[]).includes(l) || l === 20)).toBe(false);
+    expect((GR3X_HALATION_ALL_LOOKS as readonly number[]).some((l) => (GR3X_GRAIN_LOOKS as readonly number[]).includes(l) || l === 20)).toBe(false);
     const bytes = [GR3X_SETTING_BITS.halationAll0, GR3X_SETTING_BITS.halationAll1, GR3X_SETTING_BITS.halationAll2].map((b) => b.byte);
     expect(bytes).toEqual([0x9b2, 0x9b3, 0x9c2]);
     for (const b of bytes) expect((GR3X_FREE_SETTING_BYTES as readonly number[]).includes(b)).toBe(true);
