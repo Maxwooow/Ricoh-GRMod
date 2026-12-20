@@ -77,6 +77,7 @@ export interface Gr3xMovieExposureProgram {
 }
 
 const NOP = 0xe1a00000;
+const MOV_R2_0 = 0xe3a02000;
 
 /** Exposure mode from the user record (UserDataModel*; r5 keeps it). */
 const EXPOSURE_MODE = adr(0x5327128c);
@@ -95,6 +96,37 @@ const SV_AUTO_NOW = adr(0x53549a68);
 const IS_MOVIE = adr(0x53549958);
 /** Capture settings' exposure mode (the getter, r0 = the capture settings). */
 const CAPTURE_MODE = adr(0x5354999c);
+
+/** (4) The items' "exists" bytes, movie row, items 29..32 (one word); positions, four layouts. */
+const MOVIE_ITEMS_29 = adr(0x53b30b94);
+const POSITIONS = adr(0x53b2fc5c);
+const LAYOUT = 0x178;
+const EXPOSURE_ITEMS = [{ item: 30, x: 40 }, { item: 31, x: 180 }, { item: 32, x: 310 }] as const;
+const LAYOUT_Y = [440, 440, 680, 680] as const;
+
+/** (5) `beq <return>` after `bl STILL_MOVIE; cmp r0,#1` in the ISO button's function. */
+const ISO_BUTTON = adr(0x53298a08);
+const STILL_MOVIE = adr(0x53243e40);
+/** (6) Front dial: `bne <return>` after `bl STILL_MOVIE; cmp r0,#0`; the switch then reloads the capture settings from fp-0x44. */
+const FRONT_DIAL = adr(0x532952cc);
+const FRONT_RETURN = adr(0x53295194);
+/** (6) Rear dial: `bne <return>` after `bl RECORD_MOVIE; cmp r0,#0`. */
+const REAR_DIAL = adr(0x53295e84);
+/** (6) Lever: `beq <switch on the mode>` after `bl RECORD_MOVIE; cmp r0,#0` (movie: exposure compensation). */
+const LEVER = adr(0x532958b4);
+const RECORD_MOVIE = adr(0x5326c1b4);
+
+/** (7) [place, the word there, the call's distance, b or bl, the text function]. */
+const TEXT_TV = adr(0x532aacc4), TEXT_AV = adr(0x532ab0dc), ICON_ISO = adr(0x532ab350), TEXT_ISO = adr(0x532ab430);
+const MOVIE_ARGUMENTS: readonly { at: number; word: number; call: number; link: boolean; to: number; what: string }[] = [
+  { at: adr(0x532aae70), word: 0xe1a02005, call: 0x0c, link: false, to: TEXT_TV, what: 'shutter speed text' },
+  { at: adr(0x53173a94), word: 0xe5d32940, call: 0x0c, link: true, to: TEXT_AV, what: 'aperture text, shooting screen' },
+  { at: adr(0x531a2240), word: 0xe1a02000, call: 0x10, link: true, to: TEXT_AV, what: 'aperture text, exposure setting' },
+  { at: adr(0x53173c64), word: 0xe5d32940, call: 0x04, link: true, to: ICON_ISO, what: 'ISO icon, shooting screen' },
+  { at: adr(0x532ab418), word: 0xe1a02000, call: 0x14, link: false, to: ICON_ISO, what: 'ISO icon, exposure setting' },
+  { at: adr(0x53173ccc), word: 0xe5dc2940, call: 0x18, link: true, to: TEXT_ISO, what: 'ISO text, shooting screen' },
+  { at: adr(0x532ab544), word: 0xe1a02006, call: 0x08, link: true, to: TEXT_ISO, what: 'ISO text, exposure setting' },
+];
 
 const fail = (m: string): never => { throw new FirmwareError('unexpected-layout', `IIIx movie exposure: ${m}`); };
 
@@ -146,5 +178,54 @@ export function installGr3xMovieExposure(p: Gr3xMovieExposureProgram): Record<st
     `mov r0,r4;pop {r4,lr};b #${SV_AUTO_NOW}`);
   p.patch(BULB_STEP, bl(BULB_STEP, SV_AUTO_NOW), bl(BULB_STEP, noBulb), 'movie exposure: the shutter speed stops at the slowest in M');
 
-  return { movieExposureMode: exit, movieExposureBulb: noBulb };
+  // (4) The movie row: items 29..32 were 0; 30..32 now exist. The still row is left as it is.
+  expect(MOVIE_ITEMS_29 - 0x30, 0x01010101, 'screen items: still row 28..31');
+  expect(MOVIE_ITEMS_29 + 4, 0x01000101, 'screen items: movie row 33..36');
+  p.patch(MOVIE_ITEMS_29, 0x00000000, 0x01010100, 'movie exposure: shutter speed, aperture and ISO on the movie screen');
+  for (const { item, x } of EXPOSURE_ITEMS) {
+    for (const layout of [0, 1, 2, 3]) {
+      const at = POSITIONS + layout * LAYOUT + item * 8;
+      if (layout % 2 === 0) { expect(at, x, `position of item ${item}`); expect(at + 4, LAYOUT_Y[layout], `position of item ${item}`); continue; }
+      p.patch(at, 0, x, 'movie exposure: position on the movie screen');
+      p.patch(at + 4, 0, LAYOUT_Y[layout], 'movie exposure: position on the movie screen');
+    }
+  }
+
+  // (5) bl STILL_MOVIE; cmp r0,#1; beq return; ...; mov r1,#0x45
+  expect(ISO_BUTTON - 8, bl(ISO_BUTTON - 8, STILL_MOVIE), 'ISO button: still / movie');
+  expect(ISO_BUTTON - 4, 0xe3500001, 'ISO button: cmp r0, #1');
+  expect(ISO_BUTTON + 0x14, 0xe3a01045, 'ISO button: command 0x45');
+  p.patch(ISO_BUTTON, 0x0affffdf, NOP, 'movie exposure: the ISO button also for a movie');
+
+  // (6) Front dial: bl STILL_MOVIE; cmp r0,#0; bne return; ldr r0,[fp,#-0x44]; bl CAPTURE_MODE; cmp r0,#8
+  expect(FRONT_DIAL - 8, bl(FRONT_DIAL - 8, STILL_MOVIE), 'front dial: still / movie');
+  expect(FRONT_DIAL - 4, 0xe3500000, 'front dial: cmp r0, #0');
+  expect(FRONT_DIAL + 4, 0xe51b0044, 'front dial: the capture settings');
+  expect(FRONT_DIAL + 8, bl(FRONT_DIAL + 8, CAPTURE_MODE), 'front dial: the exposure mode');
+  expect(FRONT_DIAL + 0xc, 0xe3500008, 'front dial: cmp r0, #8');
+  // A movie: P returns as before, the other modes go on to the still's switch (which reads the mode again).
+  const front = p.code(`ldr r0,[fp,#-0x44];bl #${CAPTURE_MODE};cmp r0,#0;beq #${FRONT_RETURN};b #${FRONT_DIAL + 4}`);
+  p.patch(FRONT_DIAL, branchWord(FRONT_DIAL, FRONT_RETURN, 1), branchWord(FRONT_DIAL, front, 1), 'movie exposure: the front dial in Tv, Av and M also for a movie');
+  // Rear dial: bl RECORD_MOVIE; cmp r0,#0; bne return
+  expect(REAR_DIAL - 8, bl(REAR_DIAL - 8, RECORD_MOVIE), 'rear dial: still / movie');
+  expect(REAR_DIAL - 4, 0xe3500000, 'rear dial: cmp r0, #0');
+  p.patch(REAR_DIAL, 0x1affffdc, NOP, 'movie exposure: the rear dial also for a movie');
+  // Lever: bl RECORD_MOVIE; cmp r0,#0; beq switch (else exposure compensation)
+  expect(LEVER - 8, bl(LEVER - 8, RECORD_MOVIE), 'lever: still / movie');
+  expect(LEVER - 4, 0xe3500000, 'lever: cmp r0, #0');
+  expect(LEVER + 0x48, bl(LEVER + 0x48, CAPTURE_MODE), 'lever: the exposure mode');
+  p.patch(LEVER, 0x0a00000e, 0xea00000e, 'movie exposure: the lever also for a movie');
+
+  // (7) The texts' functions test their "movie" argument first.
+  expect(TEXT_TV + 0x20, 0xe1a05002, 'Tv text: mov r5, r2');
+  expect(TEXT_TV + 0x40, 0xe3550000, 'Tv text: cmp r5, #0');
+  expect(TEXT_AV, 0xe3520000, 'Av text: cmp r2, #0');
+  expect(ICON_ISO + 8, 0xe1a04002, 'ISO icon: mov r4, r2');
+  expect(ICON_ISO + 0x1c, 0xe3540000, 'ISO icon: cmp r4, #0');
+  expect(TEXT_ISO + 4, 0xe3520000, 'ISO text: cmp r2, #0');
+  for (const { at, word, call, link, to, what } of MOVIE_ARGUMENTS) {
+    expect(at + call, branchWord(at + call, to, 14, link), `${what}: the call`);
+    p.patch(at, word, MOV_R2_0, `movie exposure: ${what}`);
+  }
+  return { movieExposureMode: exit, movieExposureBulb: noBulb, movieExposureFrontDial: front };
 }

@@ -20,3 +20,6 @@ them up in the generated address tables, so they are not part of the generated p
   Screen pictures and films it is also run on.
 - `settings_survey.py`: the free bytes of the user-settings record (menu-lines.ts, GR3X_FREE_SETTING_BYTES), from the
   camera's own merge and Save-to-U code run in the emulator, in all three releases.
+- `movieexp_check.py`: exposure modes for movies (movieexp.ts): the camera's exposure-mode function, ISO-auto choices and
+  capture-settings rule, the Tv step's bulb decision, the three dial handlers and the ISO button (queued events), the
+  shooting screen's layout, the texts' "movie" argument, and the auto exposure's AeSwitchDial for a movie.
