@@ -85,7 +85,9 @@ export interface Gr3xJpegOptions {
    * the camera through the stash word (look 64 + k as 32 + k, strength at bits 8..15, white bit 17).
    * `scatter` (extra halationSwitch on, halation-switch.ts): GR Mod 0.9's module and its `struct
    * scatter` at context word 9 (white's Weak / Medium the diffusion filter, Strong the lower glow). */
-  halation7?: { light: readonly HalationLight[]; scatter?: boolean };
+  halation7?: { light: readonly HalationLight[]; scatter?: boolean;
+    /** Extra halationAll (halation-all.ts): the camera's looks (stash look 11..22) with halation, after the films' entries. */
+    factory?: readonly { style: number; light: HalationLight }[] };
   diagnostics?: boolean;
   /** The date imprint's stub, already at Execute's entry: the chain ends there instead (halation
    * first, then the date, as on GR IV). */
@@ -141,18 +143,23 @@ export function installGr3xJpegStage(p: Gr3xJpegProgram, o: Gr3xJpegOptions) {
     tail = `b #${stub};`; first = stub;
   }
   if (o.halation7) {
-    const { light } = o.halation7;
+    const { light } = o.halation7, factory = o.halation7.factory ?? [];
+    if (factory.some(f => !(f.style >= 11 && f.style <= 22) || !(f.light.table instanceof Uint16Array) || f.light.table.length !== 256) || new Set(factory.map(f => f.style)).size !== factory.length)
+      throw new FirmwareError('internal', 'IIIx halation: the camera\'s looks');
     if (light.length < 1 || light.length > 20 || light.some(l => !(l.table instanceof Uint16Array) || l.table.length !== 256 || l.table.some(v => v > 16384)))
       throw new FirmwareError('internal', 'IIIx halation: light of the films');
     // As GR IV 0.8.2's installHalationModule: red's three tables, then the white glow's one; an
     // entry per film {gains of Weak / Medium / Strong, 0, light[256]}; the look map after the magic.
     const lut = p.append(new Uint8Array([...halationLut('red'), ...halationLut('white').subarray(0, LUT_N)]));
-    const entries = p.append(new Uint8Array(light.flatMap(l => [...u16le([...halationGains(), 0]), ...u16le(Array.from(l.table))])));
+    const all = [...light, ...factory.map(f => f.light)];
+    const entries = p.append(new Uint8Array(all.flatMap(l => [...u16le([...halationGains(), 0]), ...u16le(Array.from(l.table))])));
     const map = new Uint8Array(64);
     light.forEach((_, k) => { map[GR3X_HALATION_FILM_STYLE + k] = k + 1; });
-    const scatter = o.halation7.scatter ? appendGr3xHalationScatter(p.append, light) : 0;
+    factory.forEach((f, j) => { map[f.style] = light.length + j + 1; });
+    if (factory.length && !o.halation7.scatter) throw new FirmwareError('internal', 'IIIx halation: the camera\'s looks need the 0.9 module');
+    const scatter = o.halation7.scatter ? appendGr3xHalationScatter(p.append, all) : 0;
     const ctx = p.append(new Uint8Array([
-      ...u32le([CACHE, CACHE_FLUSH_FOR_READ, CACHE_CLEAN, HEAP_ALLOC, HEAP_FREE, GR3X_HALATION_STASH, lut, entries, light.length, scatter]),
+      ...u32le([CACHE, CACHE_FLUSH_FOR_READ, CACHE_CLEAN, HEAP_ALLOC, HEAP_FREE, GR3X_HALATION_STASH, lut, entries, all.length, scatter]),
       ...paramBytes(), ...u32le([HALATION_MAGIC_R7]), ...map,
     ]));
     const module = p.append(scatter ? gr3xHalationModule09() : halationModule());

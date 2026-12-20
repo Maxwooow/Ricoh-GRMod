@@ -4,7 +4,7 @@
  * as GR IV's `halationAll` (../gr4v120/aspect/halation-all.ts, build.ts) as far as GR III's films
  * allow. GR IV's switch gives every look, the camera's own and the added ones, the Halation row and
  * the JPEG step's halation; off, no look has any. GR III's looks with halation are its films only
- * (the camera's own looks stay without: out of scope, see the image-pipeline study, section 6), so:
+ * (the camera's own looks stay without; extra `halationAll`, halation-all.ts, adds its colour looks), so:
  *
  *  - absent: the films of round 10 as they are (every film has the Halation and Colour rows,
  *    halation-rows.ts, and the 0.8.2 module, white the 0.8.2 glow at every level), byte for byte;

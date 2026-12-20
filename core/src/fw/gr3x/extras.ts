@@ -30,6 +30,8 @@ export interface Gr3xExtras {
   halationSwitch?: boolean;
   /** Soft focus (ADJ, needs `adjSoftFocus`) also a line of the still menu (menu-lines.ts). */
   softFocusMenu?: true;
+  /** Halation for the camera's colour looks too (halation-all.ts): needs films; the films' switch on (0.9 halation). */
+  halationAll?: true;
   /** GR Mod's film grain in place of the camera's Grain Effect (grain.ts): the black-and-white looks' Grain Effect row. */
   filmGrain?: true;
 }
@@ -39,7 +41,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (x === undefined || x === null) return undefined;
   if (typeof x !== 'object') throw new FirmwareError('bad-edit', 'IIIx extras');
   const e = x as Record<string, unknown>, out: Gr3xExtras = {};
-  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'filmGrain') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
+  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'filmGrain' && k !== 'halationAll') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
   if (e.customGrid !== undefined) {
     if (!validCustomGrid(e.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');
     if (!isCameraGrid(e.customGrid)) out.customGrid = { g3: [...e.customGrid.g3], g4: [...e.customGrid.g4] };
@@ -64,5 +66,8 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (e.softFocusMenu === true) out.softFocusMenu = true;
   if (e.filmGrain !== undefined && typeof e.filmGrain !== 'boolean') throw new FirmwareError('bad-edit', 'filmGrain must be boolean');
   if (e.filmGrain === true) out.filmGrain = true;
+  if (e.halationAll !== undefined && typeof e.halationAll !== 'boolean') throw new FirmwareError('bad-edit', 'halationAll must be boolean');
+  if (e.halationAll === true && e.halationSwitch === false) throw new FirmwareError('bad-edit', 'halationAll needs the films\' halation (halationSwitch not false)');
+  if (e.halationAll === true) out.halationAll = true;
   return Object.keys(out).length ? out : undefined;
 }
