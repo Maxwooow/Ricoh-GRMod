@@ -295,6 +295,7 @@ def run(L, fn, *args, byte=None):
     return v, after, other
 
 lists = {}
+e.mu.mem_write(SETTINGS, struct.pack('<I', REC))
 for k in sorted(want):
     L = LINES[k]; vals = VALUES[k]; n = len(vals); mask = (1 << L['bits']) - 1
     title, count_fn, draw_fn, set_fn, cur_fn = lists[k] = list_of(k)
@@ -423,7 +424,10 @@ if 'hdr' in want:
     # the wrapper calls Execute's entry (whatever is there), then the module: find the module by its first bl after Execute
     from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM
     md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
-    bls = [int(i.op_str[1:], 0) for i in md.disasm(IMG[o(IMG, wrap):o(IMG, wrap) + 0x80], wrap) if i.mnemonic == 'bl']
+    bls = []
+    for i in md.disasm(IMG[o(IMG, wrap):o(IMG, wrap) + 0x80], wrap):
+        if i.mnemonic == 'bl': bls.append(int(i.op_str[1:], 0))
+        if i.mnemonic == 'pop' and 'pc' in i.op_str: break
     check(bls[0] == EXECUTE and len(bls) == 2, f'hdr: wrapper calls {[hex(b) for b in bls]}')
     module = bls[1]
     for rec_ptr, byte, runs in ((REC, 0x00, True), (REC, 0x01, False), (REC, 0xfe, True), (REC, 0xff, False), (0, 0, True)):

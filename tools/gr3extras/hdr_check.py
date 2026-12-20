@@ -32,6 +32,13 @@ What runs is the camera's own code of each image, official and built, in Unicorn
      The other header form the module accepts (APP7 ending at the header's end, stream from DQT).
   6. Burst: more pictures than gain maps kept, a writer that pins one; every memory write of the
      module and the stubs lands on the stack, its heap blocks or its state word.
+  7. The still menu's switch (HDR, settings byte 0x905 bit 0, 0 = On; the line itself: switches_check.py):
+     with the bit set the module is not given the encoded picture (no OP_POST; the writer's stubs still ask it and get
+     the camera's two blocks) and the file is the official one byte for byte; with the bit
+     clear (other bits of the byte set) and with no settings record yet (pointer 0, as in 1..6) it runs.
+     With WITHOUT, the words of the official image that differ are the three slots and the still menu's
+     hooks (the builder's entry, the list's controller factory, SetCurrentMenu, key map; with the wide layout
+     the menu controller's hooks, see menu-lines.ts).
 """
 import io
 import json
@@ -56,12 +63,22 @@ BASE = 0x53000000
 # delete, the state word; RAM image (source, length). 2.20 / 2.21 from tools/port/addrmap.py.
 A = {
     '2.10': dict(execute=0x535047D4, cache=(0x536BBCC0, 0x536BBCAC), pvt=0x53C629E8, wvt=0x53D31258, write=0x535FC588, write2=0x535FC724, assrt=0x536B93D0, pause=0x536B0A74,
-                 pieces=0x55357EC4, alloc=0x536AF2A8, free=0x536AF2E4, state=0x55804394, ram=(0x5407B540, 0x3A080), stash=0x55804378),
+                 pieces=0x55357EC4, alloc=0x536AF2A8, free=0x536AF2E4, state=0x55804394, ram=(0x5407B540, 0x3A080), stash=0x55804378, settings=0x55063F34),
     '2.20': dict(execute=0x535048C4, cache=(0x536BBDB0, 0x536BBD9C), pvt=0x53C62328, wvt=0x53D30C38, write=0x535FC678, write2=0x535FC814, assrt=0x536B94C0, pause=0x536B0B64,
-                 pieces=0x55357EC4, alloc=0x536AF398, free=0x536AF3D4, state=0x55803C54, ram=(0x5407B640, 0x3A0C0), stash=0x55803C38),
+                 pieces=0x55357EC4, alloc=0x536AF398, free=0x536AF3D4, state=0x55803C54, ram=(0x5407B640, 0x3A0C0), stash=0x55803C38, settings=0x55063F34),
     '2.21': dict(execute=0x53507214, cache=(0x536BF338, 0x536BF324), pvt=0x53C6A838, wvt=0x53D39188, write=0x535FF0F0, write2=0x535FF28C, assrt=0x536BCA48, pause=0x536B404C,
-                 pieces=0x55358194, alloc=0x536B2880, free=0x536B28BC, state=0x55803F14, ram=(0x54084640, 0x3A300), stash=0x55803EF8),
+                 pieces=0x55358194, alloc=0x536B2880, free=0x536B28BC, state=0x55803F14, ram=(0x54084640, 0x3A300), stash=0x55803EF8, settings=0x55064204),
 }
+# The still menu's hooks (menu-lines.ts / datestamp.ts: the builder's entry, the list's controller factory, SetCurrentMenu
+# and key map; the wide layout's allocation, builder, OK, drawing, rows).
+MENU_HOOKS = {'2.10': (0x5319A778, 0x5316F3B8, 0x531B9640, 0x53221A4C, 0x5316FCEC, 0x5319A950, 0x5319A970, 0x5319A97C, 0x53198B54, 0x53198B60, 0x53199BC8, 0x53198D6C)}
+def _menu_hooks(table):
+    import re
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', table)).read()
+    m = {int(x, 16): int(y, 16) for x, y in re.findall(r'\[(0x[0-9a-f]+), (0x[0-9a-f]+)\]', src)}
+    return tuple(m[x] for x in MENU_HOOKS['2.10'])
+MENU_HOOKS['2.20'] = _menu_hooks('core/src/fw/gr3x170/addresses.ts')
+MENU_HOOKS['2.21'] = _menu_hooks('core/src/fw/gr3x171/addresses.ts')
 FLUSH = 0x53000930
 SLOT_EXECUTE = 10
 
@@ -483,8 +500,11 @@ def main():
                 return True
             return BASE + len(off) <= min(x, y) and max(x, y) < 0x55000000
         only = [BASE + i for i in range(0, len(off), 4) if base[i:i + 4] != img[i:i + 4] and not moved(i)]
-        check(sorted(only) == sorted(slots), f'against the build without: {[hex(x) for x in only]}')
-        print('against the build without the gain map: only the three slot words differ inside the official image')
+        # the still menu's HDR line (menu-lines.ts): the menu builder's entry; the wide layout's hooks when it is in use
+        menu = set(MENU_HOOKS[rel])
+        check(set(slots) <= set(only) and set(only) - set(slots) <= menu, f'against the build without: {[hex(x) for x in only]}')
+        print('against the build without the gain map: inside the official image only the three slot words and the still menu\'s hooks differ'
+              f' ({len(set(only) - set(slots))} menu words)')
 
     # ---- the context and tables in the built image (GR IV's, the state word GR III's)
     magic = img.find(struct.pack('<I', 0x31524448), len(off))
@@ -624,6 +644,22 @@ def main():
     run_execute(m2, yy, s5, stream_at=STREAM2)
     check(m2.r32(a['state']) == 0 and write_file(m2, h5, s5, stream_at=STREAM2) == h5 + s5, 'no memory at all: not the official file')
     print('burst, pins, memory, writes ok')
+
+    # ---- 7. the still menu's switch: settings byte 0x905 bit 0 (1 = Off), read through the record pointer
+    REC = DATA + 0x80000
+    def switched(byte, record=True):
+        m = machine(img)
+        r = bytearray(0xB28); r[0x905] = byte
+        m.uc.mem_write(REC, bytes(r)); m.w32(a['settings'], REC if record else 0)
+        run_execute(m, y, stream)
+        return m.events, write_file(m, header, stream)
+    for byte, record, on in ((0x01, True, False), (0xFF, True, False), (0x00, True, True), (0xFE, True, True), (0x01, False, True)):
+        ev, f = switched(byte, record)
+        if on:
+            check(ev[:2] == ['body', 'module:1'] and (f == data if film is None else len(f) > len(camera) + 1000), f'switch: byte {byte:#x} record {record}: the gain map ({ev})')
+        else:
+            check(ev[0] == 'body' and 'module:1' not in ev and f == camera, f'switch: byte {byte:#x}: Off, the official file ({ev})')
+    print('switch: bit 0 of 0x905 set -> no gain map (the official file); clear, or no record -> the gain map')
 
     if big:
         w, h = 6000, 4000

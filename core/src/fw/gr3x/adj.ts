@@ -33,7 +33,7 @@ import { installGr3xShadowLearn } from './shadowml';
 import { installGr3xMatte } from './matte';
 import { installGr3xHdrGainMap } from './hdrgain';
 import { GR3X_LAMP_LINE_ID, installGr3xLamp } from './lamp';
-import { GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
+import { GR3X_SETTING_BITS, GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
 import { GR3X_SNAP_FEET, GR3X_SNAP_METRES, GR3X_SNAP_TEXT_IDS, GR3X_UNIT_ICON_H, GR3X_UNIT_ICON_W, GR3X_UNIT_LABELS, gr3xUnitLabelPixels, installGr3xScaleFeet } from './units';
 import { installGr3xGuardR10 } from './guard';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
@@ -449,8 +449,8 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const matteEntries: Record<string, number> = extras?.ratioShade ? installGr3xMatte({ code, patch, word }, liveEntries.liveLookup, liveEntries.liveScale, extras.ratioShadeTone ?? 'dark') : {};
   const gridEntries = extras?.customGrid ? installGr3xCustomGrid({ code, patch, word }, extras.customGrid, matteEntries.matteSetPoints) : {};
   const shadowEntries = extras?.shadowLearn ? installGr3xShadowLearn({ code, append, patch, word }) : {};
-  // The HDR gain map: always on (the menu's switch, when there is one, goes in as `offBit`).
-  const hdrEntries = extras?.hdrGainMap ? installGr3xHdrGainMap({ code, append, patch, word }) : {};
+  // The HDR gain map, switched by its line of the still menu (menu-lines.ts gr3xHdrLine).
+  const hdrEntries = extras?.hdrGainMap ? installGr3xHdrGainMap({ code, append, patch, word }, { offBit: { byte: GR3X_SETTING_BITS.hdrGainMap.byte, bit: GR3X_SETTING_BITS.hdrGainMap.shift } }) : {};
   // Constant Light: the lamp's hooks; its menu line goes on to the lamp's `set`.
   const lampEntries = extras?.constantLight ? installGr3xLamp({ code, patch, word }) : {};
   const menuLinesHooked = lines.map(l => l.id === GR3X_LAMP_LINE_ID ? { ...l, afterSet: lampEntries.lampSet } : l);

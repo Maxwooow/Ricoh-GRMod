@@ -23,7 +23,7 @@ export interface Gr3xExtras {
   ratioShade?: true;
   /** Its tone, chosen when the firmware is built; 'dark' (black at 50 %, the default) is left out. */
   ratioShadeTone?: 'light';
-  /** An HDR gain map in every JPEG (hdrgain.ts); always on until the menu has a switch for it. */
+  /** An HDR gain map in every JPEG (hdrgain.ts), switched by a line of the still menu (HDR, after Color Space; On by default). */
   hdrGainMap?: true;
   /** Halation as one switch for the films (halation-switch.ts): true every film with GR Mod 0.9's
    * halation (white's diffusion filter), false none; absent: round 10's films as they are. */

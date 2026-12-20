@@ -98,6 +98,8 @@ export const GR3X_GRMOD_SETTING_BYTES = { softFocus: 0x9a1, dateImprint: 0x9a2 }
  */
 export const GR3X_SETTING_BITS: Readonly<Record<string, { byte: number; shift: number; bits: number }>> = {
   softFocus: { byte: 0x9a1, shift: 0, bits: 8 },
+  /** The HDR gain map's switch (hdrgain.ts): 0 On, 1 Off. */
+  hdrGainMap: { byte: 0x905, shift: 0, bits: 1 },
 };
 
 // ---------------------------------------------------------------------------------------------------
@@ -160,6 +162,15 @@ export function gr3xLampLine(): Gr3xMenuLine {
   return { ...gr3xOnOffLine({ id: GR3X_LAMP_LINE_ID, after: GR3X_STILL_LINES.afAssist, title: LAMP_NAMES, byte: 0, bit: 0 }), ram: GR3X_LAMP_WORD };
 }
 
+/** The HDR gain map's switch (GR IV's HDR line, datestamp-menu.ts): after Color Space, "HDR" in every language,
+ * On / Off of settings bit 0x905.0, 0 = On (as GR IV's 0x10A bit 0: a camera that never had the byte, and a U slot
+ * Save Settings to U cleared, mean On). hdrgain.ts reads the same bit. */
+export const GR3X_HDR_LINE_ID = 0x020001b5;
+export function gr3xHdrLine(): Gr3xMenuLine {
+  const b = GR3X_SETTING_BITS.hdrGainMap;
+  return gr3xOnOffLine({ id: GR3X_HDR_LINE_ID, after: GR3X_STILL_LINES.colorSpace, title: Array(21).fill('HDR') as string[], byte: b.byte, bit: b.shift, invert: true });
+}
+
 /** The lines the extras ask for, in the order they are built (the one place an addition registers its line). */
 export function gr3xExtraMenuLines(extras: Gr3xExtras | undefined, ctx: { softFocusText?: number }): Gr3xMenuLine[] {
   const lines: Gr3xMenuLine[] = [];
@@ -168,6 +179,7 @@ export function gr3xExtraMenuLines(extras: Gr3xExtras | undefined, ctx: { softFo
     lines.push(gr3xSoftFocusLine(ctx.softFocusText!));
   }
   if (extras?.constantLight) lines.push(gr3xLampLine());
+  if (extras?.hdrGainMap) lines.push(gr3xHdrLine());
   return lines;
 }
 
