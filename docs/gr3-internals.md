@@ -173,6 +173,23 @@ and 50, left is 11. DISP's number is not known yet.
 - **RAM gap.** Round 10 clears 0x55804374..0x558043c0 at every start. In it, 0x5580438c holds the look order's
   query (0 until the settings are loaded), and 0x55804390 holds the order screen's mode.
 
+## Exposure mode of a movie (2.10 addresses)
+
+- **The record.** CommonStillMovie is byte 0x44 of the user record (set in every record by 0x5327B7CC; the button
+  function ToggleStillMovie, 0x532261CC); StillExposureMode 0x142 (0 P, 1 Tv, 2 Av, 5 M; set by the mode dial's handler
+  0x532241A8 through 0x5327338C), StillBulbMode 0x144, StillSvAuto 0x148, StillSvAutoManual 0x14A. The names come from
+  the settings text interface (0x53346xxx / 0x53386xxx, a name compared, then a reporter with the getter).
+- **The exposure mode** handed to the capture settings (byte +0x74F of the capture-settings block at +0x6C4, getter
+  0x5354999C; the movie flag is +0x74E, 0x53549958) is worked out by 0x5327128C: P for a movie, else the dial's mode,
+  M with ISO auto 4, B 7, T 8. It reaches the capture settings by the record's push (0x532750F8, block byte 0x8B) and by
+  0x53273334. ISO auto (+0x753) is forced to 1 for a movie by the capture settings' rule 0x5355D750.
+- **The auto exposure** has a movie branch of its own: AeSwitchDial (0x5348DFB8) maps the modes 0, 1, 2, 4, 5 of a movie
+  to its dial; the program-line choice (0x53471D18..) gives Tv 0x12, Av 7, M with ISO auto 0x0B, M 0x0C (+0x50D).
+- **Dials** queue events (0x53200594), handled by the table at 0x53227850 (event - 0x34): 0x38 / 0x39 Tv, 0x3A / 0x3B Av,
+  0x3C / 0x3D ISO, 0x3E / 0x3F exposure compensation, 0x40 / 0x41 program shift, 0x45 ISO setting on / off.
+  Front dial 0x5329512C, rear dial 0x53295DA0, ± lever 0x532957CC.
+- `gr3x/movieexp.ts` (build option `movieExposure`) and `tools/gr3extras/movieexp_check.py`.
+
 ## Tools
 
 - `tools/gr3x/disasm.py`: reads A32 at given addresses.
