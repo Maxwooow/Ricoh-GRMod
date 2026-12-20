@@ -8723,6 +8723,8 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/datestamp.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "tools/gr3x170/datestamp8_probe.py",
     "tools/gr3x170/datestamp_probe.py",
@@ -10340,6 +10342,15 @@
     "tools/gr3x170/development_bounds_probe.py"
    ]
   },
+  "0x5367ae2c": {
+   "new": "0x5367e314",
+   "how": "aligned + refs 0x5367e314x2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts"
+   ]
+  },
   "0x5367c248": {
    "new": "0x5367f730",
    "how": "aligned + refs 0x5367f730x2",
@@ -10413,6 +10424,24 @@
    "ok": true,
    "files": [
     "tools/gr3x170/clarity_probe.py"
+   ]
+  },
+  "0x5368101c": {
+   "new": "0x53684504",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts"
+   ]
+  },
+  "0x5368113c": {
+   "new": "0x53684624",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts"
    ]
   },
   "0x536a2b20": {
@@ -10501,6 +10530,8 @@
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/films-r10.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/hdrgain.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "core/src/fw/gr3x170/look-layout.ts",
@@ -10524,6 +10555,8 @@
    "how": "aligned + refs 0x536b28bcx3484",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/hdrgain.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "tools/gr3x170/list_width_probe.py",
@@ -10665,6 +10698,8 @@
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/films-r10.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "core/src/fw/gr3x170/look-layout.ts",
     "core/src/fw/gr3x170/look-menu.ts",
@@ -10683,6 +10718,8 @@
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/films-r10.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "core/src/fw/gr3x170/look-layout.ts",
     "core/src/fw/gr3x170/look-menu.ts",
@@ -10701,6 +10738,8 @@
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/films-r10.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "core/src/fw/gr3x170/look-layout.ts",
     "core/src/fw/gr3x170/look-menu.ts",
@@ -10827,6 +10866,8 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/films-r10.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/image-control.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
     "core/src/fw/gr3x170/look-addresses.ts",
@@ -10841,7 +10882,27 @@
    "how": "aligned",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "tools/gr3x170/datestamp_probe.py"
+   ]
+  },
+  "0x536db7d8": {
+   "new": "0x536dfa40",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts"
+   ]
+  },
+  "0x536dba7c": {
+   "new": "0x536dfce4",
+   "how": "aligned + refs 0x536dfce4x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts"
    ]
   },
   "0x536dbd20": {
@@ -12648,6 +12709,8 @@
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/films-r10.ts",
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts",
     "core/src/fw/gr3x170/look-layout.ts",
     "core/src/fw/gr3x170/look-menu.ts",
     "core/src/fw/gr3x170/menu-lines.ts",
@@ -12994,6 +13057,16 @@
    "why": "battery percentage: GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40; the gap keeps its layout",
    "files": [
     "core/src/fw/gr3x170/battery.ts"
+   ]
+  },
+  "0x55803c6c": {
+   "new": "0x55803f2c",
+   "how": "override",
+   "ok": true,
+   "why": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout",
+   "files": [
+    "core/src/fw/gr3x170/grain.ts",
+    "core/src/fw/gr3x170/halation-all.ts"
    ]
   },
   "0x55803c80": {

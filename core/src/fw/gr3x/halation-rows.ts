@@ -63,6 +63,10 @@ export interface Gr3xHalationRowsOptions {
   /** Rounds 7..9: the settings kept and put back with the screen's own (round 10: the Toning byte is
    * one of the parameters the screen backs up and restores itself). */
   backup?: number; restore?: number;
+  /** Extra halationAll (halation-all.ts): the camera's looks that also get the two rows, and their
+   * columns of the row table (their lists in photo sets 0..2 end with Halation and Colour). The
+   * accessors above then answer for them too. */
+  factory?: { looks: readonly number[]; columns: readonly number[] };
 }
 
 const bl = (at: number, target: number) => (0xeb000000 | (((target - (at + 8)) >> 2) & 0xffffff)) >>> 0;
@@ -72,7 +76,17 @@ export function installGr3xHalationRows(p: Gr3xHalationRowsProgram, o: Gr3xHalat
   const n = o.films;
   if (!Number.isInteger(n) || n < 1 || n > 20) fail('number of films');
   // `film(r, ctl)`: flags "ls" when the controller's look is a film of this build (r clobbered).
-  const film = (r: string, ctl: string) => `ldrb ${r},[${ctl},#0x198];sub ${r},${r},#${FIRST};cmp ${r},#${n - 1};`;
+  // With `factory`: or one of those looks (look - 11 not one of the others; a scratch register kept on the stack).
+  const fx = o.factory;
+  if (fx && (fx.looks.length !== fx.columns.length || fx.looks.some(l => !(l >= 11 && l <= 22)) || fx.columns.some(c => !(c >= 0 && c < 12)))) fail('factory looks');
+  const excluded = fx ? Array.from({ length: 12 }, (_, i) => i).filter(i => !fx.looks.includes(11 + i)) : [];
+  let label = 0;
+  const film = !fx ? (r: string, ctl: string) => `ldrb ${r},[${ctl},#0x198];sub ${r},${r},#${FIRST};cmp ${r},#${n - 1};`
+    : (r: string, ctl: string) => {
+      const t = ['r0', 'r1', 'r2', 'r3', 'ip'].find(x => x !== r && x !== ctl)!, k = label++;
+      return `push {${t}};ldrb ${r},[${ctl},#0x198];sub ${r},${r},#${FIRST};cmp ${r},#${n - 1};bls hy${k};add ${r},${r},#${FIRST - 11};cmp ${r},#11;bhi hy${k};
+        mov ${t},#0;${excluded.map(e => `cmp ${r},#${e};moveq ${t},#1;`).join('')}cmp ${t},#0;hy${k}:pop {${t}};`;
+    };
   const guards: readonly (readonly [number, number])[] = [
     [BASE_DEFAULT, 0xea000024], [BASE_DEFAULT - 8, 0xe354000b], [BASE_RETURN, 0xe24bd018],
     [SUBTITLE, 0xe1d310b2], [SUBTITLE - 0x14, 0xe3520001],
@@ -108,6 +122,19 @@ export function installGr3xHalationRows(p: Gr3xHalationRowsProgram, o: Gr3xHalat
   const l0 = p.append(set0), l12 = p.append(set12);
   const extra = new Uint8Array(24), ev = new DataView(extra.buffer);
   [[l0, set0.length / 2], [l12, set12.length / 2], [l12, set12.length / 2]].forEach(([a, c], k) => { ev.setUint32(k * 8, a, true); ev.setUint32(k * 8 + 4, c, true); });
+  // halationAll: the factory columns' lists (sets 0..2) with the two rows.
+  if (fx) {
+    const moved = new Map<number, number>();
+    for (let set = 0; set < 3; set++) for (const c of fx.columns) {
+      const e = 12 * set + c, at = ov.getUint32(e * 8, true), count = ov.getUint32(e * 8 + 4, true);
+      if (!moved.has(at)) {
+        const items = p.read(at, count * 2);
+        for (let k = 0; k < count; k++) if (items[2 * k + 1] === KIND_TONING || items[2 * k + 1] === KIND_GRAIN || items[2 * k] > 2) fail(`column ${c} of set ${set} already has kind 10 or 15`);
+        moved.set(at, p.append(Uint8Array.from([...items, 0, KIND_GRAIN, 0, KIND_TONING])));
+      }
+      ov.setUint32(e * 8, moved.get(at)!, true); ov.setUint32(e * 8 + 4, count + 2, true);
+    }
+  }
   const table = p.append(Uint8Array.from([...official, ...extra]));
   for (const [lo, hi, r] of TABLE_SITES) {
     p.patch(lo, movWord(r, TABLE & 0xffff), movWord(r, table & 0xffff), 'halation: parameter lines with Halation and Colour, low half');

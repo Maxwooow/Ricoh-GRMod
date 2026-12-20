@@ -14,6 +14,10 @@ them up in the generated address tables, so they are not part of the generated p
 - `hdr_check.py`: the HDR gain map, with the camera's JPEG encode step and JPEG writer (synthetic picture).
 - `halation_check.py` (with `halation_ref.mts`): the films' halation switch: the JPEG step's module against GR Mod's
   reference, the development step's stash, the parameter screen's rows, with the switch on, off and absent.
+- `grain_check.py`: GR Mod's film grain (extra `filmGrain`): the camera's effect dispatcher with Grain Effect on (the official
+  calls of Grain Effect off), the development step's stash bits, the JPEG step's module against GR IV's grain model (width 6000).
+- `halationall_check.py`: halation for the camera's colour looks (extra `halationAll`): the parameter screen's rows and every
+  hook of them, Cancel, the development step's stash (taken / RAW development), the JPEG step's entries against GR Mod's reference.
 - `addmap.py`: adds the addresses of new GR III source files to the port maps (2.10 -> 2.20 -> 2.21).
 - `menu_check.py`: added still-menu lines and the wide menus (menu-lines.ts) with soft focus as their first line, with
   the camera's own menu builder, OK, line drawing and list code; `build_pictures.mts` makes the builds with End

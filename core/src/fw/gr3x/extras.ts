@@ -41,6 +41,10 @@ export interface Gr3xExtras {
   constantLight?: true;
   /** More ADJ lever slots (adjslots.ts): 6, 7 or 8 instead of the camera's five (5, the camera's, is left out). */
   adjSlots?: 6 | 7 | 8;
+  /** Halation for the camera's colour looks too (halation-all.ts): needs films; the films' switch on (0.9 halation). */
+  halationAll?: true;
+  /** GR Mod's film grain in place of the camera's Grain Effect (grain.ts): the black-and-white looks' Grain Effect row. */
+  filmGrain?: true;
 }
 
 /** The extras as they are built and recorded: validated, defaults left out; undefined for none. */
@@ -48,7 +52,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (x === undefined || x === null) return undefined;
   if (typeof x !== 'object') throw new FirmwareError('bad-edit', 'IIIx extras');
   const e = x as Record<string, unknown>, out: Gr3xExtras = {};
-  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'movieExposure' && k !== 'afDistance' && k !== 'constantLight' && k !== 'shadeMenu' && k !== 'adjSlots') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
+  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'movieExposure' && k !== 'afDistance' && k !== 'constantLight' && k !== 'shadeMenu' && k !== 'adjSlots' && k !== 'filmGrain' && k !== 'halationAll') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
   if (e.customGrid !== undefined) {
     if (!validCustomGrid(e.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');
     if (!isCameraGrid(e.customGrid)) out.customGrid = { g3: [...e.customGrid.g3], g4: [...e.customGrid.g4] };
@@ -83,5 +87,10 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (e.constantLight === true) out.constantLight = true;
   if (e.adjSlots !== undefined && !(e.adjSlots === 5 || e.adjSlots === 6 || e.adjSlots === 7 || e.adjSlots === 8)) throw new FirmwareError('bad-edit', 'adjSlots: 5 to 8 ADJ lever slots');
   if (e.adjSlots === 6 || e.adjSlots === 7 || e.adjSlots === 8) out.adjSlots = e.adjSlots;
+  if (e.filmGrain !== undefined && typeof e.filmGrain !== 'boolean') throw new FirmwareError('bad-edit', 'filmGrain must be boolean');
+  if (e.filmGrain === true) out.filmGrain = true;
+  if (e.halationAll !== undefined && typeof e.halationAll !== 'boolean') throw new FirmwareError('bad-edit', 'halationAll must be boolean');
+  if (e.halationAll === true && e.halationSwitch === false) throw new FirmwareError('bad-edit', 'halationAll needs the films\' halation (halationSwitch not false)');
+  if (e.halationAll === true) out.halationAll = true;
   return Object.keys(out).length ? out : undefined;
 }

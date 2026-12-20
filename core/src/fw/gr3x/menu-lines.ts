@@ -107,6 +107,10 @@ export const GR3X_SETTING_BITS: Readonly<Record<string, { byte: number; shift: n
   adjSlot6: { byte: 0x932, shift: 0, bits: 8 },
   adjSlot7: { byte: 0x933, shift: 0, bits: 8 },
   adjSlot8: { byte: 0x9b1, shift: 0, bits: 8 },
+  /** halation-all.ts: a 3-bit field per camera look over the three bytes (0x9b2 bits 0..7, 0x9b3 8..15, 0x9c2 16..23). */
+  halationAll0: { byte: 0x9b2, shift: 0, bits: 8 },
+  halationAll1: { byte: 0x9b3, shift: 0, bits: 8 },
+  halationAll2: { byte: 0x9c2, shift: 0, bits: 8 },
 };
 
 // ---------------------------------------------------------------------------------------------------

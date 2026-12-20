@@ -32,6 +32,7 @@ import { GR3X_BATTERY_ICON_COUNT, GR3X_BATTERY_ICON_H, GR3X_BATTERY_ICON_W, gr3x
 import { installGr3xShadowLearn } from './shadowml';
 import { installGr3xMatte } from './matte';
 import { installGr3xHdrGainMap } from './hdrgain';
+import { installGr3xFilmGrain } from './grain';
 import { installGr3xMovieExposure } from './movieexp';
 import { installGr3xAfDistance } from './afdist';
 import { GR3X_LAMP_LINE_ID, installGr3xLamp } from './lamp';
@@ -184,6 +185,7 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const extras = normalizeGr3xExtras(features.extras);
   if (extras && !round10) fail('IIIx extras build on round 10');
   if (extras?.halationSwitch !== undefined && !layer.looksFollow) throw new FirmwareError('bad-edit', 'IIIx halation switch needs at least one film');
+  if (extras?.halationAll && !layer.looksFollow) throw new FirmwareError('bad-edit', 'IIIx halation for every look needs at least one film');
   if (round7 && dateImprint && features.dateMenu !== 'submenu') fail('IIIx round 7: the date imprint submenu');
   const dateForm: Gr3xDateForm = features.dateMenu === 'submenu' ? 'submenu' : 'list';
   // Texts of the date imprint: name, short, long (both forms), then On/Off and Style (submenu),
@@ -483,6 +485,8 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const adjSlotsInstalled = adjSlots ? installGr3xAdjSlots({ code, append, patch, word, read }, adjSlots) : undefined;
   const adjMenu = adjSlotsInstalled ? gr3xAdjSlotsMenuParts({ code, append, patch, word, read }, adjSlots, adjSlotsInstalled,
     Array.from({ length: adjTexts }, (_, j) => adjText + j), GR3X_MENU_SITES.SELECT_TABLE, GR3X_MENU_SITES.SUB_TABLE) : undefined;
+  // GR Mod's film grain (grain.ts): Execute's second word and the development step's look compare.
+  const grainEntries = extras?.filmGrain ? installGr3xFilmGrain({ code, append, patch, word }) : {};
   const endScreen = pictureSub ? installGr3xEndScreen({ code, append, patch, word }, { ...endIds,
     choices: pictures.map(x => x.id!), resources: pictures.map((_, k) => GR3X_JPEG_TABLE_COUNT + k), ...(date8 ? { modeByte: true } : {}),
     ...(round10 ? { r10: { sites, u32: word } } : {}) }) : undefined;
@@ -553,7 +557,7 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     schema: 1, kind: 'gr3x-adj-patchset' as const, profile: profile.id,
     originalRtosSha256: profile.rtosSha256, originalLength: p.rtosLength, base: BASE,
     sites, append: { address: geometry.append.address, bytes: hex(payload) }, geometry,
-    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...movieExposureEntries, ...afdistEntries, ...lampEntries, ...softEntries, ...dateEntries, ...lookEntries, ...(adjSlotsInstalled?.entries ?? {}), ...adjSubmenuEntries },
+    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...grainEntries, ...movieExposureEntries, ...afdistEntries, ...lampEntries, ...softEntries, ...dateEntries, ...lookEntries, ...(adjSlotsInstalled?.entries ?? {}), ...adjSubmenuEntries },
     catalogs: { order, textRoots, textColumns: columns, iconRoot, iconCount },
     adjSoftFocus: softFocus,
     dateImprint: dateImprint ? { ...dateIds, form: dateForm, ...(round7 ? { iconOff: 296, iconOn: 297 } : {}), ...(lookNames ? { names: lookNames } : {}) } : undefined,
