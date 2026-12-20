@@ -36,6 +36,8 @@ import type { Gr3xMenuRatio } from '../fw/gr3x/geometry';
 import { readGr3xBuildRecipe } from '../fw/gr3x/ratio-recipe';
 import { isGr3xFactoryLayout, validateGr3xLookLayout } from '../fw/gr3x/look-layout';
 import type { Gr3xLookLayout } from '../fw/gr3x/look-layout';
+import { normalizeGr3xExtras } from '../fw/gr3x/extras';
+import type { Gr3xExtras } from '../fw/gr3x/extras';
 import { encodeGr3xPicture } from '../fw/gr3x/shutdown';
 import type { Gr3xPictureSpec } from '../fw/gr3x/shutdown';
 import { GR3X_FILM_IDS, GR3X_FILM_NAMES, GR3X_LOOK_CHARS, validateGr3xLookName } from '../fw/gr3x/look-resources';
@@ -88,7 +90,7 @@ export interface FirmwareInfo {
     batteryPercent?: boolean;
     /** Which lines the camera's 3x3 and 4x4 grids draw can be chosen (GR IV 1.11 / 1.20 / 1.21, `BuildOptions.customGrid`). */
     customGrid?: boolean;
-    /** Live view of the added ratios can show the whole frame, the part outside darkened (GR IV 1.11 / 1.20 / 1.21, `BuildOptions.ratioShade`). */
+    /** Live view of the added ratios can show the whole frame, the part outside darkened (GR IV 1.11 / 1.20 / 1.21; GR III / IIIx after round 10, `BuildOptions.ratioShade`). */
     ratioShade?: boolean;
     /**
      * GR IV 1.20 / 1.21 (test 084): the shade comes with every added ratio and how dark it is (black, 75 %, 50 %,
@@ -123,6 +125,8 @@ export interface FirmwareInfo {
     movieSr?: boolean;
     /** Distances can be shown in feet: Snap Focus Distance and the manual focus scale (GR IV 1.20 / 1.21; see `gr4v120/aspect/units.ts`). */
     distanceFeet?: boolean;
+    /** Soft focus can also be a line of the still menu (GR III / IIIx; on GR IV 1.20 / 1.21 it comes with `adjSoftFocus`; see `gr3x/menu-lines.ts`). */
+    softFocusMenu?: boolean;
     /** White balance per look: every look remembers its own still white balance (GR IV 1.20 and 1.21, with added slots; see `gr4v120/aspect/slots.ts`; GR III 2.10 / IIIx 1.60 with films, see `gr3x/wbperlook.ts`). */
     wbPerLook?: boolean;
     /** The two Custom entries can go before the films in the still Image Control lists (GR III 2.10 / IIIx 1.60 with films; see `gr3x/custom-position.ts`). */
@@ -133,6 +137,8 @@ export interface FirmwareInfo {
     lookMenu?: boolean;
     /** Halation for every look: every look, factory or added, has the Halation row and the effect (GR IV 1.20 and 1.21, with added slots; see `gr4v120/aspect/halation-all.ts`). */
     halationAll?: boolean;
+    /** Halation as one switch for the films: on, every film with GR Mod 0.9's halation; off, none (GR III / IIIx round 10; see `gr3x/halation-switch.ts`). */
+    halationSwitch?: boolean;
     /** Subject recognition for photo AF can be added (GR IV 1.20 / 1.21; see `gr4v120/aspect/subjectaf.ts`). */
     subjectAf?: boolean;
     /** The mode dial's lock button can protect the picture in single-picture playback (GR IV 1.20 / 1.21; see `gr4v120/aspect/lockprotect.ts`). */
@@ -296,6 +302,8 @@ export interface FirmwareSummary {
   movieSr?: boolean;
   /** True when the file shows distances in feet. */
   distanceFeet?: boolean;
+  /** True when soft focus is also a line of the still menu (GR III / IIIx). */
+  softFocusMenu?: boolean;
   /** True when every look of the file remembers its own still white balance. */
   wbPerLook?: boolean;
   /** True when the file shows the two Custom entries before the films (GR III / IIIx). */
@@ -306,6 +314,8 @@ export interface FirmwareSummary {
   lookMenu?: boolean;
   /** True when every look of the file has halation. */
   halationAll?: boolean;
+  /** GR III / IIIx: the films' halation switch the file was built with (true 0.9 halation, false none). */
+  halationSwitch?: boolean;
   /** True when the file has subject recognition for photo AF. */
   subjectAf?: boolean;
   /** True when the file's lock button protects the picture in single-picture playback. */
@@ -396,8 +406,8 @@ export interface BuildOptions {
    */
   framing?: FramingGuides;
   /**
-   * GR IV 1.11 / 1.20 / 1.21 (`features.ratioShade`): live view of the added ratios shows the whole 3:2 frame with
-   * the part outside the ratio darkened, instead of the photo area only (see `aspect/shade.ts`).
+   * GR IV 1.11 / 1.20 / 1.21 and GR III / IIIx after round 10 (`features.ratioShade`): live view of the added ratios shows the whole 3:2 frame with
+   * the part outside the ratio darkened, instead of the photo area only (see `aspect/shade.ts`, `gr3x/matte.ts`).
    * Photos are the same either way. Needs at least one added ratio; without one it is left out.
    */
   ratioShade?: boolean;
@@ -490,6 +500,12 @@ export interface BuildOptions {
    */
   distanceFeet?: boolean;
   /**
+   * Soft focus in the still menu (GR III / IIIx, needs `adjSoftFocus`): a line "Soft Focus" after Image Control with
+   * Off / Low / Medium / High, the same setting as the ADJ lever's (`gr3x/menu-lines.ts`). On GR IV 1.20 / 1.21 the line
+   * comes with `adjSoftFocus`.
+   */
+  softFocusMenu?: boolean;
+  /**
    * White balance per look (GR IV 1.20 and 1.21 with at least one added slot, GR III 2.10 / IIIx 1.60 with at least one
    * film; `features.wbPerLook`; on GR III / IIIx Custom 1 and Custom 2 keep their own too): every look,
    * factory or added, remembers its own still white balance (the WB mode, the G-M and B-A shift of each mode, the
@@ -516,6 +532,13 @@ export interface BuildOptions {
    * own `halation` and `cinemaHalation` are not used then. Off unless asked for.
    */
   halationAll?: boolean;
+  /**
+   * Halation as one switch for the films (GR III / IIIx round 10 builds with films, `features.halationSwitch`;
+   * `gr3x/halation-switch.ts`): true, every film has the Halation and Colour rows and GR Mod 0.9's halation (white's
+   * Weak / Medium a diffusion filter, Strong a lower glow; black-and-white films always white); false, the firmware
+   * has no halation at all. The camera's own looks never have it. Absent: the films as before (0.8.2 halation).
+   */
+  halationSwitch?: boolean;
   /**
    * Subject recognition for photo AF (GR IV 1.20 and 1.21, `features.subjectAf`): at half-press a small network on the
    * camera finds the subject in the live view and the AF area is put there; the camera's own face / eye detection, manual
@@ -673,20 +696,23 @@ export class Engine {
   private readonly g4: Gr4Program;
 
   private fixedGr3x(softFocus: readonly SoftFocusRequest[] = [], looks?: Gr3xLookOptions, menu: readonly Gr3xMenuRatio[] = GR3X_T4_MENU, adjSoftFocus = false, dateImprint = false, pictures: readonly Gr3xPictureSpec[] = [], dateMenu: 'list' | 'submenu' = 'submenu', pictureMenu: 'list' | 'submenu' = 'submenu',
-    round: { round7?: boolean; round8?: boolean; round9?: boolean; round10?: boolean; lookLayout?: Gr3xLookLayout; dimLightAf?: boolean; wbPerLook?: boolean; customsBeforeFilms?: boolean; liveLayout?: boolean; lookMenu?: boolean } = {}): Promise<FirmwareBuild> {
+    round: { round7?: boolean; round8?: boolean; round9?: boolean; round10?: boolean; lookLayout?: Gr3xLookLayout; dimLightAf?: boolean; wbPerLook?: boolean; customsBeforeFilms?: boolean; liveLayout?: boolean; lookMenu?: boolean; extras?: Gr3xExtras } = {}): Promise<FirmwareBuild> {
     const requests = [...softFocus].sort((a, b) => a.level - b.level);
     const round7 = round.round7 === true, round8 = round7 && round.round8 === true, round9 = round8 && round.round9 === true, round10 = round9 && round.round10 === true, lookLayout = round8 ? round.lookLayout : undefined;
-    const dimLightAf = round.dimLightAf === true, wbPerLook = round.wbPerLook === true, customsBeforeFilms = round.customsBeforeFilms === true, liveLayout = round.liveLayout === true, lookMenu = round.lookMenu === true;
-    const key = JSON.stringify({ requests, looks, menu, adjSoftFocus, dateImprint, dateMenu, pictureMenu, round7, round8, round9, round10, lookLayout, dimLightAf, wbPerLook, customsBeforeFilms, liveLayout, lookMenu, pictures: pictures.map(p => ({ id: p.id, name: p.name, jpeg: Array.from(p.jpeg) })) });
+    const dimLightAf = round.dimLightAf === true, wbPerLook = round.wbPerLook === true, customsBeforeFilms = round.customsBeforeFilms === true, liveLayout = round.liveLayout === true, lookMenu = round.lookMenu === true, extras = round10 ? normalizeGr3xExtras(round.extras) : undefined;
+    const key = JSON.stringify({ requests, looks, menu, adjSoftFocus, dateImprint, dateMenu, pictureMenu, round7, round8, round9, round10, lookLayout, dimLightAf, wbPerLook, customsBeforeFilms, liveLayout, lookMenu, extras, pictures: pictures.map(p => ({ id: p.id, name: p.name, jpeg: Array.from(p.jpeg) })) });
     let candidate = this.gr3xCandidates.get(key);
     if (candidate) return candidate;
     candidate = this.gr3!.buildGr3xTestFirmware(this.raw, requests, looks, menu, { adjSoftFocus, ...(dateImprint ? { dateImprint, dateMenu } : {}), ...(pictures.length ? { pictures, pictureMenu } : {}), ...(round7 ? { round7 } : {}),
-      ...(round8 ? { round8 } : {}), ...(round9 ? { round9 } : {}), ...(round10 ? { round10 } : {}), ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}) }).then(r => { const built: FirmwareBuild = {
+      ...(round8 ? { round8 } : {}), ...(round9 ? { round9 } : {}), ...(round10 ? { round10 } : {}), ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}), ...(extras ? { extras } : {}) }).then(r => { const built: FirmwareBuild = {
       file: r.bytes, sha256: r.report.outputSha256, decodedSha256: r.decodedSha256,
       changedFrames: r.changedFrames, changedBytes: r.changedBytes,
       ranges: r.report.ranges, checks: r.report.checks, features: { ...(looks?.monoReplicas ? { monoUnlock: true } : {}), ...(adjSoftFocus ? { adjSoftFocus: true } : {}), ...(dateImprint ? { dateStamp: true } : {}),
         ...(pictures.length ? { shutdown: { pictures: pictures.map((p, k) => ({ id: p.id ?? k + 1, name: p.name, jpeg: p.jpeg })), factory: [] } } : {}),
-        ...(lookLayout ? { lookLayout: { order: [...lookLayout.order], hidden: [...lookLayout.hidden] } } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(liveLayout ? { liveLayout: true } : {}), ...(lookMenu ? { lookMenu: true } : {}) },
+        ...(lookLayout ? { lookLayout: { order: [...lookLayout.order], hidden: [...lookLayout.hidden] } } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(liveLayout ? { liveLayout: true } : {}), ...(lookMenu ? { lookMenu: true } : {}),
+        ...(extras?.customGrid ? { customGrid: extras.customGrid } : {}), ...(extras?.distanceFeet ? { distanceFeet: true } : {}), ...(extras?.batteryPercent ? { batteryPercent: true } : {}), ...(extras?.shadowLearn ? { shadowLearn: true } : {}),
+        ...(extras?.ratioShade ? { ratioShade: true } : {}), ...(extras?.ratioShadeTone ? { ratioShadeTone: extras.ratioShadeTone } : {}), ...(extras?.hdrGainMap ? { hdrGainMap: true } : {}),
+        ...(extras?.halationSwitch !== undefined ? { halationSwitch: extras.halationSwitch } : {}), ...(extras?.softFocusMenu ? { softFocusMenu: true } : {}) },
       ratios: gr3xCustoms(r.manifest.menu).map(x => {
         const plan = planGr3xRatio(x.ratio);
         return { id: x.id, name: x.name, ratio: x.ratio, actual: plan.actual, sizes: plan.sizes };
@@ -740,7 +766,7 @@ export class Engine {
         // GR Mod 0.8 dropped that route, and it was never tested on these cameras: not offered.
         // Power-off pictures, the date imprint, 20 films, the menu order: GR III 2.10 and GR IIIx 1.60 (one program).
         capabilities: { build: true, presets: true, wallpaper: false, factoryEntry: false, menuPictures: profile.fullFeatures, lookLayout: profile.fullFeatures },
-        features: { softFocus: 'adj', dateStamp: profile.fullFeatures, monoUnlock: false, maxFilms: profile.fullFeatures ? GR3X_MAX_FILMS : 9, ...(gr3.gr3xDimLightAfOffered(profile) ? { dimLightAf: true } : {}), ...(profile.fullFeatures && gr3.gr3xWbPerLookOffered() ? { wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true } : {}) },
+        features: { softFocus: 'adj', dateStamp: profile.fullFeatures, monoUnlock: false, maxFilms: profile.fullFeatures ? GR3X_MAX_FILMS : 9, ...(gr3.gr3xDimLightAfOffered(profile) ? { dimLightAf: true } : {}), ...(profile.fullFeatures && gr3.gr3xWbPerLookOffered() ? { wbPerLook: true, customsBeforeFilms: true, liveLayout: true, lookMenu: true } : {}), ...(profile.fullFeatures ? { customGrid: true, distanceFeet: true, batteryPercent: true, shadowLearn: true, ratioShade: true, hdrGainMap: true, halationSwitch: true, softFocusMenu: true } : {}) },
         version: profile.version, sha256: profile.sha256,
         slots: GR3X_FILM_IDS.slice(0, profile.fullFeatures ? GR3X_MAX_FILMS : 9).map((id, i) => ({
           id, defaultName: GR3X_FILM_NAMES[i], icon: lookResources.film.slice(),
@@ -845,6 +871,7 @@ export class Engine {
       let round7 = false, round8 = false, round9 = false, round10 = false;
       let lookLayout: Gr3xLookLayout | undefined;
       let dimLightAf = false, wbPerLook = false, customsBeforeFilms = false, liveLayout = false, lookMenu = false;
+      let extras: Gr3xExtras | undefined;
       if (!official) try {
         // Read only recognized negative gain rows, rebuild from the verified
         // original, and compare the entire file. A valid container or metadata
@@ -859,7 +886,7 @@ export class Engine {
           const build = this.gr3!.readGr3xBuildRecipe(appended);
           if (build) {
             menu = planGr3xMenu(build.ratios); adjSoftFocus = build.adjSoftFocus; dateImprint = build.dateImprint; dateMenu = build.dateMenu; pictureMenu = build.pictureMenu; round7 = build.round7;
-            round8 = build.round8; round9 = build.round9; round10 = build.round10; lookLayout = build.lookLayout; dimLightAf = build.dimLightAf; wbPerLook = build.wbPerLook; customsBeforeFilms = build.customsBeforeFilms; liveLayout = build.liveLayout; lookMenu = build.lookMenu;
+            round8 = build.round8; round9 = build.round9; round10 = build.round10; lookLayout = build.lookLayout; dimLightAf = build.dimLightAf; wbPerLook = build.wbPerLook; customsBeforeFilms = build.customsBeforeFilms; liveLayout = build.liveLayout; lookMenu = build.lookMenu; extras = build.extras;
             // Power-off pictures: the names from the recipe, the JPEGs from the file's own RES section.
             if (build.pictures.length) {
               if (build.pictures.length > this.gr3!.GR3X_MAX_PICTURES) throw new FirmwareError('bad-edit', 'IIIx picture recipe');
@@ -875,7 +902,7 @@ export class Engine {
         const changes = this.g4.clarityChanges(decoded, this.gr3!.GR3X_CLARITY_OFFSET);
 
         if (changes.every(c => this.g4.SOFT_FOCUS_LEVELS.includes(c.level as SoftFocusLevel) && c.strength !== 'custom')) {
-          candidate = await this.fixedGr3x(changes as SoftFocusRequest[], looks ?? undefined, menu, adjSoftFocus, dateImprint, pictures, dateMenu, pictureMenu, { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}) });
+          candidate = await this.fixedGr3x(changes as SoftFocusRequest[], looks ?? undefined, menu, adjSoftFocus, dateImprint, pictures, dateMenu, pictureMenu, { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(wbPerLook ? { wbPerLook } : {}), ...(customsBeforeFilms ? { customsBeforeFilms } : {}), ...(liveLayout ? { liveLayout } : {}), ...(lookMenu ? { lookMenu } : {}), ...(extras ? { extras } : {}) });
           softFocus = changes;
         }
       } catch { /* unrecognized input remains non-writable */ }
@@ -891,7 +918,12 @@ export class Engine {
         adjSoftFocus: matched && adjSoftFocus, dateStamp: matched && dateImprint, monoUnlock: matched && looks?.monoReplicas === true, extraSlots: [],
         ...(matched && pictures.length ? { shutdownPictures: pictures.map((p, k) => ({ id: p.id ?? k + 1, name: p.name, jpeg: p.jpeg })) } : {}),
         ...(matched && lookLayout ? { lookLayout: { order: [...lookLayout.order], hidden: [...lookLayout.hidden] } } : {}),
-        ...(matched && dimLightAf ? { dimLightAf: true } : {}), ...(matched && wbPerLook ? { wbPerLook: true } : {}), ...(matched && customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(matched && liveLayout ? { liveLayout: true } : {}), ...(matched && lookMenu ? { lookMenu: true } : {}) };
+        ...(matched && dimLightAf ? { dimLightAf: true } : {}), ...(matched && wbPerLook ? { wbPerLook: true } : {}), ...(matched && customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(matched && liveLayout ? { liveLayout: true } : {}), ...(matched && lookMenu ? { lookMenu: true } : {}),
+        ...(matched && extras?.customGrid ? { customGrid: { g3: [...extras.customGrid.g3], g4: [...extras.customGrid.g4] } } : {}),
+        ...(matched && extras?.distanceFeet ? { distanceFeet: true } : {}),
+        ...(matched && extras?.batteryPercent ? { batteryPercent: true } : {}), ...(matched && extras?.shadowLearn ? { shadowLearn: true } : {}),
+        ...(matched && extras?.ratioShade ? { ratioShade: true } : {}), ...(matched && extras?.ratioShadeTone ? { ratioShadeTone: extras.ratioShadeTone } : {}), ...(matched && extras?.hdrGainMap ? { hdrGainMap: true } : {}),
+        ...(matched && extras?.halationSwitch !== undefined ? { halationSwitch: extras.halationSwitch } : {}), ...(matched && extras?.softFocusMenu ? { softFocusMenu: true } : {}) };
     }
     const describe = (d: Uint8Array): FirmwareSummary['slots'] =>
       this.g4.SLOTS.map((s) => {
@@ -1242,7 +1274,7 @@ export class Engine {
     if (options.dimLightAf !== undefined && typeof options.dimLightAf !== 'boolean') throw new FirmwareError('bad-edit', 'dimLightAf must be boolean');
     if (options.dimLightAf && !this.info.features.dimLightAf) throw new FirmwareError('bad-edit', 'the dim-light AF needs GR III / IIIx firmware');
     if (this.info.family === 'gr3x') {
-      if (Object.entries(options).some(([k, v]) => k !== 'monoUnlock' && k !== 'adjSoftFocus' && k !== 'dateStamp' && k !== 'shutdownPictures' && k !== 'filmCount' && k !== 'guard' && k !== 'lookLayout' && k !== 'gr3Round' && k !== 'dimLightAf' && k !== 'wbPerLook' && k !== 'customsBeforeFilms' && k !== 'liveLayout' && k !== 'lookMenu' && !(k === 'theme' && v === 'original') && v !== undefined && v !== false && !(Array.isArray(v) && !v.length)))
+      if (Object.entries(options).some(([k, v]) => k !== 'monoUnlock' && k !== 'adjSoftFocus' && k !== 'dateStamp' && k !== 'shutdownPictures' && k !== 'filmCount' && k !== 'guard' && k !== 'lookLayout' && k !== 'gr3Round' && k !== 'dimLightAf' && k !== 'wbPerLook' && k !== 'customsBeforeFilms' && k !== 'liveLayout' && k !== 'lookMenu' && k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && !(k === 'theme' && v === 'original') && v !== undefined && v !== false && !(Array.isArray(v) && !v.length)))
         throw new FirmwareError('gr3x-unsupported', 'added Image Control slots and the test settings of the date imprint are not ported to GR III / IIIx');
       if (options.shutdownPictures?.length && !this.info.capabilities.menuPictures)
         throw new FirmwareError('gr3x-unsupported', 'this GR III / IIIx file has no End Screen pictures');
@@ -1312,9 +1344,17 @@ export class Engine {
       if (options.lookMenu && !options.liveLayout) throw new FirmwareError('bad-edit', 'the look menu needs the layout kept in the camera (liveLayout)');
       if (options.lookMenu && (options.dateStamp || options.shutdownPictures?.length)) throw new FirmwareError('bad-edit', 'the look menu cannot be combined with the date imprint or End Screen pictures yet');
       if (options.lookLayout) validateGr3xLookLayout(options.lookLayout, filmCount ?? 0);
+      // After round 10: additions brought over from GR IV one by one (fw/gr3x/extras.ts).
+      if (options.customGrid !== undefined && !Gr4Program111.aspect.validCustomGrid(options.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');
+      if (options.halationSwitch !== undefined && filmCount === undefined) throw new FirmwareError('bad-edit', 'the halation switch needs at least one film');
+      const extras = normalizeGr3xExtras({ ...(options.customGrid ? { customGrid: options.customGrid } : {}), ...(options.distanceFeet ? { distanceFeet: true } : {}), ...(options.batteryPercent ? { batteryPercent: true, ...(options.batteryDiag ? { batteryDiag: true } : {}) } : {}), ...(options.shadowLearn ? { shadowLearn: true } : {}),
+        ...(options.ratioShade ? { ratioShade: true, ...(options.ratioShadeTone ? { ratioShadeTone: options.ratioShadeTone } : {}) } : {}), ...(options.hdrGainMap ? { hdrGainMap: true } : {}),
+        ...(options.halationSwitch !== undefined ? { halationSwitch: options.halationSwitch } : {}), ...(options.softFocusMenu ? { softFocusMenu: true } : {}) });
+      if (extras?.softFocusMenu && !options.adjSoftFocus) throw new FirmwareError('bad-edit', 'the soft focus menu line needs soft focus on the ADJ lever');
+      if (extras && !round10) throw new FirmwareError('bad-edit', 'the additions after round 10 need a round 10 build');
       const r = await this.fixedGr3x(softFocus, looks, menu, !!options.adjSoftFocus, !!options.dateStamp,
         (options.shutdownPictures ?? []).map(p => ({ id: p.id, name: p.name, jpeg: p.jpeg })), 'submenu', 'submenu',
-        { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(options.dimLightAf ? { dimLightAf: true } : {}), ...(options.wbPerLook ? { wbPerLook: true } : {}), ...(options.customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(options.liveLayout ? { liveLayout: true } : {}), ...(options.lookMenu ? { lookMenu: true } : {}) });
+        { round7, round8, round9, round10, ...(lookLayout ? { lookLayout } : {}), ...(options.dimLightAf ? { dimLightAf: true } : {}), ...(options.wbPerLook ? { wbPerLook: true } : {}), ...(options.customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(options.liveLayout ? { liveLayout: true } : {}), ...(options.lookMenu ? { lookMenu: true } : {}), ...(extras ? { extras } : {}) });
       return { ...r, file: r.file.slice() };
     }
     if (this.layout === null || !this.info.capabilities.build) requireGr3xPort('custom firmware');
@@ -1425,6 +1465,7 @@ export class Engine {
     const wbPerLook = !!(options && options.wbPerLook);
     if (wbPerLook && !this.info.features.wbPerLook) throw new FirmwareError('bad-edit', 'white balance per look needs GR IV firmware 1.20 or 1.21');
     if (wbPerLook && totalExtraSlots === 0) throw new FirmwareError('bad-edit', 'white balance per look needs at least one added Image Control slot');
+    if (options && options.halationSwitch !== undefined) throw new FirmwareError('bad-edit', 'halationSwitch is GR III / IIIx\'s (GR IV: halationAll)');
     if (options && options.halationAll !== undefined && typeof options.halationAll !== 'boolean') throw new FirmwareError('bad-edit', 'halationAll must be boolean');
     const halationAll = !!(options && options.halationAll);
     if (halationAll && !this.info.features.halationAll) throw new FirmwareError('bad-edit', 'halation for every look needs GR IV firmware 1.20 or 1.21');

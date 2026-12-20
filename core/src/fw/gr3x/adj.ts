@@ -25,6 +25,15 @@ import { installGr3xLookLayout, isGr3xFactoryLayout, validateGr3xLookLayout } fr
 import type { Gr3xLookLayout } from './look-layout';
 import { GR3X_GAP, GR3X_HEAP_BASE, GR3X_ZERO_FILL_END } from './look-addresses';
 import { GR3X_FILL_OFFICIAL, GR3X_FILL_R10, GR3X_ZERO_FILL_LITERAL, installGr3xSettingsScaffold } from './round10';
+import { normalizeGr3xExtras } from './extras';
+import type { Gr3xExtras } from './extras';
+import { installGr3xCustomGrid } from './grid';
+import { GR3X_BATTERY_ICON_COUNT, GR3X_BATTERY_ICON_H, GR3X_BATTERY_ICON_W, gr3xBatteryIconPixels, installGr3xBatteryPercent } from './battery';
+import { installGr3xShadowLearn } from './shadowml';
+import { installGr3xMatte } from './matte';
+import { installGr3xHdrGainMap } from './hdrgain';
+import { GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
+import { GR3X_SNAP_FEET, GR3X_SNAP_METRES, GR3X_SNAP_TEXT_IDS, GR3X_UNIT_ICON_H, GR3X_UNIT_ICON_W, GR3X_UNIT_LABELS, gr3xUnitLabelPixels, installGr3xScaleFeet } from './units';
 import { installGr3xGuardR10 } from './guard';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
 import type { Gr3xMenuRatio } from './geometry';
@@ -142,6 +151,8 @@ export interface Gr3xAdjFeatures {
   liveLayout?: boolean;
   /** The order's screen in the camera's still menu (look-menu.ts): with liveLayout, not with the date imprint or End Screen pictures. */
   lookMenu?: boolean;
+  /** After round 10 (needs it): additions brought over from GR IV one by one (extras.ts). Absent: the files of round 10. */
+  extras?: Gr3xExtras;
 }
 /** How the image-control layer builds on this one (not recorded: it follows from the films). */
 export interface Gr3xAdjLayer {
@@ -162,6 +173,9 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const round10 = features.round10 === true;
   if (round10 && !round9) fail('IIIx round 10 builds on round 9');
   if (features.lookLayout && !round8) fail('IIIx look layout: round 8');
+  const extras = normalizeGr3xExtras(features.extras);
+  if (extras && !round10) fail('IIIx extras build on round 10');
+  if (extras?.halationSwitch !== undefined && !layer.looksFollow) throw new FirmwareError('bad-edit', 'IIIx halation switch needs at least one film');
   if (round7 && dateImprint && features.dateMenu !== 'submenu') fail('IIIx round 7: the date imprint submenu');
   const dateForm: Gr3xDateForm = features.dateMenu === 'submenu' ? 'submenu' : 'list';
   // Texts of the date imprint: name, short, long (both forms), then On/Off and Style (submenu),
@@ -250,8 +264,12 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const iconIds = new Map([[0, 257], [3, 256]]);
   // Pictures: round 5 line name, Original, names; round 6 Type, Picture, Original, names.
   const pictureTexts = pictureCount ? (pictureSub ? 3 : 2) + pictureCount : 0;
-  const columns = m.textCount + additions.length + (softFocus ? 1 : 0) + dateTexts + pictureTexts;
   const softText = m.textCount + additions.length, softIcon = m.iconCount + additions.length;
+  // Extras' still-menu lines (menu-lines.ts): their texts after all others, their icons after all others.
+  if (extras?.softFocusMenu && !softFocus) fail('IIIx soft focus menu line: needs soft focus on the ADJ lever');
+  const menuLines = gr3xExtraMenuLines(extras, softFocus ? { softFocusText: softText } : {}), lineAssets = gr3xMenuLineAssets(menuLines);
+  const lineText = m.textCount + additions.length + (softFocus ? 1 : 0) + dateTexts + pictureTexts;
+  const columns = lineText + lineAssets.texts.length;
   // Date imprint: name, the two style names; two style icons (after the soft-focus ones).
   const dateText = softText + (softFocus ? 1 : 0), dateIcon = softIcon + (softFocus ? 1 : 0);
   const dateIds = { name: dateText, short: dateText + 1, long: dateText + 2, iconShort: dateIcon, iconLong: dateIcon + 1,
@@ -303,12 +321,38 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
       names.forEach((record, k) => new DataView(row.buffer).setUint32((pictureText + head + k) * 4, record, true));
     });
   }
+  // Extras: the menu lines' texts, in every language.
+  lineAssets.texts.forEach((names, k) => GR3X_TEXT_ROWS.forEach((lang, row) => {
+    const text = append(utf16z(names[lang]));
+    const record = append(Uint8Array.from([names[lang].length + 1, 1, 0, 0, ...words([text])]));
+    new DataView(rows[row].buffer).setUint32((lineText + k) * 4, record, true);
+  }));
+  // Extras: Snap Focus Distance in feet, in every language (units.ts).
+  if (extras?.distanceFeet) {
+    const textOf = (record: number) => {
+      const n = read(record, 1)[0], t = read(word(record + 4), Math.max(0, n - 1) * 2);
+      let out = ''; for (let i = 0; i + 1 < n; i++) out += String.fromCharCode(t[2 * i] | (t[2 * i + 1] << 8));
+      return out;
+    };
+    const feet = GR3X_SNAP_FEET.map(name => { const text = append(utf16z(name)); return append(Uint8Array.from([name.length + 1, 1, 0, 0, ...words([text])])); });
+    rows.forEach(row => GR3X_SNAP_TEXT_IDS.forEach((id, k) => {
+      const view = new DataView(row.buffer);
+      if (textOf(view.getUint32(id * 4, true)) !== GR3X_SNAP_METRES[k]) fail('IIIx Snap Focus Distance texts are not the ones expected');
+      view.setUint32(id * 4, feet[k], true);
+    }));
+  }
   const textRoots = append(words(rows.map(row => append(row))));
   for (const [low, high] of m.textRootSites) pair(low, high, 3, m.textRoots, textRoots, 'extended IIIx language directory');
   if (GR3X_TEXT_BOUND_IS_COMPARE) m.textBounds.forEach((at, k) => patch(at, GR3X_TEXT_BOUND_WORDS[k], gr3xTextBoundWord(GR3X_TEXT_BOUND_WORDS[k], bound), 'extended IIIx text bound'));
   else for (const at of m.textBounds) patch(at, movWord(3, m.textCount - 1), movWord(3, columns - 1), 'extended IIIx text bound');
 
-  const iconCount = m.iconCount + additions.length + (softFocus ? 1 : 0) + dateIconCount + pictureCount + (pictureSub ? GR3X_FACTORY_PICTURES.length : 0);
+  // Extras' icons come last: the manual focus scale's labels in feet and inches (units.ts).
+  const unitIcon = m.iconCount + additions.length + (softFocus ? 1 : 0) + dateIconCount + pictureCount + (pictureSub ? GR3X_FACTORY_PICTURES.length : 0);
+  // Then the battery percentage's 10 %..100 %, "?", "!" (battery.ts).
+  const batteryIcon = unitIcon + (extras?.distanceFeet ? GR3X_UNIT_LABELS.length : 0);
+  // Then the icons of the added menu lines (menu-lines.ts).
+  const lineIcon = batteryIcon + (extras?.batteryPercent ? GR3X_BATTERY_ICON_COUNT : 0);
+  const iconCount = lineIcon + lineAssets.icons.length;
   const iconCatalog = new Uint8Array(iconCount * 4);
   iconCatalog.set(read(m.iconRoot, m.iconCount * 4));
   const pixels = additions.map(r => drawRatioIcon(r.ratio));
@@ -351,6 +395,32 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     new DataView(iconCatalog.buffer).setUint32((pictureIcon + k) * 4, descriptor, true);
     pixels.push(icon); iconOffset += icon.length;
   });
+  if (extras?.distanceFeet) {
+    GR3X_UNIT_LABELS.forEach((name, k) => {
+      const icon = gr3xUnitLabelPixels(name);
+      if (iconOffset % 4) fail('IIIx ICONBIN alignment');
+      const descriptor = append(Uint8Array.from([GR3X_UNIT_ICON_W, 0, GR3X_UNIT_ICON_H, 0, ...words([iconOffset / 4])]));
+      new DataView(iconCatalog.buffer).setUint32((unitIcon + k) * 4, descriptor, true);
+      pixels.push(icon); iconOffset += icon.length;
+    });
+    installGr3xScaleFeet({ patch, word }, unitIcon);
+  }
+  const batteryEntries = extras?.batteryPercent ? (() => {
+    gr3xBatteryIconPixels().forEach((icon, k) => {
+      if (iconOffset % 4) fail('IIIx ICONBIN alignment');
+      const descriptor = append(Uint8Array.from([GR3X_BATTERY_ICON_W, 0, GR3X_BATTERY_ICON_H, 0, ...words([iconOffset / 4])]));
+      new DataView(iconCatalog.buffer).setUint32((batteryIcon + k) * 4, descriptor, true);
+      pixels.push(icon); iconOffset += icon.length;
+    });
+    return installGr3xBatteryPercent({ code, patch, word }, batteryIcon, extras.batteryDiag === true);
+  })() : {};
+  lineAssets.icons.forEach((icon, k) => {
+    if (iconOffset % 4) fail('IIIx ICONBIN alignment');
+    const descriptor = append(Uint8Array.from([40, 0, 40, 0, ...words([iconOffset / 4])]));
+    new DataView(iconCatalog.buffer).setUint32((lineIcon + k) * 4, descriptor, true);
+    pixels.push(icon); iconOffset += icon.length;
+  });
+  const lines = resolveGr3xMenuLines(menuLines, lineText, lineIcon);
   const iconRoot = append(iconCatalog);
   for (const [low, r] of m.iconRootSites) pair(low, low + 4, r, m.iconRoot, iconRoot, 'extended IIIx icon directory');
   for (const [at, r] of m.iconBounds) patch(at, movWord(r, m.iconCount - 1), movWord(r, iconCount - 1), 'extended IIIx icon bound');
@@ -375,6 +445,11 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const softEntries = softFocus ? installGr3xAdjSoftFocus({ code, append, patch, word }, softText, softIcon, round10) : {};
   const fullRawEntries = installGr3xFullFrameRaw(program);
   if (dimLightAf) installGr3xDimLightAf(program);
+  const matteEntries: Record<string, number> = extras?.ratioShade ? installGr3xMatte({ code, patch, word }, liveEntries.liveLookup, liveEntries.liveScale, extras.ratioShadeTone ?? 'dark') : {};
+  const gridEntries = extras?.customGrid ? installGr3xCustomGrid({ code, patch, word }, extras.customGrid, matteEntries.matteSetPoints) : {};
+  const shadowEntries = extras?.shadowLearn ? installGr3xShadowLearn({ code, append, patch, word }) : {};
+  // The HDR gain map: always on (the menu's switch, when there is one, goes in as `offBit`).
+  const hdrEntries = extras?.hdrGainMap ? installGr3xHdrGainMap({ code, append, patch, word }) : {};
   const endScreen = pictureSub ? installGr3xEndScreen({ code, append, patch, word }, { ...endIds,
     choices: pictures.map(x => x.id!), resources: pictures.map((_, k) => GR3X_JPEG_TABLE_COUNT + k), ...(date8 ? { modeByte: true } : {}),
     ...(round10 ? { r10: { sites, u32: word } } : {}) }) : undefined;
@@ -392,12 +467,12 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     if (films.length > 20) fail('IIIx film names');
     return { ...GR3X_FACTORY_LOOK_NAMES, ...Object.fromEntries(films.map((n, k) => [GR3X_STASH_FILM + k, n])) } as Record<number, string>;
   })() : undefined;
-  const dateEntries = dateImprint || pictureCount ? {
+  const dateEntries = dateImprint || pictureCount || lines.length ? {
     ...(endScreen ?? {}),
     ...installGr3xMenuAdditions({ code, append, patch, word, read }, { ...(dateImprint ? { date: dateIds, dateForm } : {}),
       ...(pictureCount && !pictureSub ? { picture: pictureIds } : {}),
       ...(endScreen ? { endScreen: { typeText: endIds.typeText, pictureText: endIds.pictureText, lineType: endScreen.endScreenLineType, linePicture: endScreen.endScreenLinePicture } } : {}),
-      ...(round7 ? { onOffText: true } : {}), ...(date8 ? { round8: true } : {}), ...(round10 ? { zeroFillDone: true } : {}) }),
+      ...(round7 ? { onOffText: true } : {}), ...(date8 ? { round8: true } : {}), ...(round10 ? { zeroFillDone: true } : {}), ...(lines.length ? { lines } : {}) }),
     ...(dateImprint ? installGr3xDateImprintStage({ code, append, patch, word, read },
       round7 ? { stash: GR3X_HALATION_STASH, monoFilms: layer.monoFilms ?? [], ...(lookNames ? { names: lookNames } : {}), ...(round10 ? { r10: true } : {}) } : undefined) : {}),
     ...(pictureCount ? installGr3xPictureStage({ code, append, patch, word, read }, pictureCount, { pick: !pictureSub }) : {}) } : {};
@@ -423,7 +498,7 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     const layout = features.lookLayout && !isGr3xFactoryLayout(features.lookLayout, 0) ? features.lookLayout : undefined;
     if (features.lookLayout) validateGr3xLookLayout(features.lookLayout, 0);
     const layoutEntries = layout ? installGr3xLookLayout({ code, append, patch, u32: word, read }, layout, 0) : {};
-    const guardOptions = { films: 0, maxRatio: gr3xMaxId(menu), ...(layout ? { hidden: layout.hidden } : {}), ...(round10 && softFocus ? { softFocusR10: true } : {}) };
+    const guardOptions = { films: 0, maxRatio: gr3xMaxId(menu), ...(layout ? { hidden: layout.hidden } : {}), ...(round10 && softFocus ? { softFocusR10: true } : {}), ...(extras?.softFocusMenu ? { softFocusMenu: true } : {}) };
     return { ...out, ...layoutEntries, ...(round10 ? installGr3xGuardR10({ code, patch, u32: word, sites }, guardOptions) : installGr3xGuard({ code, patch, u32: word }, guardOptions)) };
   })() : {};
   const payload = new Uint8Array((length + 3) & ~3);
@@ -434,12 +509,12 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     schema: 1, kind: 'gr3x-adj-patchset' as const, profile: profile.id,
     originalRtosSha256: profile.rtosSha256, originalLength: p.rtosLength, base: BASE,
     sites, append: { address: geometry.append.address, bytes: hex(payload) }, geometry,
-    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...softEntries, ...dateEntries, ...lookEntries },
+    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...softEntries, ...dateEntries, ...lookEntries },
     catalogs: { order, textRoots, textColumns: columns, iconRoot, iconCount },
     adjSoftFocus: softFocus,
     dateImprint: dateImprint ? { ...dateIds, form: dateForm, ...(round7 ? { iconOff: 296, iconOn: 297 } : {}), ...(lookNames ? { names: lookNames } : {}) } : undefined,
     round7,
-    ...(round8 ? { round8 } : {}), ...(round9 ? { round9 } : {}), ...(round10 ? { round10 } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(features.wbPerLook === true ? { wbPerLook: true } : {}), ...(features.customsBeforeFilms === true ? { customsBeforeFilms: true } : {}), ...(features.liveLayout === true ? { liveLayout: true } : {}), ...(features.lookMenu === true ? { lookMenu: true } : {}),
+    ...(round8 ? { round8 } : {}), ...(round9 ? { round9 } : {}), ...(round10 ? { round10 } : {}), ...(dimLightAf ? { dimLightAf } : {}), ...(features.wbPerLook === true ? { wbPerLook: true } : {}), ...(features.customsBeforeFilms === true ? { customsBeforeFilms: true } : {}), ...(features.liveLayout === true ? { liveLayout: true } : {}), ...(features.lookMenu === true ? { lookMenu: true } : {}), ...(extras ? { extras } : {}),
     ...(round8 && !layer.looksFollow && features.lookLayout && !isGr3xFactoryLayout(features.lookLayout, 0) ? { lookLayout: { order: [...features.lookLayout.order], hidden: [...features.lookLayout.hidden] } } : {}),
     pictures: pictureCount ? (pictureSub ? { form: 'submenu' as const, count: pictureCount, ...endIds, names: pictures.map((_, k) => endIds.factoryText + 1 + k),
       factoryIcons: [...endIds.factoryIcons], icons: [...endIds.icons], choices: pictures.map(x => x.id!) }

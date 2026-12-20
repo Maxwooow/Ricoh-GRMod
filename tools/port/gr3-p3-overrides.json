@@ -15,6 +15,10 @@
   "new": "0x53002034",
   "reason": "version block: product word, same place and value"
  },
+ "0x5316fdac": {
+  "new": "0x53170e40",
+  "reason": "TopMenuController allocation `movw r0,#0x13bc` (menu-lines.ts): the factory case moved in 2.21; the 10 words before it are equal up to relocation, and it is the only movw #0x13bc in 0x53160000..0x53180000"
+ },
  "0x53170048": {
   "new": "0x531710c4",
   "reason": "aligned in 2.21 (aligned); +-8 words equal up to relocation"
@@ -327,6 +331,10 @@
   "new": "0x55803f08",
   "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
  },
+ "0x55803c5c": {
+  "new": "0x55803f1c",
+  "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
  "0x55880000": {
   "new": "0x55880000",
   "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
@@ -354,5 +362,33 @@
  "0x55900000": {
   "new": "0x55900000",
   "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55349090": {
+  "new": "0x55349360",
+  "reason": "battery percentage: guard of CpuInformationService's holder; 2.21's getter 0x535710f0 tests 0x55349360 and returns 0x5534923c (the object, 0x124 below it as in 2.20)"
+ },
+ "0x55803c64": {
+  "new": "0x55803f24",
+  "reason": "battery percentage: GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40; the gap keeps its layout"
+ },
+ "0x55803c50": {
+  "new": "0x55803f10",
+  "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x55803c4c": {
+  "new": "0x55803f0c",
+  "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x55803c54": {
+  "new": "0x55803f14",
+  "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x55803c58": {
+  "new": "0x55803f18",
+  "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x55803c60": {
+  "new": "0x55803f20",
+  "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
  }
 }

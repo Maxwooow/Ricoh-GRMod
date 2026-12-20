@@ -25,6 +25,14 @@
 "ok": true,
 "why": "start-up zero fill: the same code, its end literal at the same place (0x55803c34 in 1.70)"
 },
+"0x53000930": {
+"new": "0x53000930",
+"how": "aligned + refs 0x53000930x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/hdrgain.ts"
+]
+},
 "0x53002000": {
 "new": "0x53002000",
 "how": "override",
@@ -80,6 +88,14 @@
 "how": "aligned + refs 0x5316f478x3",
 "ok": true
 },
+"0x5316fcec": {
+"new": "0x5316fdac",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
 "0x5316ff88": {
 "new": "0x53170048",
 "how": "aligned",
@@ -89,6 +105,14 @@
 "new": "0x53170060",
 "how": "aligned",
 "ok": true
+},
+"0x53177538": {
+"new": "0x531775f8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
 },
 "0x5318dea0": {
 "new": "0x5318df60",
@@ -120,10 +144,114 @@
 "how": "aligned",
 "ok": true
 },
+"0x53198b54": {
+"new": "0x53198c14",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53198b58": {
+"new": "0x53198c18",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53198b5c": {
+"new": "0x53198c1c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53198b60": {
+"new": "0x53198c20",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53198d50": {
+"new": "0x53198e10",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53198d6c": {
+"new": "0x53198e2c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53199ba4": {
+"new": "0x53199c64",
+"how": "aligned + refs 0x53199c64x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53199bc8": {
+"new": "0x53199c88",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
 "0x5319a778": {
 "new": "0x5319a838",
 "how": "aligned + refs 0x5319a838x1",
 "ok": true
+},
+"0x5319a950": {
+"new": "0x5319aa10",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x5319a970": {
+"new": "0x5319aa30",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x5319a97c": {
+"new": "0x5319aa3c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x5319a9d8": {
+"new": "0x5319aa98",
+"how": "aligned + refs 0x5319aa98x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x5319aa68": {
+"new": "0x5319ab28",
+"how": "aligned + refs 0x5319ab28x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
 },
 "0x5319f180": {
 "new": "0x5319f240",
@@ -955,6 +1083,30 @@
 "new": "0x53204b88",
 "how": "aligned + refs 0x53204b88x2",
 "ok": true
+},
+"0x5320804c": {
+"new": "0x53208124",
+"how": "aligned + refs 0x53208124x49",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
+},
+"0x532081ec": {
+"new": "0x532082c4",
+"how": "aligned + refs 0x532082c4x37",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
+},
+"0x53208a2c": {
+"new": "0x53208b04",
+"how": "aligned + refs 0x53208b04x46",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
 },
 "0x53209fb8": {
 "new": "0x5320a090",
@@ -2009,6 +2161,14 @@
 "how": "aligned + refs 0x532a9c20x1",
 "ok": true
 },
+"0x532abce0": {
+"new": "0x532abdd0",
+"how": "aligned + refs 0x532abdd0x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/battery.ts"
+]
+},
 "0x532aca68": {
 "new": "0x532acb58",
 "how": "aligned + refs 0x532acb58x1",
@@ -2455,6 +2615,34 @@
 "how": "aligned + refs 0x532dbfd8x8",
 "ok": true
 },
+"0x53392384": {
+"new": "0x53392474",
+"how": "aligned + refs 0x53392474x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/matte.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x533924dc": {
+"new": "0x533925cc",
+"how": "aligned + refs 0x533925ccx6",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x53393190": {
+"new": "0x53393280",
+"how": "aligned + refs 0x53393280x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
 "0x53394610": {
 "new": "0x53394700",
 "how": "aligned + refs 0x53394700x38",
@@ -2540,6 +2728,105 @@
 "how": "aligned + refs 0x5339aa90x316",
 "ok": true
 },
+"0x5339c01c": {
+"new": "0x5339c10c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
+},
+"0x5339c0b0": {
+"new": "0x5339c1a0",
+"how": "aligned + refs 0x5339c1a0x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c260": {
+"new": "0x5339c350",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c288": {
+"new": "0x5339c378",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c2d8": {
+"new": "0x5339c3c8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/matte.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c2e4": {
+"new": "0x5339c3d4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c318": {
+"new": "0x5339c408",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/matte.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c3b0": {
+"new": "0x5339c4a0",
+"how": "aligned + refs 0x5339c4a0x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
+},
+"0x5339c480": {
+"new": "0x5339c570",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c484": {
+"new": "0x5339c574",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x5339c514": {
+"new": "0x5339c604",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
 "0x5339dc70": {
 "new": "0x5339dd60",
 "how": "aligned + refs 0x5339dd60x124",
@@ -2619,6 +2906,14 @@
 "new": "0x533ab638",
 "how": "aligned + refs 0x533ab638x60",
 "ok": true
+},
+"0x533ab9bc": {
+"new": "0x533abaac",
+"how": "aligned + refs 0x533abaacx29",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
 },
 "0x533ad3c0": {
 "new": "0x533ad4b0",
@@ -2710,6 +3005,14 @@
 "new": "0x534345a0",
 "how": "aligned + refs 0x534345a0x1",
 "ok": true
+},
+"0x534371c4": {
+"new": "0x534372b4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
 },
 "0x534371c8": {
 "new": "0x534372b8",
@@ -3120,6 +3423,14 @@
 "new": "0x5354810c",
 "how": "aligned",
 "ok": true
+},
+"0x53549958": {
+"new": "0x53549a48",
+"how": "aligned + refs 0x53549a48x37",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
 },
 "0x53549ee8": {
 "new": "0x53549fd8",
@@ -3686,6 +3997,22 @@
 "how": "aligned",
 "ok": true
 },
+"0x53603514": {
+"new": "0x53603604",
+"how": "aligned + refs 0x53603604x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/hdrgain.ts"
+]
+},
+"0x5360351c": {
+"new": "0x5360360c",
+"how": "aligned + refs 0x5360360cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/hdrgain.ts"
+]
+},
 "0x53604a44": {
 "new": "0x53604b34",
 "how": "aligned + refs 0x53604b34x1",
@@ -3840,6 +4167,14 @@
 "new": "0x53669514",
 "how": "aligned + refs 0x53669514x5",
 "ok": true
+},
+"0x53669440": {
+"new": "0x53669530",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
 },
 "0x53669444": {
 "new": "0x53669534",
@@ -4031,6 +4366,33 @@
 "how": "aligned + refs 0x536b54d8x709",
 "ok": true
 },
+"0x536b55a4": {
+"new": "0x536b5694",
+"how": "aligned + refs 0x536b5694x83",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x536b57dc": {
+"new": "0x536b58cc",
+"how": "aligned + refs 0x536b58ccx100",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
+"0x536b57ec": {
+"new": "0x536b58dc",
+"how": "aligned + refs 0x536b58dcx105",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/grid.ts",
+"core/src/fw/gr3x/units.ts"
+]
+},
 "0x536b5d1c": {
 "new": "0x536b5e0c",
 "how": "aligned + refs 0x536b5e0cx639",
@@ -4128,6 +4490,14 @@
 "new": "0x536bf728",
 "how": "aligned + refs 0x536bf728x1",
 "ok": true
+},
+"0x536c2a30": {
+"new": "0x536c2a08",
+"how": "aligned + refs 0x536c2a08x7",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
 },
 "0x536c3f9c": {
 "new": "0x536c3f74",
@@ -4335,6 +4705,198 @@
 "how": "aligned + refs 0x536e8bb8x1",
 "ok": true
 },
+"0x536e9558": {
+"new": "0x536e9530",
+"how": "aligned + refs 0x536e9530x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9568": {
+"new": "0x536e9540",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9578": {
+"new": "0x536e9550",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e95a4": {
+"new": "0x536e957c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e95b0": {
+"new": "0x536e9588",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e95c0": {
+"new": "0x536e9598",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e95c4": {
+"new": "0x536e959c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e960c": {
+"new": "0x536e95e4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9614": {
+"new": "0x536e95ec",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e965c": {
+"new": "0x536e9634",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e96c0": {
+"new": "0x536e9698",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e96c4": {
+"new": "0x536e969c",
+"how": "aligned + refs 0x536e969cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9768": {
+"new": "0x536e9740",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e976c": {
+"new": "0x536e9744",
+"how": "aligned + refs 0x536e9744x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9778": {
+"new": "0x536e9750",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e97f8": {
+"new": "0x536e97d0",
+"how": "aligned + refs 0x536e97d0x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9808": {
+"new": "0x536e97e0",
+"how": "aligned + refs 0x536e97e0x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9a00": {
+"new": "0x536e99d8",
+"how": "aligned + refs 0x536e99d8x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9a10": {
+"new": "0x536e99e8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9ad4": {
+"new": "0x536e9aac",
+"how": "aligned + refs 0x536e9aacx2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9b20": {
+"new": "0x536e9af8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9b30": {
+"new": "0x536e9b08",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9b50": {
+"new": "0x536e9b28",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x536e9b54": {
+"new": "0x536e9b2c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
 "0x536eb0e4": {
 "new": "0x536eb0bc",
 "how": "aligned",
@@ -4478,6 +5040,14 @@
 "how": "aligned + refs 0x53852348x1",
 "ok": true
 },
+"0x538efb60": {
+"new": "0x538efb70",
+"how": "aligned + refs 0x538efb70x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
 "0x538f1fd4": {
 "new": "0x538f1fe4",
 "how": "aligned + refs 0x538f1fe4x1",
@@ -4505,6 +5075,14 @@
 "how": "aligned + refs 0x53b34500x1",
 "ok": true
 },
+"0x53b3649c": {
+"new": "0x53b35dc4",
+"how": "aligned + refs 0x53b35dc4x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
 "0x53b36a54": {
 "new": "0x53b3637c",
 "how": "aligned + refs 0x53b3637cx1",
@@ -4514,6 +5092,22 @@
 "new": "0x53b36714",
 "how": "aligned + refs 0x53b36714x1",
 "ok": true
+},
+"0x53b37188": {
+"new": "0x53b36ab0",
+"how": "aligned + refs 0x53b36ab0x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53b37514": {
+"new": "0x53b36e3c",
+"how": "aligned + refs 0x53b36e3cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/menu-lines.ts"
+]
 },
 "0x53b39a14": {
 "new": "0x53b3933c",
@@ -4615,6 +5209,14 @@
 "how": "aligned",
 "ok": true
 },
+"0x53c0aab4": {
+"new": "0x53c0a3f4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/matte.ts"
+]
+},
 "0x53c0ada8": {
 "new": "0x53c0a6e8",
 "how": "aligned + refs 0x53c0a6e8x2",
@@ -4683,6 +5285,14 @@
 "how": "aligned + refs 0x53d2fb70x1",
 "ok": true
 },
+"0x53d31258": {
+"new": "0x53d30c38",
+"how": "aligned + refs 0x53d30c38x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/hdrgain.ts"
+]
+},
 "0x53d615d8": {
 "new": "0x53d60fb8",
 "how": "aligned + refs 0x53d60fb8x2",
@@ -4720,6 +5330,14 @@
 "new": "0x53dc1538",
 "how": "aligned + refs 0x53dc1538x1",
 "ok": true
+},
+"0x53dc22d8": {
+"new": "0x53dc2410",
+"how": "aligned + refs 0x53dc2410x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
 },
 "0x53dc27a4": {
 "new": "0x53dc28dc",
@@ -4854,6 +5472,23 @@
 "how": "refs 0x553458b0x2",
 "ok": true
 },
+"0x55348f6c": {
+"new": "0x55348f6c",
+"how": "refs 0x55348f6cx3",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/battery.ts"
+]
+},
+"0x55349090": {
+"new": "0x55349090",
+"how": "override",
+"ok": true,
+"why": "battery percentage: guard of CpuInformationService's holder; 2.20's getter 0x5356e678 is 2.10's 0x5356e588 with the same guard 0x55349090 and object 0x55348f6c",
+"files": [
+"core/src/fw/gr3x/battery.ts"
+]
+},
 "0x55357000": {
 "new": "0x55357000",
 "how": "override",
@@ -4962,6 +5597,42 @@
 "how": "override",
 "ok": true,
 "why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+},
+"0x55804390": {
+"new": "0x55803c50",
+"how": "override",
+"ok": true,
+"why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
+"files": [
+"core/src/fw/gr3x/hdrgain.ts"
+]
+},
+"0x55804394": {
+"new": "0x55803c54",
+"how": "override",
+"ok": true,
+"why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
+"files": [
+"core/src/fw/gr3x/hdrgain.ts"
+]
+},
+"0x5580439c": {
+"new": "0x55803c5c",
+"how": "override",
+"ok": true,
+"why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
+"files": [
+"core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x558043a4": {
+"new": "0x55803c64",
+"how": "override",
+"ok": true,
+"why": "battery percentage: GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
+"files": [
+"core/src/fw/gr3x/battery.ts"
+]
 },
 "0x558043c0": {
 "new": "0x55803c80",

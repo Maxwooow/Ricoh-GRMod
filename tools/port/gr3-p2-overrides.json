@@ -115,6 +115,10 @@
   "new": "0x55803c48",
   "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
  },
+ "0x5580439c": {
+  "new": "0x55803c5c",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
  "0x558043c0": {
   "new": "0x55803c80",
   "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
@@ -366,5 +370,33 @@
  "0x533f4b10": {
   "new": "0x533f4c00",
   "reason": "dim-light AF: the AF drive-level choice (1.60 0x533f4a70), found once with 49 words around it equal up to relocation"
+ },
+ "0x55349090": {
+  "new": "0x55349090",
+  "reason": "battery percentage: guard of CpuInformationService's holder; 2.20's getter 0x5356e678 is 2.10's 0x5356e588 with the same guard 0x55349090 and object 0x55348f6c"
+ },
+ "0x558043a4": {
+  "new": "0x55803c64",
+  "reason": "battery percentage: GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x55804390": {
+  "new": "0x55803c50",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x5580438c": {
+  "new": "0x55803c4c",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x55804394": {
+  "new": "0x55803c54",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x55804398": {
+  "new": "0x55803c58",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043a0": {
+  "new": "0x55803c60",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
  }
 }
