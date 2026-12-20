@@ -398,5 +398,29 @@
  "0x558043a0": {
   "new": "0x55803c60",
   "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043a8": {
+  "new": "0x55803c68",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043ac": {
+  "new": "0x55803c6c",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043b0": {
+  "new": "0x55803c70",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043b4": {
+  "new": "0x55803c74",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043b8": {
+  "new": "0x55803c78",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x558043bc": {
+  "new": "0x55803c7c",
+  "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
  }
 }
