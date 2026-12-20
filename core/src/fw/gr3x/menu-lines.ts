@@ -96,6 +96,10 @@ export const GR3X_GRMOD_SETTING_BYTES = { softFocus: 0x9a1, dateImprint: 0x9a2 }
  */
 export const GR3X_SETTING_BITS: Readonly<Record<string, { byte: number; shift: number; bits: number }>> = {
   softFocus: { byte: 0x9a1, shift: 0, bits: 8 },
+  /** More ADJ lever slots (adjslots.ts): slots 6, 7, 8 (bits 0..4 the ADJ function; bits 5..7 of 0x932 the slot last used). */
+  adjSlot6: { byte: 0x932, shift: 0, bits: 8 },
+  adjSlot7: { byte: 0x933, shift: 0, bits: 8 },
+  adjSlot8: { byte: 0x9b1, shift: 0, bits: 8 },
 };
 
 // ---------------------------------------------------------------------------------------------------

@@ -414,5 +414,9 @@
  "0x55803c7c": {
   "new": "0x55803f3c",
   "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x53b38e2c": {
+  "new": "0x53b3dbbc",
+  "reason": "AdjModeController's vtable entry 9 (can the ADJ lever be used): the vtable is the constructor's literal (2.20 0x53b38e08 at 0x531a21b4, 2.21 0x53b3db98 at 0x531a310c), entry 9 holds the mapped function (0x531a0070 -> 0x531a0fc8); the only word holding it"
  }
 }

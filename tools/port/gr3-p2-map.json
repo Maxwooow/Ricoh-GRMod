@@ -83,6 +83,14 @@
 "how": "aligned",
 "ok": true
 },
+"0x5316cd28": {
+"new": "0x5316cde8",
+"how": "aligned + refs 0x5316cde8x94",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x5316f3b8": {
 "new": "0x5316f478",
 "how": "aligned + refs 0x5316f478x3",
@@ -94,6 +102,14 @@
 "ok": true,
 "files": [
 "core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x5316fef4": {
+"new": "0x5316ffb4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
 ]
 },
 "0x5316ff88": {
@@ -294,6 +310,30 @@
 "how": "aligned + refs 0x5319ffc0x1",
 "ok": true
 },
+"0x5319ff9c": {
+"new": "0x531a0070",
+"how": "aligned + refs 0x531a0070x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a0104": {
+"new": "0x531a01d8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a0124": {
+"new": "0x531a01f8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531a0154": {
 "new": "0x531a0228",
 "how": "aligned",
@@ -359,6 +399,30 @@
 "how": "aligned + refs 0x531a1564x1",
 "ok": true
 },
+"0x531a16c4": {
+"new": "0x531a1798",
+"how": "aligned + refs 0x531a1798x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a1874": {
+"new": "0x531a1948",
+"how": "aligned + refs 0x531a1948x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a1a58": {
+"new": "0x531a1b2c",
+"how": "aligned + refs 0x531a1b2cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531a1e34": {
 "new": "0x531a1f08",
 "how": "aligned + refs 0x531a1f08x1",
@@ -374,10 +438,154 @@
 "how": "aligned",
 "ok": true
 },
+"0x531a1f10": {
+"new": "0x531a1fe4",
+"how": "aligned + refs 0x531a1fe4x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a1f14": {
+"new": "0x531a1fe8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a1f3c": {
+"new": "0x531a2010",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a1fe4": {
+"new": "0x531a20b8",
+"how": "aligned + refs 0x531a20b8x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2034": {
+"new": "0x531a2108",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2038": {
+"new": "0x531a210c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2058": {
+"new": "0x531a212c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a20b4": {
+"new": "0x531a2188",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2820": {
+"new": "0x531a28f8",
+"how": "aligned + refs 0x531a28f8x31",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2848": {
+"new": "0x531a2920",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a28d8": {
+"new": "0x531a29b0",
+"how": "aligned + refs 0x531a29b0x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2904": {
+"new": "0x531a29dc",
+"how": "aligned + refs 0x531a29dcx5",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2934": {
+"new": "0x531a2a0c",
+"how": "aligned + refs 0x531a2a0cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2b10": {
+"new": "0x531a2be8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2b18": {
+"new": "0x531a2bf0",
+"how": "aligned + refs 0x531a2bf0x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2b94": {
+"new": "0x531a2c6c",
+"how": "aligned + refs 0x531a2c6cx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a2bdc": {
+"new": "0x531a2cb4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531a3100": {
 "new": "0x531a31d8",
 "how": "aligned + refs 0x531a31d8x3",
 "ok": true
+},
+"0x531a3180": {
+"new": "0x531a3258",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
 },
 "0x531a31ac": {
 "new": "0x531a3284",
@@ -419,15 +627,287 @@
 "how": "aligned + refs 0x531a3adcx1",
 "ok": true
 },
+"0x531a3c54": {
+"new": "0x531a3d2c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3c74": {
+"new": "0x531a3d4c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3c78": {
+"new": "0x531a3d50",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3d1c": {
+"new": "0x531a3df4",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3d38": {
+"new": "0x531a3e10",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3d40": {
+"new": "0x531a3e18",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3d60": {
+"new": "0x531a3e38",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3d6c": {
+"new": "0x531a3e44",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531a3d94": {
 "new": "0x531a3e6c",
 "how": "aligned + refs 0x531a3e6cx1",
 "ok": true
 },
+"0x531a3e98": {
+"new": "0x531a3f70",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3eb8": {
+"new": "0x531a3f90",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a3ec0": {
+"new": "0x531a3f98",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531a405c": {
 "new": "0x531a4134",
 "how": "aligned + refs 0x531a4134x1",
 "ok": true
+},
+"0x531a413c": {
+"new": "0x531a4214",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4168": {
+"new": "0x531a4240",
+"how": "aligned + refs 0x531a4240x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4424": {
+"new": "0x531a44fc",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4434": {
+"new": "0x531a450c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4444": {
+"new": "0x531a451c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a446c": {
+"new": "0x531a4544",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4474": {
+"new": "0x531a454c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4478": {
+"new": "0x531a4550",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a44b4": {
+"new": "0x531a458c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a44d0": {
+"new": "0x531a45a8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4504": {
+"new": "0x531a45dc",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4510": {
+"new": "0x531a45e8",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a452c": {
+"new": "0x531a4604",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4534": {
+"new": "0x531a460c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4638": {
+"new": "0x531a4710",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4660": {
+"new": "0x531a4738",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4668": {
+"new": "0x531a4740",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4708": {
+"new": "0x531a47e0",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a470c": {
+"new": "0x531a47e4",
+"how": "aligned + refs 0x531a47e4x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a47c4": {
+"new": "0x531a489c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a47d4": {
+"new": "0x531a48ac",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a4864": {
+"new": "0x531a493c",
+"how": "aligned + refs 0x531a493cx5",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531a48f0": {
+"new": "0x531a49c8",
+"how": "aligned + refs 0x531a49c8x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
 },
 "0x531a4d68": {
 "new": "0x531a4e40",
@@ -678,6 +1158,14 @@
 "new": "0x531b3bdc",
 "how": "aligned + refs 0x531b3bdcx1",
 "ok": true
+},
+"0x531b3bac": {
+"new": "0x531b3c84",
+"how": "aligned + refs 0x531b3c84x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
 },
 "0x531b4dec": {
 "new": "0x531b4ec4",
@@ -964,6 +1452,14 @@
 "how": "aligned",
 "ok": true
 },
+"0x531c4d20": {
+"new": "0x531c4df8",
+"how": "aligned + refs 0x531c4df8x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531c5950": {
 "new": "0x531c5a28",
 "how": "aligned + refs 0x531c5a28x1",
@@ -989,6 +1485,38 @@
 "how": "aligned",
 "ok": true
 },
+"0x531c5d9c": {
+"new": "0x531c5e74",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c6070": {
+"new": "0x531c6148",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c608c": {
+"new": "0x531c6164",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c6098": {
+"new": "0x531c6170",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x531c60e8": {
 "new": "0x531c61c0",
 "how": "aligned",
@@ -998,6 +1526,46 @@
 "new": "0x531c61cc",
 "how": "aligned",
 "ok": true
+},
+"0x531c6144": {
+"new": "0x531c621c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c6168": {
+"new": "0x531c6240",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c6234": {
+"new": "0x531c630c",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c624c": {
+"new": "0x531c6324",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x531c6268": {
+"new": "0x531c6340",
+"how": "aligned",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
 },
 "0x531c6318": {
 "new": "0x531c63f0",
@@ -1293,6 +1861,14 @@
 "how": "aligned + refs 0x5323f34cx1",
 "ok": true
 },
+"0x53243560": {
+"new": "0x53243638",
+"how": "aligned + refs 0x53243638x7",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x53243a08": {
 "new": "0x53243ae0",
 "how": "aligned + refs 0x53243ae0x3",
@@ -1302,6 +1878,14 @@
 "new": "0x53245338",
 "how": "aligned + refs 0x53245338x9",
 "ok": true
+},
+"0x53246324": {
+"new": "0x532463fc",
+"how": "aligned + refs 0x532463fcx2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
 },
 "0x5324633c": {
 "new": "0x53246414",
@@ -2643,6 +3227,14 @@
 "core/src/fw/gr3x/units.ts"
 ]
 },
+"0x53393e00": {
+"new": "0x53393ef0",
+"how": "aligned + refs 0x53393ef0x162",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
 "0x53394610": {
 "new": "0x53394700",
 "how": "aligned + refs 0x53394700x38",
@@ -2913,6 +3505,30 @@
 "ok": true,
 "files": [
 "core/src/fw/gr3x/matte.ts"
+]
+},
+"0x533abeb0": {
+"new": "0x533abfa0",
+"how": "aligned + refs 0x533abfa0x210",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x533ac1b4": {
+"new": "0x533ac2a4",
+"how": "aligned + refs 0x533ac2a4x150",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x533ac568": {
+"new": "0x533ac658",
+"how": "aligned + refs 0x533ac658x48",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
 ]
 },
 "0x533ad3c0": {
@@ -5107,6 +5723,23 @@
 "ok": true,
 "files": [
 "core/src/fw/gr3x/menu-lines.ts"
+]
+},
+"0x53b39504": {
+"new": "0x53b38e2c",
+"how": "override",
+"ok": true,
+"why": "AdjModeController's vtable entry 9 (can the ADJ lever be used): the vtable is the constructor's literal (2.10 0x53b394e0 at 0x531a20e0, 2.20 0x53b38e08 at 0x531a21b4), entry 9 holds the mapped function (0x5319ff9c -> 0x531a0070); the only word holding it",
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
+]
+},
+"0x53b3955c": {
+"new": "0x53b38e84",
+"how": "aligned + refs 0x53b38e84x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/adjslots.ts"
 ]
 },
 "0x53b39a14": {

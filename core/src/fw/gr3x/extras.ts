@@ -30,6 +30,8 @@ export interface Gr3xExtras {
   halationSwitch?: boolean;
   /** Soft focus (ADJ, needs `adjSoftFocus`) also a line of the still menu (menu-lines.ts). */
   softFocusMenu?: true;
+  /** More ADJ lever slots (adjslots.ts): 6, 7 or 8 instead of the camera's five (5, the camera's, is left out). */
+  adjSlots?: 6 | 7 | 8;
 }
 
 /** The extras as they are built and recorded: validated, defaults left out; undefined for none. */
@@ -37,7 +39,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (x === undefined || x === null) return undefined;
   if (typeof x !== 'object') throw new FirmwareError('bad-edit', 'IIIx extras');
   const e = x as Record<string, unknown>, out: Gr3xExtras = {};
-  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
+  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'adjSlots') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
   if (e.customGrid !== undefined) {
     if (!validCustomGrid(e.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');
     if (!isCameraGrid(e.customGrid)) out.customGrid = { g3: [...e.customGrid.g3], g4: [...e.customGrid.g4] };
@@ -60,5 +62,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (typeof e.halationSwitch === 'boolean') out.halationSwitch = e.halationSwitch;
   if (e.softFocusMenu !== undefined && typeof e.softFocusMenu !== 'boolean') throw new FirmwareError('bad-edit', 'softFocusMenu must be boolean');
   if (e.softFocusMenu === true) out.softFocusMenu = true;
+  if (e.adjSlots !== undefined && !(e.adjSlots === 5 || e.adjSlots === 6 || e.adjSlots === 7 || e.adjSlots === 8)) throw new FirmwareError('bad-edit', 'adjSlots: 5 to 8 ADJ lever slots');
+  if (e.adjSlots === 6 || e.adjSlots === 7 || e.adjSlots === 8) out.adjSlots = e.adjSlots;
   return Object.keys(out).length ? out : undefined;
 }

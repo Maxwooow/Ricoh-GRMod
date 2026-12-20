@@ -35,6 +35,8 @@ import { installGr3xHdrGainMap } from './hdrgain';
 import { GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
 import { GR3X_SNAP_FEET, GR3X_SNAP_METRES, GR3X_SNAP_TEXT_IDS, GR3X_UNIT_ICON_H, GR3X_UNIT_ICON_W, GR3X_UNIT_LABELS, gr3xUnitLabelPixels, installGr3xScaleFeet } from './units';
 import { installGr3xGuardR10 } from './guard';
+import { GR3X_ADJ_SLOT_BYTES, GR3X_ADJ_TEXT_SETTING1, gr3xAdjSlotsMenuParts, gr3xSettingName, installGr3xAdjSlots, installGr3xAdjSlotsSubmenu } from './adjslots';
+import { GR3X_MENU_SITES } from './datestamp';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
 import type { Gr3xMenuRatio } from './geometry';
 import { GR3X_PROFILE, openGr3xOfficial } from './profile';
@@ -269,7 +271,11 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   if (extras?.softFocusMenu && !softFocus) fail('IIIx soft focus menu line: needs soft focus on the ADJ lever');
   const menuLines = gr3xExtraMenuLines(extras, softFocus ? { softFocusText: softText } : {}), lineAssets = gr3xMenuLineAssets(menuLines);
   const lineText = m.textCount + additions.length + (softFocus ? 1 : 0) + dateTexts + pictureTexts;
-  const columns = lineText + lineAssets.texts.length;
+  // Extras' more ADJ lever slots (adjslots.ts): the names of ADJ Mode Setting's lines 6..N after the lines' texts.
+  const adjSlots = extras?.adjSlots ?? 0;
+  if (adjSlots && features.lookMenu === true) fail('IIIx more ADJ slots: not with the look menu (both change the controller factory)');
+  const adjText = lineText + lineAssets.texts.length, adjTexts = adjSlots ? adjSlots - 5 : 0;
+  const columns = adjText + adjTexts;
   // Date imprint: name, the two style names; two style icons (after the soft-focus ones).
   const dateText = softText + (softFocus ? 1 : 0), dateIcon = softIcon + (softFocus ? 1 : 0);
   const dateIds = { name: dateText, short: dateText + 1, long: dateText + 2, iconShort: dateIcon, iconLong: dateIcon + 1,
@@ -327,6 +333,17 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     const record = append(Uint8Array.from([names[lang].length + 1, 1, 0, 0, ...words([text])]));
     new DataView(rows[row].buffer).setUint32((lineText + k) * 4, record, true);
   }));
+  // Extras: "Setting6".."SettingN" (more ADJ slots), each language's from its own "Setting1".
+  if (adjTexts) rows.forEach(row => {
+    const desc = new DataView(row.buffer).getUint32(GR3X_ADJ_TEXT_SETTING1 * 4, true), units = read(desc, 1)[0], t = read(word(desc + 4), Math.max(0, units - 1) * 2);
+    let setting1 = ''; for (let i = 0; i + 1 < units; i++) setting1 += String.fromCharCode(t[2 * i] | (t[2 * i + 1] << 8));
+    for (let j = 0; j < adjTexts; j++) {
+      const name = gr3xSettingName(setting1, 6 + j);
+      const text = append(utf16z(name));
+      const record = append(Uint8Array.from([name.length + 1, 1, 0, 0, ...words([text])]));
+      new DataView(row.buffer).setUint32((adjText + j) * 4, record, true);
+    }
+  });
   // Extras: Snap Focus Distance in feet, in every language (units.ts).
   if (extras?.distanceFeet) {
     const textOf = (record: number) => {
@@ -450,6 +467,10 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const shadowEntries = extras?.shadowLearn ? installGr3xShadowLearn({ code, append, patch, word }) : {};
   // The HDR gain map: always on (the menu's switch, when there is one, goes in as `offBit`).
   const hdrEntries = extras?.hdrGainMap ? installGr3xHdrGainMap({ code, append, patch, word }) : {};
+  // More ADJ lever slots: the controller here, ADJ Mode Setting's lines with the other menu additions below.
+  const adjSlotsInstalled = adjSlots ? installGr3xAdjSlots({ code, append, patch, word, read }, adjSlots) : undefined;
+  const adjMenu = adjSlotsInstalled ? gr3xAdjSlotsMenuParts({ code, append, patch, word, read }, adjSlots, adjSlotsInstalled,
+    Array.from({ length: adjTexts }, (_, j) => adjText + j), GR3X_MENU_SITES.SELECT_TABLE, GR3X_MENU_SITES.SUB_TABLE) : undefined;
   const endScreen = pictureSub ? installGr3xEndScreen({ code, append, patch, word }, { ...endIds,
     choices: pictures.map(x => x.id!), resources: pictures.map((_, k) => GR3X_JPEG_TABLE_COUNT + k), ...(date8 ? { modeByte: true } : {}),
     ...(round10 ? { r10: { sites, u32: word } } : {}) }) : undefined;
@@ -467,15 +488,17 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     if (films.length > 20) fail('IIIx film names');
     return { ...GR3X_FACTORY_LOOK_NAMES, ...Object.fromEntries(films.map((n, k) => [GR3X_STASH_FILM + k, n])) } as Record<number, string>;
   })() : undefined;
-  const dateEntries = dateImprint || pictureCount || lines.length ? {
+  const dateEntries: Record<string, number> = dateImprint || pictureCount || lines.length || adjMenu ? {
     ...(endScreen ?? {}),
     ...installGr3xMenuAdditions({ code, append, patch, word, read }, { ...(dateImprint ? { date: dateIds, dateForm } : {}),
       ...(pictureCount && !pictureSub ? { picture: pictureIds } : {}),
       ...(endScreen ? { endScreen: { typeText: endIds.typeText, pictureText: endIds.pictureText, lineType: endScreen.endScreenLineType, linePicture: endScreen.endScreenLinePicture } } : {}),
-      ...(round7 ? { onOffText: true } : {}), ...(date8 ? { round8: true } : {}), ...(round10 ? { zeroFillDone: true } : {}), ...(lines.length ? { lines } : {}) }),
+      ...(round7 ? { onOffText: true } : {}), ...(date8 ? { round8: true } : {}), ...(round10 ? { zeroFillDone: true } : {}), ...(lines.length ? { lines } : {}),
+      ...(adjMenu ? { adjSlots: adjMenu } : {}) }),
     ...(dateImprint ? installGr3xDateImprintStage({ code, append, patch, word, read },
       round7 ? { stash: GR3X_HALATION_STASH, monoFilms: layer.monoFilms ?? [], ...(lookNames ? { names: lookNames } : {}), ...(round10 ? { r10: true } : {}) } : undefined) : {}),
     ...(pictureCount ? installGr3xPictureStage({ code, append, patch, word, read }, pictureCount, { pick: !pictureSub }) : {}) } : {};
+  const adjSubmenuEntries = adjMenu ? installGr3xAdjSlotsSubmenu({ code, append, patch, word, read }, adjSlots, dateEntries.adjSlotsExtraRecord) : {};
   // Round 7 without films: the look word for the date imprint (the image-control layer's
   // development adapter writes it when there are films), and the settings guard.
   const lookEntries = round7 && !layer.looksFollow ? (() => {
@@ -498,7 +521,8 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     const layout = features.lookLayout && !isGr3xFactoryLayout(features.lookLayout, 0) ? features.lookLayout : undefined;
     if (features.lookLayout) validateGr3xLookLayout(features.lookLayout, 0);
     const layoutEntries = layout ? installGr3xLookLayout({ code, append, patch, u32: word, read }, layout, 0) : {};
-    const guardOptions = { films: 0, maxRatio: gr3xMaxId(menu), ...(layout ? { hidden: layout.hidden } : {}), ...(round10 && softFocus ? { softFocusR10: true } : {}), ...(extras?.softFocusMenu ? { softFocusMenu: true } : {}) };
+    const guardOptions = { films: 0, maxRatio: gr3xMaxId(menu), ...(layout ? { hidden: layout.hidden } : {}), ...(round10 && softFocus ? { softFocusR10: true } : {}), ...(extras?.softFocusMenu ? { softFocusMenu: true } : {}),
+      ...(round10 && softFocus && adjSlots ? { adjExtraSlots: GR3X_ADJ_SLOT_BYTES.slice(0, adjSlots - 5) } : {}) };
     return { ...out, ...layoutEntries, ...(round10 ? installGr3xGuardR10({ code, patch, u32: word, sites }, guardOptions) : installGr3xGuard({ code, patch, u32: word }, guardOptions)) };
   })() : {};
   const payload = new Uint8Array((length + 3) & ~3);
@@ -509,7 +533,7 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
     schema: 1, kind: 'gr3x-adj-patchset' as const, profile: profile.id,
     originalRtosSha256: profile.rtosSha256, originalLength: p.rtosLength, base: BASE,
     sites, append: { address: geometry.append.address, bytes: hex(payload) }, geometry,
-    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...softEntries, ...dateEntries, ...lookEntries },
+    entries: { ...geometry.entries, ...scaffold, ratioText, ratioIcon, fnCycle, ...imageEntries, ...developEntries, ...afEntries, ...mapEntries, ...liveEntries, ...rawEntries, ...shadingEntries, ...fullRawEntries, ...gridEntries, ...batteryEntries, ...shadowEntries, ...matteEntries, ...hdrEntries, ...softEntries, ...dateEntries, ...lookEntries, ...(adjSlotsInstalled?.entries ?? {}), ...adjSubmenuEntries },
     catalogs: { order, textRoots, textColumns: columns, iconRoot, iconCount },
     adjSoftFocus: softFocus,
     dateImprint: dateImprint ? { ...dateIds, form: dateForm, ...(round7 ? { iconOff: 296, iconOn: 297 } : {}), ...(lookNames ? { names: lookNames } : {}) } : undefined,

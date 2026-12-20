@@ -64,6 +64,9 @@ export interface Gr3xGuardOptions {
   /** With soft focus also a line of the still menu (extras' softFocusMenu, menu-lines.ts): soft focus on no
    * ADJ slot can be seen and changed there, so it is no longer turned off (GR IV: the byte alone decides). */
   softFocusMenu?: boolean;
+  /** More ADJ lever slots (adjslots.ts): the settings bytes of slots 6..N (function in bits 0..4), which count as
+   * slots holding soft focus too. */
+  adjExtraSlots?: readonly number[];
 }
 const SOFT_FOCUS_BYTE = 0x9a1;
 const ADJ_SLOT_BYTES = [0x918, 0x91a, 0x91c, 0x91e, 0x920];
@@ -94,6 +97,7 @@ export function installGr3xGuardCode(p: Gr3xGuardProgram, o: Gr3xGuardOptions) {
   if (o.softFocusR10) {
     lines.push(`ldrb r2,[r0,#${SOFT_FOCUS_BYTE}]`, 'sub r2,r2,#1', 'cmp r2,#2', 'bxhi lr');
     for (const f of ADJ_SLOT_BYTES) lines.push(`ldrb r2,[r0,#${f}]`, 'cmp r2,#9', 'bxeq lr');
+    for (const f of o.adjExtraSlots ?? []) lines.push(`ldrb r2,[r0,#${f}]`, 'and r2,r2,#0x1f', 'cmp r2,#9', 'bxeq lr');
     lines.push('mov r3,#9', 'mov r1,#0');
     for (const f of ADJ_SLOT_BYTES) lines.push(`ldrb r2,[r0,#${f}]`, 'cmp r2,#0x13', `strbeq r3,[r0,#${f}]`, 'moveq r1,#1');
     // Still on no slot: soft focus off (rounds 6..9 applied it only from a slot; on no slot it could

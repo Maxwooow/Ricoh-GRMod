@@ -127,6 +127,14 @@
     "core/src/fw/gr3x170/round10.ts"
    ]
   },
+  "0x5316cde8": {
+   "new": "0x5316dd64",
+   "how": "aligned + refs 0x5316dd64x93",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x5316f478": {
    "new": "0x53170474",
    "how": "aligned + refs 0x53170474x3",
@@ -146,6 +154,14 @@
    "why": "TopMenuController allocation `movw r0,#0x13bc` (menu-lines.ts): the factory case moved in 2.21; the 10 words before it are equal up to relocation, and it is the only movw #0x13bc in 0x53160000..0x53180000",
    "files": [
     "core/src/fw/gr3x170/menu-lines.ts"
+   ]
+  },
+  "0x5316ffb4": {
+   "new": "0x53170fb0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x53170048": {
@@ -419,6 +435,30 @@
     "core/src/fw/gr3x170/adj-softfocus.ts"
    ]
   },
+  "0x531a0070": {
+   "new": "0x531a0fc8",
+   "how": "aligned + refs 0x531a0fc8x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a01d8": {
+   "new": "0x531a1130",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a01f8": {
+   "new": "0x531a1150",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531a0228": {
    "new": "0x531a1180",
    "how": "aligned",
@@ -528,6 +568,30 @@
     "core/src/fw/gr3x170/adj-softfocus.ts"
    ]
   },
+  "0x531a1798": {
+   "new": "0x531a26f0",
+   "how": "aligned + refs 0x531a26f0x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a1948": {
+   "new": "0x531a28a0",
+   "how": "aligned + refs 0x531a28a0x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a1b2c": {
+   "new": "0x531a2a84",
+   "how": "aligned + refs 0x531a2a84x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531a1f08": {
    "new": "0x531a2e60",
    "how": "aligned + refs 0x531a2e60x1",
@@ -552,12 +616,156 @@
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
+  "0x531a1fe4": {
+   "new": "0x531a2f3c",
+   "how": "aligned + refs 0x531a2f3cx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a1fe8": {
+   "new": "0x531a2f40",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2010": {
+   "new": "0x531a2f68",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a20b8": {
+   "new": "0x531a3010",
+   "how": "aligned + refs 0x531a3010x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2108": {
+   "new": "0x531a3060",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a210c": {
+   "new": "0x531a3064",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a212c": {
+   "new": "0x531a3084",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2188": {
+   "new": "0x531a30e0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a28f8": {
+   "new": "0x531a3850",
+   "how": "aligned + refs 0x531a3850x31",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2920": {
+   "new": "0x531a3878",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a29b0": {
+   "new": "0x531a3908",
+   "how": "aligned + refs 0x531a3908x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a29dc": {
+   "new": "0x531a3934",
+   "how": "aligned + refs 0x531a3934x5",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2a0c": {
+   "new": "0x531a3964",
+   "how": "aligned + refs 0x531a3964x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2be8": {
+   "new": "0x531a3b40",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2bf0": {
+   "new": "0x531a3b48",
+   "how": "aligned + refs 0x531a3b48x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2c6c": {
+   "new": "0x531a3bc4",
+   "how": "aligned + refs 0x531a3bc4x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a2cb4": {
+   "new": "0x531a3c0c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531a31d8": {
    "new": "0x531a4130",
    "how": "aligned + refs 0x531a4130x3",
    "ok": true,
    "files": [
     "tools/gr3x170/adj_softfocus_probe.py"
+   ]
+  },
+  "0x531a3258": {
+   "new": "0x531a41b0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x531a3284": {
@@ -627,6 +835,70 @@
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
+  "0x531a3d2c": {
+   "new": "0x531a4c84",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3d4c": {
+   "new": "0x531a4ca4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3d50": {
+   "new": "0x531a4ca8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3df4": {
+   "new": "0x531a4d4c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3e10": {
+   "new": "0x531a4d68",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3e18": {
+   "new": "0x531a4d70",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3e38": {
+   "new": "0x531a4d90",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3e44": {
+   "new": "0x531a4d9c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531a3e6c": {
    "new": "0x531a4dc4",
    "how": "aligned + refs 0x531a4dc4x1",
@@ -635,12 +907,220 @@
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
+  "0x531a3f70": {
+   "new": "0x531a4ec8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3f90": {
+   "new": "0x531a4ee8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a3f98": {
+   "new": "0x531a4ef0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531a4134": {
    "new": "0x531a508c",
    "how": "aligned + refs 0x531a508cx1",
    "ok": true,
    "files": [
     "tools/gr3x170/adj_softfocus_probe.py"
+   ]
+  },
+  "0x531a4214": {
+   "new": "0x531a516c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4240": {
+   "new": "0x531a5198",
+   "how": "aligned + refs 0x531a5198x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a44fc": {
+   "new": "0x531a5454",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a450c": {
+   "new": "0x531a5464",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a451c": {
+   "new": "0x531a5474",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4544": {
+   "new": "0x531a549c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a454c": {
+   "new": "0x531a54a4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4550": {
+   "new": "0x531a54a8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a458c": {
+   "new": "0x531a54e4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a45a8": {
+   "new": "0x531a5500",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a45dc": {
+   "new": "0x531a5534",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a45e8": {
+   "new": "0x531a5540",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4604": {
+   "new": "0x531a555c",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a460c": {
+   "new": "0x531a5564",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4710": {
+   "new": "0x531a5668",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4738": {
+   "new": "0x531a5690",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a4740": {
+   "new": "0x531a5698",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a47e0": {
+   "new": "0x531a5738",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a47e4": {
+   "new": "0x531a573c",
+   "how": "aligned + refs 0x531a573cx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a489c": {
+   "new": "0x531a57f4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a48ac": {
+   "new": "0x531a5804",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a493c": {
+   "new": "0x531a5894",
+   "how": "aligned + refs 0x531a5894x5",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531a49c8": {
+   "new": "0x531a5920",
+   "how": "aligned + refs 0x531a5920x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x531a4e40": {
@@ -1101,6 +1581,14 @@
     "core/src/fw/gr3x170/datestamp.ts"
    ]
   },
+  "0x531b3c84": {
+   "new": "0x531b4bd8",
+   "how": "aligned + refs 0x531b4bd8x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531b4ec4": {
    "new": "0x531b5e18",
    "how": "aligned + refs 0x531b5e18x1",
@@ -1132,6 +1620,7 @@
    "how": "aligned + refs 0x531b65b4x1",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
@@ -1198,6 +1687,7 @@
    "how": "aligned + refs 0x531b81e0x1",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
@@ -1264,6 +1754,7 @@
    "how": "aligned + refs 0x531b9980x1",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
@@ -1597,6 +2088,14 @@
     "core/src/fw/gr3x170/datestamp.ts"
    ]
   },
+  "0x531c4df8": {
+   "new": "0x531c5d5c",
+   "how": "aligned + refs 0x531c5d5cx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531c5a28": {
    "new": "0x531c698c",
    "how": "override",
@@ -1649,6 +2148,38 @@
     "tools/gr3x170/endscreen_probe.py"
    ]
   },
+  "0x531c5e74": {
+   "new": "0x531c6dfc",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c6148": {
+   "new": "0x531c70d0",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c6164": {
+   "new": "0x531c70ec",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c6170": {
+   "new": "0x531c70f8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x531c61c0": {
    "new": "0x531c7148",
    "how": "aligned",
@@ -1667,6 +2198,46 @@
     "core/src/fw/gr3x170/datestamp.ts",
     "tools/gr3x170/datestamp_probe.py",
     "tools/gr3x170/endscreen_probe.py"
+   ]
+  },
+  "0x531c621c": {
+   "new": "0x531c71a4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c6240": {
+   "new": "0x531c71c8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c630c": {
+   "new": "0x531c7294",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c6324": {
+   "new": "0x531c72ac",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x531c6340": {
+   "new": "0x531c72c8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x531c63f0": {
@@ -1943,6 +2514,7 @@
    "how": "aligned + refs 0x5320d160x14730",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/menu-lines.ts",
@@ -2016,6 +2588,7 @@
    "how": "aligned + refs 0x5320da54x521",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "tools/gr3x170/adj_probe.py",
     "tools/gr3x170/adj_softfocus_probe.py"
@@ -2191,6 +2764,14 @@
     "tools/gr3x170/slots_probe.py"
    ]
   },
+  "0x53243638": {
+   "new": "0x53245ce8",
+   "how": "aligned + refs 0x53245ce8x7",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x53243ae0": {
    "new": "0x53246190",
    "how": "aligned + refs 0x53246190x3",
@@ -2208,6 +2789,14 @@
     "core/src/fw/gr3x170/guard.ts",
     "core/src/fw/gr3x170/matte.ts",
     "core/src/fw/gr3x170/profile.ts"
+   ]
+  },
+  "0x532463fc": {
+   "new": "0x53248aac",
+   "how": "aligned + refs 0x53248aacx2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x53246414": {
@@ -3555,6 +4144,7 @@
    "how": "aligned + refs 0x532961d4x11",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "tools/gr3x170/adj_softfocus_probe.py"
    ]
   },
@@ -4529,11 +5119,20 @@
     "core/src/fw/gr3x170/units.ts"
    ]
   },
+  "0x53393ef0": {
+   "new": "0x53396830",
+   "how": "aligned + refs 0x53396830x162",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x53394700": {
    "new": "0x53397040",
    "how": "aligned + refs 0x53397040x38",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/menu-lines.ts",
     "tools/gr3x170/endscreen_probe.py"
@@ -4688,6 +5287,7 @@
    "how": "aligned + refs 0x5339d3dcx316",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "tools/gr3x170/endscreen_probe.py",
     "tools/gr3x170/native/endscreen.c"
    ]
@@ -4927,6 +5527,7 @@
    "how": "aligned + refs 0x533a94acx19",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/datestamp.ts",
     "tools/gr3x170/datestamp8_probe.py",
     "tools/gr3x170/datestamp_probe.py"
@@ -4958,11 +5559,36 @@
     "core/src/fw/gr3x170/matte.ts"
    ]
   },
+  "0x533abfa0": {
+   "new": "0x533ae8ec",
+   "how": "aligned + refs 0x533ae8ecx210",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x533ac2a4": {
+   "new": "0x533aebf0",
+   "how": "aligned + refs 0x533aebf0x150",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x533ac658": {
+   "new": "0x533aefa4",
+   "how": "aligned + refs 0x533aefa4x48",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x533ad4b0": {
    "new": "0x533afdfc",
    "how": "aligned + refs 0x533afdfcx1263",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/endscreen.ts",
     "core/src/fw/gr3x170/grid.ts",
     "core/src/fw/gr3x170/matte.ts",
@@ -7243,6 +7869,7 @@
    "how": "aligned + refs 0x536b2880x3568",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/films-r10.ts",
     "core/src/fw/gr3x170/hdrgain.ts",
     "core/src/fw/gr3x170/jpeg-stage.ts",
@@ -8394,12 +9021,30 @@
     "core/src/fw/gr3x170/menu-lines.ts"
    ]
   },
+  "0x53b38e2c": {
+   "new": "0x53b3dbbc",
+   "how": "override",
+   "ok": true,
+   "why": "AdjModeController's vtable entry 9 (can the ADJ lever be used): the vtable is the constructor's literal (2.20 0x53b38e08 at 0x531a21b4, 2.21 0x53b3db98 at 0x531a310c), entry 9 holds the mapped function (0x531a0070 -> 0x531a0fc8); the only word holding it",
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
+  "0x53b38e84": {
+   "new": "0x53b3dc14",
+   "how": "aligned + refs 0x53b3dc14x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/adjslots.ts"
+   ]
+  },
   "0x53b3933c": {
    "new": "0x53b3e0cc",
    "how": "aligned + refs 0x53b3e0ccx18",
    "ok": true,
    "files": [
-    "core/src/fw/gr3x170/adj-softfocus.ts"
+    "core/src/fw/gr3x170/adj-softfocus.ts",
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x53b395a0": {
@@ -8447,7 +9092,8 @@
    "how": "aligned + refs 0x53b536f8x3",
    "ok": true,
    "files": [
-    "core/src/fw/gr3x170/adj-softfocus.ts"
+    "core/src/fw/gr3x170/adj-softfocus.ts",
+    "core/src/fw/gr3x170/adjslots.ts"
    ]
   },
   "0x53b588d8": {
@@ -8962,6 +9608,7 @@
    "why": "user settings object pointer: the settings object 0x55063f30 is 0x55064200 at every reference in 2.21 (3 of 3)",
    "files": [
     "core/src/fw/gr3x170/adj-softfocus.ts",
+    "core/src/fw/gr3x170/adjslots.ts",
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/menu-lines.ts",
     "core/src/fw/gr3x170/shutdown.ts",
