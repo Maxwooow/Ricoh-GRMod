@@ -680,9 +680,10 @@ def main():
              flagobj=m(0x53654150), flag=m(0x53654220), singleton=m(0x536659ac), preview=m(0x5366632c),
              afrect=m(0x532afbb4), ensure=m(0x5320ad88), record=m(0x55063f34))
     if menu:
-        # the still menu's hooks (menu-lines.ts / datestamp.ts): builder, the list's factory, SetCurrentMenu, key map; wide layout
+        # the still menu's hooks (menu-lines.ts / datestamp.ts): builder, the list's factory, SetCurrentMenu, key map; wide layout;
+        # the text readers' bound (2.21: the immediate of a compare, adj.ts textBounds), which the line's texts move
         A['menuhooks'] = [m(x) for x in (0x5319a778, 0x5316f3b8, 0x531b9640, 0x53221a4c, 0x5316fcec, 0x5319a950, 0x5319a970, 0x5319a97c,
-                                         0x53198b54, 0x53198b60, 0x53199bc8, 0x53198d6c)]
+                                         0x53198b54, 0x53198b60, 0x53199bc8, 0x53198d6c, 0x533966d4, 0x533970ec)]
     A['livefn'] = ad.near(0x53669424, 0x53669440)
     A['secfn'] = ad.near(0x53437170, 0x534371c4, 40)
     A['ctor'] = ad.near(0x5339bfb8, 0x5339c01c, 26)

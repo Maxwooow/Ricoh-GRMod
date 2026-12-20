@@ -69,9 +69,9 @@ A = {
     '2.21': dict(execute=0x53507214, cache=(0x536BF338, 0x536BF324), pvt=0x53C6A838, wvt=0x53D39188, write=0x535FF0F0, write2=0x535FF28C, assrt=0x536BCA48, pause=0x536B404C,
                  pieces=0x55358194, alloc=0x536B2880, free=0x536B28BC, state=0x55803F14, ram=(0x54084640, 0x3A300), stash=0x55803EF8, settings=0x55064204),
 }
-# The still menu's hooks (menu-lines.ts / datestamp.ts: the builder's entry, the list's controller factory, SetCurrentMenu
+# The still menu's hooks (menu-lines.ts / datestamp.ts: the builder's entry, the list's controller factory, SetCurrentMenu, the text bounds
 # and key map; the wide layout's allocation, builder, OK, drawing, rows).
-MENU_HOOKS = {'2.10': (0x5319A778, 0x5316F3B8, 0x531B9640, 0x53221A4C, 0x5316FCEC, 0x5319A950, 0x5319A970, 0x5319A97C, 0x53198B54, 0x53198B60, 0x53199BC8, 0x53198D6C)}
+MENU_HOOKS = {'2.10': (0x5319A778, 0x5316F3B8, 0x531B9640, 0x53221A4C, 0x533966D4, 0x533970EC, 0x5316FCEC, 0x5319A950, 0x5319A970, 0x5319A97C, 0x53198B54, 0x53198B60, 0x53199BC8, 0x53198D6C)}
 def _menu_hooks(table):
     import re
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', table)).read()
