@@ -23,6 +23,8 @@ export interface Gr3xExtras {
   ratioShade?: true;
   /** Its tone, chosen when the firmware is built; 'dark' (black at 50 %, the default) is left out. */
   ratioShadeTone?: 'light';
+  /** Its brightness chosen in the camera instead (a line of the still menu: black, 50 %, 25 %, none; matte.ts). */
+  shadeMenu?: true;
   /** An HDR gain map in every JPEG (hdrgain.ts), switched by a line of the still menu (HDR, after Color Space; On by default). */
   hdrGainMap?: true;
   /** Halation as one switch for the films (halation-switch.ts): true every film with GR Mod 0.9's
@@ -39,7 +41,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (x === undefined || x === null) return undefined;
   if (typeof x !== 'object') throw new FirmwareError('bad-edit', 'IIIx extras');
   const e = x as Record<string, unknown>, out: Gr3xExtras = {};
-  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'constantLight') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
+  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'constantLight' && k !== 'shadeMenu') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
   if (e.customGrid !== undefined) {
     if (!validCustomGrid(e.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');
     if (!isCameraGrid(e.customGrid)) out.customGrid = { g3: [...e.customGrid.g3], g4: [...e.customGrid.g4] };
@@ -55,7 +57,11 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (e.ratioShade !== undefined && typeof e.ratioShade !== 'boolean') throw new FirmwareError('bad-edit', 'ratioShade must be boolean');
   if (e.ratioShadeTone !== undefined && e.ratioShadeTone !== 'dark' && e.ratioShadeTone !== 'light') throw new FirmwareError('bad-edit', 'unknown shade tone');
   if (e.ratioShade === true) out.ratioShade = true;
+  if (e.shadeMenu !== undefined && typeof e.shadeMenu !== 'boolean') throw new FirmwareError('bad-edit', 'shadeMenu must be boolean');
+  if (e.shadeMenu === true && e.ratioShade !== true) throw new FirmwareError('bad-edit', 'the matte brightness line needs the matte (ratioShade)');
+  if (e.shadeMenu === true && e.ratioShadeTone === 'light') throw new FirmwareError('bad-edit', 'the matte brightness is chosen in the camera with shadeMenu, not when the firmware is built');
   if (e.ratioShade === true && e.ratioShadeTone === 'light') out.ratioShadeTone = 'light';
+  if (e.shadeMenu === true) out.shadeMenu = true;
   if (e.hdrGainMap !== undefined && typeof e.hdrGainMap !== 'boolean') throw new FirmwareError('bad-edit', 'hdrGainMap must be boolean');
   if (e.hdrGainMap === true) out.hdrGainMap = true;
   if (e.halationSwitch !== undefined && typeof e.halationSwitch !== 'boolean') throw new FirmwareError('bad-edit', 'halationSwitch must be boolean');

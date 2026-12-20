@@ -33,7 +33,7 @@ import { installGr3xShadowLearn } from './shadowml';
 import { installGr3xMatte } from './matte';
 import { installGr3xHdrGainMap } from './hdrgain';
 import { GR3X_LAMP_LINE_ID, installGr3xLamp } from './lamp';
-import { GR3X_SETTING_BITS, GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
+import { GR3X_SETTING_BITS, GR3X_SHADE_COLOURS, GR3X_TEXT_ROWS, gr3xExtraMenuLines, gr3xMenuLineAssets, resolveGr3xMenuLines } from './menu-lines';
 import { GR3X_SNAP_FEET, GR3X_SNAP_METRES, GR3X_SNAP_TEXT_IDS, GR3X_UNIT_ICON_H, GR3X_UNIT_ICON_W, GR3X_UNIT_LABELS, gr3xUnitLabelPixels, installGr3xScaleFeet } from './units';
 import { installGr3xGuardR10 } from './guard';
 import { gr3xRawDevelopmentWordsR10 } from './datestamp';
@@ -446,7 +446,8 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   const softEntries = softFocus ? installGr3xAdjSoftFocus({ code, append, patch, word }, softText, softIcon, round10) : {};
   const fullRawEntries = installGr3xFullFrameRaw(program);
   if (dimLightAf) installGr3xDimLightAf(program);
-  const matteEntries: Record<string, number> = extras?.ratioShade ? installGr3xMatte({ code, patch, word }, liveEntries.liveLookup, liveEntries.liveScale, extras.ratioShadeTone ?? 'dark') : {};
+  const matteEntries: Record<string, number> = extras?.ratioShade ? installGr3xMatte({ code, patch, word }, liveEntries.liveLookup, liveEntries.liveScale,
+    extras.shadeMenu ? { ...GR3X_SETTING_BITS.shadeMenu, colours: GR3X_SHADE_COLOURS } : extras.ratioShadeTone ?? 'dark') : {};
   const gridEntries = extras?.customGrid ? installGr3xCustomGrid({ code, patch, word }, extras.customGrid, matteEntries.matteSetPoints) : {};
   const shadowEntries = extras?.shadowLearn ? installGr3xShadowLearn({ code, append, patch, word }) : {};
   // The HDR gain map, switched by its line of the still menu (menu-lines.ts gr3xHdrLine).

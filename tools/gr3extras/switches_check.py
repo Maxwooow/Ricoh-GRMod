@@ -31,8 +31,8 @@ Runs the camera's own code in Unicorn, in WITHOUT and in BUILT, for both models 
   4. `hdr`: the wrapper of the JPEG encode step reads bit 0 of settings byte 0x905 (through the record pointer):
      0 or no record -> the gain map module runs, 1 -> it does not (the module and Execute stubbed here; the
      module itself: hdr_check.py);
-  5. `shade`: the grid view's Draw fills the four bands in the colour of the field (0: 50 %, 1: black,
-     2: 25 %, 3: none), no record -> 50 %.
+  5. `shade`: the line only; the grid view's Draw in the colour of the field (0: 50 %, 1: black, 2: 25 %,
+     3: none; no record: 50 %) is matte_check.py --menu.
 """
 import os, re, struct, sys
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
@@ -100,7 +100,7 @@ def ts_names(path, name):
     names = re.findall(r"'([^']*)'", body); assert len(names) == 21, name
     return names
 TITLES = {'lamp': ts_names('core/src/fw/gr4v120/aspect/lamp.ts', 'LAMP_NAMES'), 'hdr': ['HDR'] * 21,
-          'shade': ts_names('core/src/fw/gr4v120/aspect/viewmenu.ts', 'SHADE_NAMES')}
+          'shade': [n if k not in (15, 19) else {15: '画幅外亮度', 19: '畫幅外亮度'}[k] for k, n in enumerate(ts_names('core/src/fw/gr4v120/aspect/viewmenu.ts', 'SHADE_NAMES'))]}
 BLACK = ts_names('core/src/fw/gr4v120/aspect/viewmenu.ts', 'SHADE_BLACK_NAMES')
 # Values in list order: (field value, texts by GR IV language or a camera text number, icon or None for an added one).
 VALUES = {
@@ -314,7 +314,9 @@ for k in sorted(want):
     # the title in 21 languages
     got = names_of(title)
     check(got == as_rows(TITLES[k]), f'{k}: title {got}')
-    check(all(set(got[r]) <= chars[r] for r in range(21)), f'{k}: a title character not in the camera\'s texts of that language: {[(GR3_ROWS[r], sorted(set(got[r]) - chars[r])) for r in range(21) if not set(got[r]) <= chars[r]]}')
+    for t in [title] + [x[2] for x in items]:
+        got = names_of(t)
+        check(all(set(got[r]) <= chars[r] for r in range(21)), f'{k}: text {t}: a character not in the camera\'s texts of that language: {[(GR3_ROWS[r], sorted(set(got[r]) - chars[r])) for r in range(21) if not set(got[r]) <= chars[r]]}')
     # set / is current / line draw over every field value (the other bits of the byte kept)
     if k == 'lamp': continue  # the lamp's set goes on to the lamp: section 3
     for byte in range(256) if L['bits'] < 8 else (0,):

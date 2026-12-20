@@ -3,7 +3,8 @@
  * Matte live view for GR III 2.10 / IIIx 1.60 (as GR IV's ratio shade, ../gr4v120/aspect/shade.ts):
  * with an added ratio selected the live view shows the whole 3:2 frame and the part outside the
  * ratio is darkened; the photo is cropped as before. The tone is chosen when the firmware is built
- * ('dark': UI palette colour 16, black at 50 %; 'light': colour 19, grey at 25 %).
+ * ('dark': UI palette colour 16, black at 50 %; 'light': colour 19, grey at 25 %), or, with `shadeMenu`, in the
+ * camera by a line of the still menu (Gr3xMatteSetting: black, 50 %, 25 %, none).
  *
  * 1. The live view keeps its 3:2 picture. GR III turns the capture aspect into the live-view mode in
  *    two places, both a call of the capture aspect getter (0x5354A778, the capture settings' +0x7B6):
@@ -92,10 +93,19 @@ export interface Gr3xMatteProgram {
 
 const enc = (source: string, at: number): number => assembleWords(source, at)[0];
 
-/** One rectangle: fill (x, y, w, h) in r0..r3 unless w or h is not positive. Keeps r4-r11. */
-function band(n: number, colour: number): string {
+/**
+ * The brightness chosen in the camera (`ratioShade` with `shadeMenu`, menu-lines.ts gr3xShadeLine): a field of
+ * the user-settings record (*0x55063F34; bits `shift`.. of `byte`, `bits` wide) picks `colours[field]`, a UI
+ * palette number, 0 for no bands (the grid lines still go in the window). No record yet: `colours[0]`.
+ */
+export interface Gr3xMatteSetting { byte: number; shift: number; bits: number; colours: readonly number[] }
+const SETTINGS_RECORD_POINTER = adr(0x55063f34);
+
+/** One rectangle: fill (x, y, w, h) in r0..r3 unless w or h is not positive. Keeps r4-r11. `colour` null: the one at [sp+52]. */
+function band(n: number, colour: number | null): string {
+  const load = colour === null ? 'ldr ip,[sp,#52]' : `mov ip,#${colour}`;
   return `cmp r2,#0;ble skip${n};cmp r3,#0;ble skip${n};` +
-    `str r5,[sp];str r0,[sp,#4];str r1,[sp,#8];str r2,[sp,#12];str r3,[sp,#16];mov ip,#${colour};str ip,[sp,#20];mov ip,#0;str ip,[sp,#24];str ip,[sp,#28];` +
+    `str r5,[sp];str r0,[sp,#4];str r1,[sp,#8];str r2,[sp,#12];str r3,[sp,#16];${load};str ip,[sp,#20];mov ip,#0;str ip,[sp,#24];str ip,[sp,#28];` +
     `bl #${FILL_FACTORY};bl #${FILL_GET};mov r1,sp;bl #${FILL_RECT};skip${n}:`;
 }
 
@@ -108,9 +118,12 @@ const threeTwo = (w: string, h: string): string =>
  * other identity (liveview.ts, uses r0 and ip only); `scale` is r0 * r1 / r2 (liveview.ts).
  * Returns the entries; `matteSetPoints` is what a layout calls instead of the line views' point setter.
  */
-export function installGr3xMatte(p: Gr3xMatteProgram, get: number, scale: number, tone: Gr3xMatteTone = 'dark'): Record<string, number> {
-  const colour = TONE_COLOUR[tone];
+export function installGr3xMatte(p: Gr3xMatteProgram, get: number, scale: number, tone: Gr3xMatteTone | Gr3xMatteSetting = 'dark'): Record<string, number> {
+  const setting = typeof tone === 'object' ? tone : null;
+  const colour = setting ? null : TONE_COLOUR[tone as Gr3xMatteTone];
   if (colour === undefined) throw new FirmwareError('bad-edit', 'unknown matte tone');
+  if (setting && (setting.colours.length !== 1 << setting.bits || setting.shift + setting.bits > 8 || setting.byte < 0 || setting.byte >= 0xb28
+    || setting.colours.some(c => !(Number.isInteger(c) && c >= 0 && c < 256)))) throw new FirmwareError('internal', 'IIIx matte: brightness setting');
   const bad = (what: string): never => { throw new FirmwareError('unexpected-layout', `IIIx matte: ${what}`); };
   const bl = (at: number, target: number) => enc(`bl #${target}`, at);
   const slot = GRID_DRAW_SLOT;
@@ -143,6 +156,13 @@ export function installGr3xMatte(p: Gr3xMatteProgram, get: number, scale: number
   // frame, [sp+48] the live-view row.
   let d = 'push {r3-r11,lr};sub sp,sp,#56;mov r4,r0;mov r5,r1;';
   d += `ldrb r0,[r4,#${MARK}];tst r0,#1;beq native;bl #${selected};movs r7,r0;beq native;str r7,[sp,#48];`;
+  if (setting) {
+    // The colour by the setting into [sp+52]; none: no bands.
+    d += `movw r0,#${SETTINGS_RECORD_POINTER & 0xffff};movt r0,#${SETTINGS_RECORD_POINTER >>> 16};ldr r0,[r0];mov r1,#${setting.colours[0]};cmp r0,#0;beq pick;`;
+    d += `ldrb r0,[r0,#${setting.byte}];${setting.shift ? `mov r0,r0,lsr #${setting.shift};` : ''}and r0,r0,#${(1 << setting.bits) - 1};`;
+    d += setting.colours.map((c, k) => k ? `cmp r0,#${k};moveq r1,#${c};` : '').join('');
+    d += 'pick:str r1,[sp,#52];cmp r1,#0;beq lines;';
+  }
   // Canvas: width +0x18, height +0x1A of the drawing surface; a missing height is width * 2 / 3.
   d += 'ldrh r8,[r5,#0x18];ldrh r9,[r5,#0x1a];cmp r8,#0;beq lines;';
   d += `cmp r9,#0;bne sized;mov r0,r8;mov r1,#2;mov r2,#3;bl #${scale};mov r9,r0;sized:`;

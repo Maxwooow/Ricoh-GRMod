@@ -66,6 +66,7 @@ import { drawSoftLevelIcon } from '../gr4v120/aspect/exposure';
 import { FirmwareError } from '../types';
 import type { Gr3xExtras } from './extras';
 import { LAMP_NAMES } from '../gr4v120/aspect/lamp';
+import { SHADE_BLACK_NAMES, SHADE_NAMES, drawShadeIcon } from '../gr4v120/aspect/viewmenu';
 import { GR3X_LAMP_LINE_ID, GR3X_LAMP_WORD } from './lamp';
 import { adr } from './target';
 
@@ -100,6 +101,8 @@ export const GR3X_SETTING_BITS: Readonly<Record<string, { byte: number; shift: n
   softFocus: { byte: 0x9a1, shift: 0, bits: 8 },
   /** The HDR gain map's switch (hdrgain.ts): 0 On, 1 Off. */
   hdrGainMap: { byte: 0x905, shift: 0, bits: 1 },
+  /** The matte's brightness (matte.ts, shadeMenu): 0 50 %, 1 black, 2 25 %, 3 none. */
+  shadeMenu: { byte: 0x906, shift: 0, bits: 2 },
 };
 
 // ---------------------------------------------------------------------------------------------------
@@ -171,6 +174,24 @@ export function gr3xHdrLine(): Gr3xMenuLine {
   return gr3xOnOffLine({ id: GR3X_HDR_LINE_ID, after: GR3X_STILL_LINES.colorSpace, title: Array(21).fill('HDR') as string[], byte: b.byte, bit: b.shift, invert: true });
 }
 
+/** The matte's brightness (GR IV's shade line, viewmenu.ts "Matte Brightness"): after Aspect Ratio, Black / 50 % /
+ * 25 % / 0 % of settings bits 0x906.0-1 (field 0 = 50 %, the matte's 'dark', so a camera that never had the byte
+ * and a U slot Save Settings to U cleared draw what a build without the line draws). The colours by field are
+ * GR3X_SHADE_COLOURS (matte.ts' palette: 16 black at 50 %, 1 black, 19 grey at 25 %, 0 none). GR IV's 75 % and
+ * its 25 % black are palette colours GR IV adds; GR III's 25 % is the palette's own grey (the matte's 'light').
+ * Chinese: GR IV's 遮幅亮度 has 遮, which none of GR III's own Chinese texts uses; 画幅外亮度 / 畫幅外亮度
+ * ("brightness outside the frame") use only characters its texts use. */
+export const GR3X_SHADE_LINE_ID = 0x020001b6;
+export const GR3X_SHADE_COLOURS = [16, 1, 19, 0] as const;
+const GR3X_SHADE_NAMES = SHADE_NAMES.map((n, k) => k === 15 ? '画幅外亮度' : k === 19 ? '畫幅外亮度' : n);
+export function gr3xShadeLine(): Gr3xMenuLine {
+  const b = GR3X_SETTING_BITS.shadeMenu;
+  const pct = (t: string) => Array(21).fill(t) as string[];
+  return gr3xListLine({ id: GR3X_SHADE_LINE_ID, after: GR3X_STILL_LINES.aspectRatio, title: GR3X_SHADE_NAMES, ...b, values: [
+    { value: 1, text: SHADE_BLACK_NAMES, icon: drawShadeIcon(1) }, { value: 0, text: pct('50%'), icon: drawShadeIcon(0.5) },
+    { value: 2, text: pct('25%'), icon: drawShadeIcon(0.25) }, { value: 3, text: pct('0%'), icon: drawShadeIcon(0) }] });
+}
+
 /** The lines the extras ask for, in the order they are built (the one place an addition registers its line). */
 export function gr3xExtraMenuLines(extras: Gr3xExtras | undefined, ctx: { softFocusText?: number }): Gr3xMenuLine[] {
   const lines: Gr3xMenuLine[] = [];
@@ -180,6 +201,7 @@ export function gr3xExtraMenuLines(extras: Gr3xExtras | undefined, ctx: { softFo
   }
   if (extras?.constantLight) lines.push(gr3xLampLine());
   if (extras?.hdrGainMap) lines.push(gr3xHdrLine());
+  if (extras?.shadeMenu) lines.push(gr3xShadeLine());
   return lines;
 }
 
