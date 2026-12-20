@@ -32,6 +32,9 @@ export interface Gr3xExtras {
   softFocusMenu?: true;
   /** Movies in the exposure mode of the mode dial, with the still's values on the movie screen (movieexp.ts). Experimental. */
   movieExposure?: true;
+  /** The focus distance while autofocusing (afdist.ts): the distance scale in the autofocus settings while an
+   * autofocus is asked for, the distance under the focus frame (in feet with `distanceFeet`). */
+  afDistance?: true;
 }
 
 /** The extras as they are built and recorded: validated, defaults left out; undefined for none. */
@@ -39,7 +42,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (x === undefined || x === null) return undefined;
   if (typeof x !== 'object') throw new FirmwareError('bad-edit', 'IIIx extras');
   const e = x as Record<string, unknown>, out: Gr3xExtras = {};
-  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'movieExposure') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
+  for (const k of Object.keys(e)) if (k !== 'customGrid' && k !== 'distanceFeet' && k !== 'batteryPercent' && k !== 'batteryDiag' && k !== 'shadowLearn' && k !== 'ratioShade' && k !== 'ratioShadeTone' && k !== 'hdrGainMap' && k !== 'halationSwitch' && k !== 'softFocusMenu' && k !== 'movieExposure' && k !== 'afDistance') throw new FirmwareError('bad-edit', `IIIx extras: unknown addition ${k}`);
   if (e.customGrid !== undefined) {
     if (!validCustomGrid(e.customGrid)) throw new FirmwareError('bad-edit', 'custom grid: eight lines on or off for each style');
     if (!isCameraGrid(e.customGrid)) out.customGrid = { g3: [...e.customGrid.g3], g4: [...e.customGrid.g4] };
@@ -64,5 +67,7 @@ export function normalizeGr3xExtras(x: unknown): Gr3xExtras | undefined {
   if (e.softFocusMenu === true) out.softFocusMenu = true;
   if (e.movieExposure !== undefined && typeof e.movieExposure !== 'boolean') throw new FirmwareError('bad-edit', 'movieExposure must be boolean');
   if (e.movieExposure === true) out.movieExposure = true;
+  if (e.afDistance !== undefined && typeof e.afDistance !== 'boolean') throw new FirmwareError('bad-edit', 'afDistance must be boolean');
+  if (e.afDistance === true) out.afDistance = true;
   return Object.keys(out).length ? out : undefined;
 }

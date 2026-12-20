@@ -141,6 +141,14 @@
     "tools/gr3x170/wbperlook_probe.py"
    ]
   },
+  "0x5316cde8": {
+   "new": "0x5316dd64",
+   "how": "aligned + refs 0x5316dd64x93",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x5316f478": {
    "new": "0x53170474",
    "how": "aligned + refs 0x53170474x3",
@@ -204,6 +212,62 @@
     "core/src/fw/gr3x170/wbperlook.ts"
    ]
   },
+  "0x53171c94": {
+   "new": "0x53172d40",
+   "how": "aligned + refs 0x53172d40x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53171cbc": {
+   "new": "0x53172d68",
+   "how": "aligned + refs 0x53172d68x4",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53171d2c": {
+   "new": "0x53172dd8",
+   "how": "aligned + refs 0x53172dd8x12",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53171de4": {
+   "new": "0x53172e90",
+   "how": "aligned + refs 0x53172e90x7",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53171f34": {
+   "new": "0x53172fe0",
+   "how": "aligned + refs 0x53172fe0x7",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x531733c8": {
+   "new": "0x53174474",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x531733e8": {
+   "new": "0x53174494",
+   "how": "aligned + refs 0x53174494x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x53173b54": {
    "new": "0x53174c00",
    "how": "aligned",
@@ -226,6 +290,38 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53174384": {
+   "new": "0x5317542c",
+   "how": "aligned + refs 0x5317542cx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53174800": {
+   "new": "0x531758a8",
+   "how": "aligned + refs 0x531758a8x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53174b18": {
+   "new": "0x53175bc0",
+   "how": "aligned + refs 0x53175bc0x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53174b68": {
+   "new": "0x53175c10",
+   "how": "aligned + refs 0x53175c10x2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
    ]
   },
   "0x531775f8": {
@@ -2756,6 +2852,7 @@
    "how": "aligned + refs 0x5320db14x112",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/afdist.ts",
     "tools/gr3x170/rear_dial_probe.py"
    ]
   },
@@ -4362,6 +4459,46 @@
     "core/src/fw/gr3x170/wbperlook.ts"
    ]
   },
+  "0x53271364": {
+   "new": "0x53273a14",
+   "how": "aligned + refs 0x53273a14x8",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53271384": {
+   "new": "0x53273a34",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532713bc": {
+   "new": "0x53273a6c",
+   "how": "aligned + refs 0x53273a6cx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53271494": {
+   "new": "0x53273b44",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x532714e8": {
+   "new": "0x53273b98",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
   "0x53272234": {
    "new": "0x532748e4",
    "how": "aligned + refs 0x532748e4x8",
@@ -4492,46 +4629,6 @@
     "tools/gr3x170/look_menu_probe.py",
     "tools/gr3x170/native/films.c",
     "tools/gr3x170/wbperlook_probe.py"
-   ]
-  },
-  "0x53271364": {
-   "new": "0x53273a14",
-   "how": "aligned + refs 0x53273a14x8",
-   "ok": true,
-   "files": [
-    "core/src/fw/gr3x170/movieexp.ts"
-   ]
-  },
-  "0x53271384": {
-   "new": "0x53273a34",
-   "how": "aligned",
-   "ok": true,
-   "files": [
-    "core/src/fw/gr3x170/movieexp.ts"
-   ]
-  },
-  "0x532713bc": {
-   "new": "0x53273a6c",
-   "how": "aligned + refs 0x53273a6cx1",
-   "ok": true,
-   "files": [
-    "core/src/fw/gr3x170/movieexp.ts"
-   ]
-  },
-  "0x53271494": {
-   "new": "0x53273b44",
-   "how": "aligned",
-   "ok": true,
-   "files": [
-    "core/src/fw/gr3x170/movieexp.ts"
-   ]
-  },
-  "0x532714e8": {
-   "new": "0x53273b98",
-   "how": "aligned",
-   "ok": true,
-   "files": [
-    "core/src/fw/gr3x170/movieexp.ts"
    ]
   },
   "0x532751d0": {
@@ -5467,6 +5564,46 @@
     "tools/gr3x170/halation_rows_probe.py"
    ]
   },
+  "0x532aedb8": {
+   "new": "0x532b1470",
+   "how": "aligned + refs 0x532b1470x6",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x532aef30": {
+   "new": "0x532b15e8",
+   "how": "aligned + refs 0x532b15e8x2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x532aef38": {
+   "new": "0x532b15f0",
+   "how": "aligned + refs 0x532b15f0x8",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x532aef50": {
+   "new": "0x532b1608",
+   "how": "aligned + refs 0x532b1608x5",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x532aef58": {
+   "new": "0x532b1610",
+   "how": "aligned + refs 0x532b1610x13",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x532afca4": {
    "new": "0x532b235c",
    "how": "aligned + refs 0x532b235cx2",
@@ -5521,6 +5658,22 @@
    "ok": true,
    "files": [
     "core/src/fw/gr3x170/image-pipeline.ts"
+   ]
+  },
+  "0x532b0710": {
+   "new": "0x532b2dc8",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x532b081c": {
+   "new": "0x532b2ed4",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
    ]
   },
   "0x532b45ac": {
@@ -6514,6 +6667,46 @@
     "tools/gr3x170/wbperlook_probe.py"
    ]
   },
+  "0x53390e84": {
+   "new": "0x533937c4",
+   "how": "aligned + refs 0x533937c4x43",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53390ea0": {
+   "new": "0x533937e0",
+   "how": "aligned + refs 0x533937e0x3",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53390fe8": {
+   "new": "0x53393928",
+   "how": "aligned + refs 0x53393928x297",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x533910e8": {
+   "new": "0x53393a28",
+   "how": "aligned + refs 0x53393a28x96",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53391738": {
+   "new": "0x53394078",
+   "how": "aligned + refs 0x53394078x14",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x53392474": {
    "new": "0x53394db4",
    "how": "aligned + refs 0x53394db4x2",
@@ -6533,6 +6726,22 @@
     "core/src/fw/gr3x170/units.ts"
    ]
   },
+  "0x53393100": {
+   "new": "0x53395a40",
+   "how": "aligned + refs 0x53395a40x2",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53393208": {
+   "new": "0x53395b48",
+   "how": "aligned + refs 0x53395b48x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x53393280": {
    "new": "0x53395bc0",
    "how": "aligned + refs 0x53395bc0x2",
@@ -6540,6 +6749,30 @@
    "files": [
     "core/src/fw/gr3x170/grid.ts",
     "core/src/fw/gr3x170/units.ts"
+   ]
+  },
+  "0x5339387c": {
+   "new": "0x533961bc",
+   "how": "aligned + refs 0x533961bcx1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x533938f8": {
+   "new": "0x53396238",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x53393d20": {
+   "new": "0x53396660",
+   "how": "aligned + refs 0x53396660x22",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
    ]
   },
   "0x53394700": {
@@ -6776,6 +7009,14 @@
    "files": [
     "core/src/fw/gr3x170/adj.ts",
     "tools/gr3x170/adj_probe.py"
+   ]
+  },
+  "0x53398470": {
+   "new": "0x5339adbc",
+   "how": "aligned + refs 0x5339adbcx28",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
    ]
   },
   "0x5339aa90": {
@@ -7157,11 +7398,36 @@
     "core/src/fw/gr3x170/matte.ts"
    ]
   },
+  "0x533abb54": {
+   "new": "0x533ae4a0",
+   "how": "aligned + refs 0x533ae4a0x205",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x533ac750": {
+   "new": "0x533af09c",
+   "how": "aligned + refs 0x533af09cx40",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x533ac990": {
+   "new": "0x533af2dc",
+   "how": "aligned + refs 0x533af2dcx24",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x533ad4b0": {
    "new": "0x533afdfc",
    "how": "aligned + refs 0x533afdfcx1263",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/afdist.ts",
     "core/src/fw/gr3x170/custom-position.ts",
     "core/src/fw/gr3x170/datestamp.ts",
     "core/src/fw/gr3x170/endscreen.ts",
@@ -7181,6 +7447,22 @@
     "tools/gr3x170/native/endscreen.c",
     "tools/gr3x170/native/films.c",
     "tools/gr3x170/wbperlook_probe.py"
+   ]
+  },
+  "0x533ad8e0": {
+   "new": "0x533b022c",
+   "how": "aligned + refs 0x533b022cx154",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
+  "0x533adeb4": {
+   "new": "0x533b0800",
+   "how": "aligned + refs 0x533b0800x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
    ]
   },
   "0x533f4c00": {
@@ -10798,12 +11080,30 @@
     "core/src/fw/gr3x170/factory.ts"
    ]
   },
+  "0x53b2f368": {
+   "new": "0x53b340c8",
+   "how": "override",
+   "ok": true,
+   "why": "the shooting screen's item functions (0x2F member pointers, focus distance): each of the 46 functions at its 2.21 place (the same first 12 instructions up to relocation; item 26 0x53172d40 and item 43 0x53175bc0 as the map has them); its one reference is the movw/movt of the screen's update (0x53173760 -> 0x5317480c)",
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
+   ]
+  },
   "0x53b2f584": {
    "new": "0x53b342e4",
    "how": "aligned + refs 0x53b342e4x1",
    "ok": true,
    "files": [
+    "core/src/fw/gr3x170/afdist.ts",
     "core/src/fw/gr3x170/movieexp.ts"
+   ]
+  },
+  "0x53b2fb64": {
+   "new": "0x53b348c4",
+   "how": "aligned + refs 0x53b348c4x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr3x170/afdist.ts"
    ]
   },
   "0x53b304bc": {

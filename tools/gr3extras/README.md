@@ -23,3 +23,6 @@ them up in the generated address tables, so they are not part of the generated p
 - `movieexp_check.py`: exposure modes for movies (movieexp.ts): the camera's exposure-mode function, ISO-auto choices and
   capture-settings rule, the Tv step's bulb decision, the three dial handlers and the ISO button (queued events), the
   shooting screen's layout, the texts' "movie" argument, and the auto exposure's AeSwitchDial for a movie.
+- `afdist_check.py`: the focus distance while autofocusing (`afDistance`): the seven changed words, the stubs and GR IV's
+  module (compiled with GR III's offsets by `afdist/gen.py`) with the camera's scale and focus-frame functions and its
+  own view code (factory, text view, scale constructor and destructor); metres or feet.
