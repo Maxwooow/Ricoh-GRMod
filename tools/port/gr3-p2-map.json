@@ -1258,6 +1258,14 @@
 "how": "aligned + refs 0x53228d24x44",
 "ok": true
 },
+"0x53229d78": {
+"new": "0x53229e50",
+"how": "aligned + refs 0x53229e50x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
 "0x5322b0a8": {
 "new": "0x5322b180",
 "how": "aligned",
@@ -4992,6 +5000,102 @@
 "how": "aligned",
 "ok": true
 },
+"0x5370daf0": {
+"new": "0x5370dac8",
+"how": "aligned + refs 0x5370dac8x3",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370db88": {
+"new": "0x5370db60",
+"how": "aligned + refs 0x5370db60x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370dbbc": {
+"new": "0x5370db94",
+"how": "aligned + refs 0x5370db94x3",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370dc20": {
+"new": "0x5370dbf8",
+"how": "aligned + refs 0x5370dbf8x2",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370de68": {
+"new": "0x5370de40",
+"how": "aligned + refs 0x5370de40x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370de8c": {
+"new": "0x5370de64",
+"how": "aligned + refs 0x5370de64x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370dea8": {
+"new": "0x5370de80",
+"how": "aligned + refs 0x5370de80x3",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370e30c": {
+"new": "0x5370e2e4",
+"how": "aligned + refs 0x5370e2e4x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370e328": {
+"new": "0x5370e300",
+"how": "aligned + refs 0x5370e300x4",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370e5f4": {
+"new": "0x5370e5cc",
+"how": "aligned + refs 0x5370e5ccx1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x5370e7b8": {
+"new": "0x5370e790",
+"how": "aligned + refs 0x5370e790x37",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x537204b0": {
+"new": "0x53720488",
+"how": "aligned + refs 0x53720488x4",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
 "0x537fb10c": {
 "new": "0x537fb0e4",
 "how": "aligned + refs 0x537fb0e4x6",
@@ -5349,6 +5453,30 @@
 "how": "aligned + refs 0x53dc2cd8x30",
 "ok": true
 },
+"0x54019a40": {
+"new": "0x54019b78",
+"how": "aligned + refs 0x54019b78x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x54019ab8": {
+"new": "0x54019bf0",
+"how": "aligned + refs 0x54019bf0x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
+"0x54019cd0": {
+"new": "0x54019e08",
+"how": "aligned + refs 0x54019e08x1",
+"ok": true,
+"files": [
+"core/src/fw/gr3x/lamp.ts"
+]
+},
 "0x5407b540": {
 "new": "0x5407b640",
 "how": "override",
@@ -5623,6 +5751,15 @@
 "why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
 "files": [
 "core/src/fw/gr3x/shadowml.ts"
+]
+},
+"0x558043a0": {
+"new": "0x55803c60",
+"how": "override",
+"ok": true,
+"why": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends",
+"files": [
+"core/src/fw/gr3x/lamp.ts"
 ]
 },
 "0x558043a4": {

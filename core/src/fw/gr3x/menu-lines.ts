@@ -65,6 +65,8 @@ import { SOFT_FOCUS_NAMES } from '../aspect/softfocus';
 import { drawSoftLevelIcon } from '../gr4v120/aspect/exposure';
 import { FirmwareError } from '../types';
 import type { Gr3xExtras } from './extras';
+import { LAMP_NAMES } from '../gr4v120/aspect/lamp';
+import { GR3X_LAMP_LINE_ID, GR3X_LAMP_WORD } from './lamp';
 import { adr } from './target';
 
 const fail = (message: string): never => { throw new FirmwareError('unexpected-layout', `IIIx menu lines: ${message}`); };
@@ -119,11 +121,19 @@ export interface Gr3xMenuLine {
   id: number; after: number | null; title: number | Gr3xNames;
   byte: number; shift: number; bits: number;
   values: readonly Gr3xLineValue[];
+  /** A state that is not a setting: the field is in byte `byte` (0..3) of this RAM word (one of the zero-filled
+   * words before the heap, see the brief / round10.ts), so it is 0 (the first value) at every start and never
+   * saved. Absent: the settings record. */
+  ram?: number;
+  /** Code the list's set goes on to after it has stored a value (r0 = the field's new value, not shifted),
+   * as a tail call: the addition acts on the change there. Filled in when the addition's code exists. */
+  afterSet?: number;
 }
 /** The camera's texts and icons the lines use: Off / On (texts 2 / 1) and the boxed OFF / ON icons (296 / 297). */
 export const GR3X_TEXT_OFF = 2, GR3X_TEXT_ON = 1, GR3X_ICON_OFF = 296, GR3X_ICON_ON = 297;
 /** Controller ids of official still-menu lines an added line can follow. */
-export const GR3X_STILL_LINES = { imageControl: 0x02000012, peripheralIllumination: 0x02000120, horizon: 0x0200007d } as const;
+export const GR3X_STILL_LINES = { imageControl: 0x02000012, peripheralIllumination: 0x02000120, horizon: 0x0200007d,
+  afAssist: 0x0200005f, aspectRatio: 0x02000073, colorSpace: 0x02000076 } as const;
 
 /** An On / Off line of one settings bit (Off = 0, On = 1; `invert`: On = 0). */
 export function gr3xOnOffLine(o: { id: number; after: number | null; title: number | Gr3xNames; byte: number; bit: number; invert?: boolean }): Gr3xMenuLine {
@@ -143,6 +153,13 @@ export function gr3xSoftFocusLine(softFocusText: number): Gr3xMenuLine {
     values: [{ value: 0, text: GR3X_TEXT_OFF, icon: GR3X_ICON_OFF }, ...[1, 2, 3].map(k => ({ value: k, text: 8 + k, icon: drawSoftLevelIcon(k) }))] });
 }
 
+/** Constant Light (lamp.ts, GR IV's lamp.ts): after AF Assist Light, Off / On of bit 0 of its RAM word (not a
+ * setting: off at every start), GR IV's names (every glyph in GR III's own texts of that language, checked by
+ * tools/gr3extras/switches_check.py). Its afterSet, the lamp's `set`, is filled in when lamp.ts is installed. */
+export function gr3xLampLine(): Gr3xMenuLine {
+  return { ...gr3xOnOffLine({ id: GR3X_LAMP_LINE_ID, after: GR3X_STILL_LINES.afAssist, title: LAMP_NAMES, byte: 0, bit: 0 }), ram: GR3X_LAMP_WORD };
+}
+
 /** The lines the extras ask for, in the order they are built (the one place an addition registers its line). */
 export function gr3xExtraMenuLines(extras: Gr3xExtras | undefined, ctx: { softFocusText?: number }): Gr3xMenuLine[] {
   const lines: Gr3xMenuLine[] = [];
@@ -150,6 +167,7 @@ export function gr3xExtraMenuLines(extras: Gr3xExtras | undefined, ctx: { softFo
     if (ctx.softFocusText === undefined) fail('the soft focus line needs soft focus on the ADJ lever');
     lines.push(gr3xSoftFocusLine(ctx.softFocusText!));
   }
+  if (extras?.constantLight) lines.push(gr3xLampLine());
   return lines;
 }
 
@@ -185,11 +203,13 @@ function checkGr3xMenuLines(lines: readonly Gr3xResolvedLine[]) {
   for (const l of lines) {
     if (!(l.id >= 0x020001b0 && l.id <= 0x020001ff) || ids.has(l.id)) fail(`line id ${l.id.toString(16)}`);
     ids.add(l.id);
-    if (!([...GR3X_FREE_SETTING_BYTES, GR3X_GRMOD_SETTING_BYTES.softFocus] as number[]).includes(l.byte)) fail(`settings byte ${l.byte.toString(16)} is not a free one`);
+    if (l.ram !== undefined) {
+      if (!(Number.isInteger(l.ram) && l.ram % 4 === 0 && l.ram >= 0x55000000 && l.ram < 0x56000000 && l.byte >= 0 && l.byte < 4)) fail('RAM field');
+    } else if (!([...GR3X_FREE_SETTING_BYTES, GR3X_GRMOD_SETTING_BYTES.softFocus] as number[]).includes(l.byte)) fail(`settings byte ${l.byte.toString(16)} is not a free one`);
     if (!(Number.isInteger(l.shift) && Number.isInteger(l.bits) && l.bits >= 1 && l.shift >= 0 && l.shift + l.bits <= 8)) fail('bit field');
-    const mask = ((1 << l.bits) - 1) << l.shift;
-    if ((taken.get(l.byte) ?? 0) & mask) fail(`two lines share bits of byte ${l.byte.toString(16)}`);
-    taken.set(l.byte, (taken.get(l.byte) ?? 0) | mask);
+    const mask = ((1 << l.bits) - 1) << l.shift, at = l.ram !== undefined ? l.ram + l.byte : l.byte;
+    if ((taken.get(at) ?? 0) & mask) fail(`two lines share bits of byte ${at.toString(16)}`);
+    taken.set(at, (taken.get(at) ?? 0) | mask);
     if (l.values.length < 2 || l.values.length > 16) fail('2..16 values');
     if (new Set(l.values.map(v => v.value)).size !== l.values.length || l.values.some(v => !(Number.isInteger(v.value) && v.value >= 0 && v.value < 1 << l.bits))) fail('values');
     for (const x of [l.title, ...l.values.flatMap(v => [v.text, v.icon])]) if (!(Number.isInteger(x) && x > 0 && x <= 0xffff)) fail('text or icon number');
@@ -213,14 +233,17 @@ export interface Gr3xLineProgram {
  * The still-menu line's draw function (this = r0, line = r1: the value's icon and the title) and the list's
  * count, draw (item r1, value index r2), set (value index r1) and is-current (value index r1). Each reads
  * the record pointer and does nothing (or shows the first value) while it is 0; set writes only the line's
- * bits; is-current puts a field holding none of the values back to the first value (exactly one is current).
+ * bits (then goes on to the line's `afterSet`, if any); is-current puts a field holding none of the values back
+ * to the first value (exactly one is current). A `ram` line reads and writes its RAM word instead of the record.
  */
 export function installGr3xLineHandlers(p: Gr3xLineProgram, l: Gr3xResolvedLine) {
   for (const at of [LINE_VALUE_ICON, TOP_SET_TITLE, LIST_SET_ITEM]) if (p.word(at) !== 0xe1a0c00d) fail(`guard at ${at.toString(16)}`);
   const P = GR3X_SETTINGS_RECORD_POINTER, n = l.values.length, mask = (1 << l.bits) - 1;
   const field = `ldrb ip,[r2,#${l.byte}];${l.shift ? `mov ip,ip,lsr #${l.shift};` : ''}and ip,ip,#${mask};`;
+  /** r2 = the record (0 while there is none), or the RAM word of a `ram` line. */
+  const base = l.ram !== undefined ? `movw r2,#${lo(l.ram)};movt r2,#${hi(l.ram)};` : `movw r2,#${lo(P)};movt r2,#${hi(P)};ldr r2,[r2];`;
   /** r3 = index of the field's value (r2 = record or 0), -1 when none; ip changes. */
-  const index = (lbl: string) => `movw r2,#${lo(P)};movt r2,#${hi(P)};ldr r2,[r2];mvn r3,#0;cmp r2,#0;beq ${lbl};${field}` +
+  const index = (lbl: string) => `${base}mvn r3,#0;cmp r2,#0;beq ${lbl};${field}` +
     l.values.map((v, k) => `cmp ip,#${v.value};moveq r3,#${k};`).join('') + `${lbl}:`;
   const store = (value: string) => `ldrb ip,[r2,#${l.byte}];bic ip,ip,#${mask << l.shift};orr ip,ip,${value};strb ip,[r2,#${l.byte}];`;
   const draw = p.code(`push {r4,lr};mov r4,r1;${index('i')}cmp r3,#0;movlt r3,#0;` +
@@ -229,8 +252,9 @@ export function installGr3xLineHandlers(p: Gr3xLineProgram, l: Gr3xResolvedLine)
   const count = p.code(`mov r0,#${n};bx lr;`);
   const listDraw = p.code(`cmp r2,#${n - 1};bxhi lr;mov r0,r1;mov ip,r2;` +
     l.values.map((v, k) => `cmp ip,#${k};movweq r1,#${v.icon};movweq r2,#${v.text};`).join('') + `b #${LIST_SET_ITEM};`);
-  const set = p.code(`cmp r1,#${n - 1};bxhi lr;movw r2,#${lo(P)};movt r2,#${hi(P)};ldr r2,[r2];cmp r2,#0;bxeq lr;mov r3,#0;` +
-    l.values.map((v, k) => `cmp r1,#${k};moveq r3,#${v.value << l.shift};`).join('') + `${store('r3')}bx lr;`);
+  const after = l.afterSet !== undefined ? `mov r0,r3${l.shift ? `,lsr #${l.shift}` : ''};b #${l.afterSet};` : 'bx lr;';
+  const set = p.code(`cmp r1,#${n - 1};bxhi lr;${base}cmp r2,#0;bxeq lr;mov r3,#0;` +
+    l.values.map((v, k) => `cmp r1,#${k};moveq r3,#${v.value << l.shift};`).join('') + `${store('r3')}${after}`);
   const isCurrent = p.code(`${index('c')}cmp r2,#0;moveq r3,#0;beq c2;cmn r3,#1;bne c2;mov r3,#0;${store(`#${l.values[0].value << l.shift}`)}
     c2:cmp r3,r1;moveq r0,#1;movne r0,#0;bx lr;`);
   return { draw, count, listDraw, set, isCurrent };

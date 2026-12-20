@@ -20,3 +20,7 @@ them up in the generated address tables, so they are not part of the generated p
   Screen pictures and films it is also run on.
 - `settings_survey.py`: the free bytes of the user-settings record (menu-lines.ts, GR3X_FREE_SETTING_BYTES), from the
   camera's own merge and Save-to-U code run in the emulator, in all three releases.
+- `switches_check.py`: the switches of the second batch, each a line of the still menu through menu-lines.ts: Constant Light
+  (`lamp`: the lamp on LED objects made by the camera's own constructors, the self-timer's and AF assist's real on / off,
+  shutdown), the HDR gain map's On / Off (`hdr`: the encode wrapper's switch) and the matte's brightness (`shade`); the
+  still menu, the lists and the titles in 21 languages with the camera's own menu code.
