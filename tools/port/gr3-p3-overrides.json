@@ -414,5 +414,9 @@
  "0x55803c7c": {
   "new": "0x55803f3c",
   "reason": "GR Mod's words after the start-up zero fill: 2.21's fill ends 0x2c0 higher (0x55803ef4), newlib's end 0x55803f00, the heap header 0x55803f40 (set-up 0x53856750); the gap keeps its layout"
+ },
+ "0x53b2f368": {
+  "new": "0x53b340c8",
+  "reason": "the shooting screen's item functions (0x2F member pointers, focus distance): each of the 46 functions at its 2.21 place (the same first 12 instructions up to relocation; item 26 0x53172d40 and item 43 0x53175bc0 as the map has them); its one reference is the movw/movt of the screen's update (0x53173760 -> 0x5317480c)"
  }
 }

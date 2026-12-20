@@ -422,5 +422,9 @@
  "0x558043bc": {
   "new": "0x55803c7c",
   "reason": "GR Mod's words between the start-up zero fill (end 0x55803c34) and the heap (0x55803c80): -0x740 as both ends"
+ },
+ "0x53b2fa40": {
+  "new": "0x53b2f368",
+  "reason": "the shooting screen's item functions (0x2F member pointers, focus distance): every one of the 46 functions is its 2.20 address (all moved by 0xC0; item 26 0x53171c94 and item 43 0x53174b18 as the map has them); its one reference is the movw/movt of the screen's update (0x531736a0 -> 0x53173760)"
  }
 }
