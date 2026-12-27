@@ -223,8 +223,9 @@ public final class PushSession implements Runnable {
             if (!r.ok()) throw new Fail("prepare", L.s("照相机未接受：", "The camera did not accept it: ") + r.describe());
             prepared = true;
             if (mode == Mode.PREPARE_TEST) {
-                cancelUpdate(net);
+                boolean cancelledOk = cancelUpdate(net);
                 prepared = false;
+                if (!cancelledOk) throw new Fail("cancel", L.s("prepare 已接受，但取消更新未得到照相机确认", "prepare accepted, but cancel was not confirmed by the camera"));
                 put(result, "ok", true);
                 ev.stage("done", L.s("prepare 已接受（已取消，未传输文件）", "prepare accepted (cancelled, no file sent)"));
                 return;
@@ -242,7 +243,7 @@ public final class PushSession implements Runnable {
             putDone[0] = System.currentTimeMillis();
             log.add(L.s("上传：", "Upload: ") + r.describe() + L.s("，耗时 ", ", ") + (putDone[0] - t0) / 1000 + L.s(" 秒", " s"));
             if (!r.ok()) {
-                cancelUpdate(net);
+                if (cancelUpdate(net)) uploaded = false;
                 throw new Fail("upload", L.s("照相机未接受此固件：", "The camera did not accept this firmware: ") + r.describe());
             }
 
@@ -259,7 +260,7 @@ public final class PushSession implements Runnable {
 
             ev.stage("start", L.s("正在开始更新…", "Starting the update…"));
             long deadline = System.currentTimeMillis() + START_AFTER_UPLOAD_MS + RESULT_WINDOW_MS;
-            boolean started = false, reconnected = false;
+            boolean started = false, startUncertain = false, reconnected = false;
             long linkSince = 0;
             while (fwResult == null && System.currentTimeMillis() < deadline) {
                 if (!ble.isConnected()) {
@@ -274,7 +275,7 @@ public final class PushSession implements Runnable {
                         continue;
                     }
                     try { ble.subscribe(CAMERA, FW_RESULT); } catch (Ble.BleException e) { log.detail(L.s("订阅结果失败：", "Subscribing to the result failed: ") + e.getMessage()); }
-                    if (started) {
+                    if (started || startUncertain) {
                         try {
                             byte[] v = ble.read(CAMERA, FW_RESULT);
                             log.detail(L.s("FirmwareUpdateResult 当前值 ", "FirmwareUpdateResult now ") + hex(v));
@@ -282,7 +283,7 @@ public final class PushSession implements Runnable {
                         } catch (Ble.BleException e) { log.detail(L.s("读取结果失败：", "Reading the result failed: ") + e.getMessage()); }
                     }
                 }
-                if (!started && ble.isConnected()) {
+                if (!started && !startUncertain && ble.isConnected()) {
                     if (!reconnected) {
                         // Bluetooth never dropped after the upload: subscribe on this link before starting.
                         try { ble.subscribe(CAMERA, FW_RESULT); } catch (Ble.BleException e) { log.detail(L.s("订阅结果失败：", "Subscribing to the result failed: ") + e.getMessage()); }
@@ -308,6 +309,13 @@ public final class PushSession implements Runnable {
                         ev.stage("updating", L.s("正在更新固件。请勿关闭照相机电源或取出电池，并等待照相机自动重启。", "Updating the firmware: do not switch the camera off or take the battery out; it restarts by itself"));
                     } catch (Ble.BleException e) {
                         log.detail(L.s("发送[开始更新]失败：", "Sending \"start update\" failed: ") + e.getMessage());
+                        if (e.uncertain) {
+                            // Write was submitted to the BLE stack but timed out or dropped before confirmation:
+                            // do not send FirmwareUpdateStart a second time; wait for FirmwareUpdateResult instead.
+                            startUncertain = true;
+                            put(result, "started", true);
+                            ev.stage("updating", L.s("已尝试发送[开始更新]，正在等待照相机状态。请勿关闭电源或取出电池。", "\"Start update\" was submitted without confirmation; waiting for the camera. Do not switch it off or remove the battery"));
+                        }
                         Thread.sleep(3000);
                         continue;
                     }
@@ -332,8 +340,8 @@ public final class PushSession implements Runnable {
                 ev.stage("failed", L.s("照相机报告更新失败。固件可能未发生变更。请重新推送，或使用存储卡更新。", "The camera reports that the update failed. Its firmware should be unchanged; send again, or update from a memory card"));
             } else {
                 put(result, "ok", false);
-                put(result, "reason", started ? "no-result" : "not-started");
-                ev.stage("failed", started
+                put(result, "reason", (started || startUncertain) ? "no-result" : "not-started");
+                ev.stage("failed", (started || startUncertain)
                         ? L.s("已发送[开始更新]，但未收到结果。照相机可能仍在更新。", "\"Start update\" was sent, but no result came back. The camera may still be updating")
                         : L.s("未能发送[开始更新]。照相机将在数分钟后显示处理失败，固件不会发生变更；可重新推送。", "\"Start update\" could not be sent. In a few minutes the camera shows that processing failed, with its firmware unchanged; you can send again"));
             }
@@ -379,12 +387,14 @@ public final class PushSession implements Runnable {
         throw new Fail("ble", L.s("无法通过 Bluetooth® 连接照相机。请确认照相机已开启，并已退出此设备上的 GR WORLD。（", "Cannot connect to the camera over Bluetooth: is it on? Is GR WORLD closed on this device? (") + (last == null ? "" : last.getMessage()) + L.s("）", ")"));
     }
 
-    private void cancelUpdate(CameraNet net) {
+    private boolean cancelUpdate(CameraNet net) {
         try {
             CameraNet.Reply r = net.post("/v1/configs/firmware/cancel", "", 30_000);
             log.add(L.s("cancel：", "cancel: ") + r.describe());
+            return r.ok();
         } catch (Exception e) {
             log.add(L.s("cancel 失败：", "cancel failed: ") + e.getMessage());
+            return false;
         }
     }
 

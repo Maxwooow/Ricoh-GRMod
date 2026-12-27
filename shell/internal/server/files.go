@@ -219,6 +219,9 @@ func (s *Server) handleRead(w http.ResponseWriter, r *http.Request) error {
 	if fi.IsDir() {
 		return errInvalid("is a directory")
 	}
+	if fi.Mode()&special != 0 {
+		return errInvalid("not a regular file")
+	}
 	size := fi.Size()
 	if size > s.opt.MaxBytes {
 		return errTooLarge(s.opt.MaxBytes)
@@ -254,19 +257,9 @@ func (s *Server) handleWrite(w http.ResponseWriter, r *http.Request) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mkdirError(err)
 	}
-	written, sum, err := s.writeAtomic(dir, res.Path, http.MaxBytesReader(w, r.Body, s.opt.MaxBytes), overwrite)
+	size, readSum, err := s.writeAtomic(dir, res.Path, http.MaxBytesReader(w, r.Body, s.opt.MaxBytes), overwrite)
 	if err != nil {
 		return err
-	}
-
-	// Read the destination back: the answer describes what is on the
-	// medium now, not what was sent.
-	size, readSum, err := hashFile(res.Path)
-	if err != nil {
-		return errIO("the file was written but cannot be read back: %v", err)
-	}
-	if size != written || readSum != sum {
-		return errIO("verification failed: the file read back differs from the data sent (%d bytes sent, %d read)", written, size)
 	}
 	s.opt.Log.Printf("wrote %s (%d bytes, sha256 %s)", res.Path, size, readSum)
 	writeJSON(w, http.StatusOK, struct {
@@ -360,6 +353,17 @@ func (s *Server) writeAtomic(dir, dest string, body io.Reader, overwrite bool) (
 		return 0, "", err
 	}
 
+	// Verify the written temporary file before publishing it to dest so a
+	// failing card never replaces a good file with corrupted data.
+	sum := hex.EncodeToString(hash.Sum(nil))
+	tmpSize, tmpSum, err := hashFile(tmpName)
+	if err != nil {
+		return 0, "", errIO("the file was written but cannot be read back: %v", err)
+	}
+	if tmpSize != n || tmpSum != sum {
+		return 0, "", errIO("verification failed: the file read back differs from the data sent (%d bytes sent, %d read)", n, tmpSize)
+	}
+
 	s.commitMu.Lock()
 	defer s.commitMu.Unlock()
 	if err := s.checkDestination(dest, overwrite); err != nil {
@@ -369,7 +373,30 @@ func (s *Server) writeAtomic(dir, dest string, body io.Reader, overwrite bool) (
 		return 0, "", err
 	}
 	committed = true
-	return n, hex.EncodeToString(hash.Sum(nil)), nil
+	syncDir(dir)
+
+	// Final read-back under commitMu: if the medium corrupted the file on
+	// rename/read-back, quarantine/remove dest rather than leaving a corrupt
+	// firmware behind.
+	size, readSum, err := hashFile(dest)
+	if err != nil {
+		_ = os.Remove(dest)
+		return 0, "", errIO("the file was written but cannot be read back: %v", err)
+	}
+	if size != n || readSum != sum {
+		_ = os.Remove(dest)
+		return 0, "", errIO("verification failed: the file read back differs from the data sent (%d bytes sent, %d read)", n, size)
+	}
+	return size, readSum, nil
+}
+
+// syncDir flushes the parent directory entry after an atomic rename (best effort;
+// Windows and some virtual filesystems do not support fsync on directories).
+func syncDir(dir string) {
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
 }
 
 func hashFile(path string) (int64, string, error) {

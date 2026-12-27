@@ -138,14 +138,16 @@ static void pointwise(const struct layer *l, const uint8_t *in, uint32_t cells, 
 
 /* Luma variance over a coarse lattice, for the blank-frame check. */
 static uint32_t luma_variance(const uint8_t *rgb, uint32_t w, uint32_t h) {
-  uint32_t i, j, s = 0, s2 = 0, mean;
+  uint32_t i, j, s = 0, s2 = 0, mean, rem, mean2_sum;
   for (j = 0; j < 16; j++) for (i = 0; i < 16; i++) {      /* 256 points spread over the whole frame */
     const uint8_t *p = rgb + 3 * ((((2 * j + 1) * h) >> 5) * w + (((2 * i + 1) * w) >> 5));
     uint32_t v = (77u * p[0] + 150u * p[1] + 29u * p[2]) >> 8;
     s += v; s2 += v * v;
   }
-  mean = s >> 8;
-  return (s2 >> 8) > mean * mean ? (s2 >> 8) - mean * mean : 0;
+  /* Exact integer variance: (s2 - s^2 / 256) / 256, computed in 32-bit without truncation bias. */
+  mean = s >> 8; rem = s & 255u;
+  mean2_sum = ((mean * mean) << 8) + 2u * mean * rem + ((rem * rem) >> 8);
+  return s2 > mean2_sum ? (s2 - mean2_sum) >> 8 : 0;
 }
 
 /* Where the score peak sits between cells: offset from the best cell's centre in 1/256 cell,
