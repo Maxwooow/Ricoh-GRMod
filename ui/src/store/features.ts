@@ -33,11 +33,6 @@ export function monoUnlockOn(s: State = state): boolean { return !!s.monoUnlock 
 export const GR3X_SOFT_FOCUS: readonly SoftFocusRequest[] = [
   { level: -1, strength: 'weak' }, { level: -2, strength: 'medium' }, { level: -3, strength: 'strong' },
 ];
-export function setDirectFlash(directFlash: boolean): void {
-  if (directFlash && !state.info?.features.directFlash) return;
-  set({ directFlash }); scheduleSave();
-}
-export function directFlashOn(s: State = state): boolean { return !!s.directFlash && !!s.info?.features.directFlash; }
 export function setBrightAuto(brightAuto: State['brightAuto']): void {
   if (brightAuto && !state.info?.features.brightAuto) return;
   set({ brightAuto }); scheduleSave();
@@ -95,20 +90,19 @@ export function setFilmGrain(filmGrain: boolean): void {
   set({ filmGrain }); scheduleSave();
 }
 export function filmGrainOn(s: State = state): boolean { return !!s.filmGrain && !!s.info?.features.filmGrain; }
-export function setFlashTtl(flashTtl: boolean): void {
-  if (flashTtl && !state.info?.features.flashTtl) return;
-  set({ flashTtl }); scheduleSave();
-}
-export function flashTtlOn(s: State = state): boolean { return !!s.flashTtl && !!s.info?.features.flashTtl; }
 /**
  * "Flash enhancements": Direct Flash and, where the firmware has it (GR IV 1.20 / 1.21), flash TTL, one switch
- * in the interface. On when either is (a project saved with only one of them).
+ * in the interface. The store keeps the engine's two names, as the saved state of earlier versions has them; either of
+ * them set there counts as the switch on, and what the firmware has of the two is built together. So flash TTL is there too
+ * with a project saved before it existed (0.8.17), or switched on with GR IV 1.11, which has Direct Flash alone.
  */
 export function setFlashPlus(on: boolean): void {
   const f = state.info?.features;
   if (on && !f?.directFlash && !f?.flashTtl) return;
-  set({ directFlash: on && !!f?.directFlash, flashTtl: on && !!f?.flashTtl }); scheduleSave();
+  set({ directFlash: on, flashTtl: on }); scheduleSave();
 }
+export function directFlashOn(s: State = state): boolean { return (!!s.directFlash || !!s.flashTtl) && !!s.info?.features.directFlash; }
+export function flashTtlOn(s: State = state): boolean { return (!!s.directFlash || !!s.flashTtl) && !!s.info?.features.flashTtl; }
 export function flashPlusOn(s: State = state): boolean { return directFlashOn(s) || flashTtlOn(s); }
 /** Subject recognition for photo AF (GR IV 1.20 / 1.21). */
 export function setSubjectAf(subjectAf: boolean): void {
