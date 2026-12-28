@@ -66,6 +66,7 @@ import { installRatioShade } from './shade';
 import { GRID_SELECT, shadeSetting, installGridStyleMenu, installShadeList, installShadePalette, installTtlFlashNames, installViewAssets, shadeStillLine } from './viewmenu';
 import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
+import { installMeterLog } from './meterlog';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
@@ -274,6 +275,8 @@ export interface TestOptions {
   afDistance?: boolean;
   /** Flash TTL: the module writes its record of each shot to the card (the camera's file service; see `flttl.ts`). */
   flashTtlFiles?: boolean;
+  /** The live view's block statistics written to the card at a half-press (`meterlog.ts`); not with flash TTL (the same call). */
+  meterLog?: boolean;
 }
 
 /** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -1370,6 +1373,11 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'flash TTL cannot be built together with the HDR diagnostics (same RAM word)');
     installFlashTtl(patch, { subject: !!features.subjectAf, files: !!test.flashTtlFiles });
     installTtlFlashNames(patch);
+  }
+  if (test.meterLog) {
+    if (features.flashTtl) fail('bad-edit', 'the meter log cannot be built together with flash TTL (the same call)');
+    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter log cannot be built together with the HDR diagnostics (same RAM word)');
+    installMeterLog(patch);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
   // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)

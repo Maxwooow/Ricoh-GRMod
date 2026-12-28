@@ -699,7 +699,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -46,29 +55,46 @@
+@@ -46,29 +55,47 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
@@ -715,6 +715,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { ShadeTone } from './shade';
 -import { LOOK_STASH, installLookStash, monoLook, monoTable, styleColour } from './lookstash';
 +import { installExposurePreviewOff } from './lvpreview';
++import { installMeterLog } from './meterlog';
 +import { installMovieExposure } from './movieexp';
 +import { installLockProtect } from './lockprotect';
 +import { installAfDistance } from './afdist';
@@ -754,7 +755,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -91,10 +117,10 @@
+@@ -91,10 +118,10 @@
    return id;
  }
  
@@ -768,7 +769,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -153,19 +179,23 @@
+@@ -153,19 +180,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -795,7 +796,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,54 +205,79 @@
+@@ -175,54 +206,81 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -885,6 +886,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  afDistance?: boolean;
 +  /** Flash TTL: the module writes its record of each shot to the card (the camera's file service; see `flttl.ts`). */
 +  flashTtlFiles?: boolean;
++  /** The live view's block statistics written to the card at a half-press (`meterlog.ts`); not with flash TTL (the same call). */
++  meterLog?: boolean;
 +}
 +
 +/** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -892,7 +895,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -385,7 +440,7 @@
+@@ -385,7 +443,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -901,7 +904,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -397,8 +452,15 @@
+@@ -397,8 +455,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -919,7 +922,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -429,7 +491,10 @@
+@@ -429,7 +494,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -931,7 +934,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -521,7 +586,7 @@
+@@ -521,7 +589,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -940,7 +943,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -650,7 +715,7 @@
+@@ -650,7 +718,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -949,7 +952,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -713,7 +778,7 @@
+@@ -713,7 +781,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -958,7 +961,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -734,8 +799,8 @@
+@@ -734,8 +802,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -969,7 +972,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -821,7 +886,7 @@
+@@ -821,7 +889,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -978,7 +981,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -955,7 +1020,7 @@
+@@ -955,7 +1023,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -987,7 +990,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1093,6 +1158,18 @@
+@@ -1093,6 +1161,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1006,7 +1009,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1102,9 +1179,16 @@
+@@ -1102,9 +1182,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
@@ -1024,7 +1027,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1114,9 +1198,22 @@
+@@ -1114,9 +1201,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1049,7 +1052,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1130,33 +1227,83 @@
+@@ -1130,33 +1230,83 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1141,7 +1144,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1164,9 +1311,10 @@
+@@ -1164,9 +1314,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1154,7 +1157,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1174,7 +1322,7 @@
+@@ -1174,7 +1325,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1163,7 +1166,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1185,19 +1333,80 @@
+@@ -1185,19 +1336,85 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1207,6 +1210,11 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'flash TTL cannot be built together with the HDR diagnostics (same RAM word)');
 +    installFlashTtl(patch, { subject: !!features.subjectAf, files: !!test.flashTtlFiles });
 +    installTtlFlashNames(patch);
++  }
++  if (test.meterLog) {
++    if (features.flashTtl) fail('bad-edit', 'the meter log cannot be built together with flash TTL (the same call)');
++    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter log cannot be built together with the HDR diagnostics (same RAM word)');
++    installMeterLog(patch);
 +  }
 +  // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
 +  // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
@@ -6675,6 +6683,97 @@ new file mode 100644
 +     mov r2, #${items}
 +     b #${LIST_ROWS}`, at), 16);
 +  patch.setWord(ROWS_CALL, branchWord(ROWS_CALL, rows, 14, true), `${what}: menu list view with ${items} rows`);
++}
+diff --git a/core/src/fw/gr4v120/aspect/meterlog.ts b/core/src/fw/gr4v120/aspect/meterlog.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/meterlog.ts
+@@ -0,0 +1,86 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * Test builds only (`TestOptions.meterLog`; GR IV 1.20 and 1.21): the live view's block statistics written to the card at
++ * a half-press (tools/gr4v120/meterlog: README.md, meterlog.c). Step 1 of a metering display: the records are for working
++ * out its zero point, the lens' fall-off and the mapping of blocks onto the picture. Nothing of the camera's behaviour is
++ * changed.
++ *
++ * One hook: 0x5368b3d0 `bl 0x536918c0`, after the per-frame live view AE the module gets the live view exposure object.
++ * That is the call flash TTL's frame hook takes (`flttl.ts`), so the two cannot be in one build. The state pointer is in
++ * flash TTL's RAM word (FLTTL_SLOT, the second word of the HDR test counters).
++ *
++ * The half-press is read where the shooting screen reads it for its focus frames: byte 8 of the focus request state
++ * (`afdist.ts`). Its getter (0x5324105C) builds the state at its first call, so the module does not call it: the guard
++ * word and the state's address are taken from the getter's own instructions here, and the module reads the byte only
++ * when the guard says the state exists.
++ */
++import { FirmwareError } from '../../types';
++import { assembleWords, branchTarget, movImmediate } from './arm';
++import { Patch, expectWord, u32le } from './build';
++import { METERLOG_CODE, METERLOG_CODE_LENGTH } from './meterlog-code';
++import { extendZeroFill } from './lookstash';
++import { flashTtlSlot } from './flttl';
++import { adr } from '../target';
++
++export const METERLOG_MAGIC = 0x4c4d5247; // "GRML" (bytes)
++
++function places() {
++  return {
++    frameCall: adr(0x5368b3d0),
++    frameAe: adr(0x536918c0),
++    alloc: adr(0x539084bc),
++    timerHolder: adr(0x53919d68),
++    tick: adr(0x5391ca64),
++    elapsed: adr(0x5391ca74),
++    aeHolder: adr(0x536ac0b8),
++    /** The camera's file service holder (+ 0x14: the file service), as flash TTL's test builds use it. */
++    fileService: adr(0x537cf950),
++    /** The focus request state's getter. */
++    focusRequests: adr(0x5324105c),
++    /** The user settings (CURRENT() + 4). */
++    settings: adr(0x550832a8) + 4,
++  };
++}
++
++export function meterLogModule(): Uint8Array {
++  const module = Uint8Array.from(atob(METERLOG_CODE), (c) => c.charCodeAt(0));
++  if (module.length !== METERLOG_CODE_LENGTH) throw new FirmwareError('internal', 'meter log: embedded module length');
++  return module;
++}
++
++/** movw rd / movt rd at `at`: the constant. */
++function constantAt(p: Patch, at: number, rd: number, what: string): number {
++  const lo = p.word(at), hi = p.word(at + 4);
++  if ((lo & 0xfff0f000) >>> 0 !== (0xe3000000 | (rd << 12)) >>> 0 || (hi & 0xfff0f000) >>> 0 !== (0xe3400000 | (rd << 12)) >>> 0) {
++    throw new FirmwareError('unexpected-layout', `meter log: unexpected ${what}`);
++  }
++  return (movImmediate(lo) | (movImmediate(hi) << 16)) >>> 0;
++}
++
++export interface MeterLogLayout { ctx: number; code: number; frameStub: number; focusGuard: number; focusState: number }
++
++export function installMeterLog(p: Patch): MeterLogLayout {
++  const a = places();
++  expectWord(p, a.frameCall - 4, 0xe5940034); // ldr r0, [r4, #0x34]
++  const call = p.word(a.frameCall);
++  if (call >>> 24 !== 0xeb || branchTarget(a.frameCall, call) !== a.frameAe) throw new FirmwareError('unexpected-layout', 'meter log: unexpected live view AE call');
++  expectWord(p, a.frameCall + 4, 0xe5940040); // ldr r0, [r4, #0x40]
++  // The getter: movw / movt r4 = the guard word, ldr r3, [r4]; tst r3, #1; beq; movw / movt r0 = the state; return.
++  expectWord(p, a.focusRequests + 0x14, 0xe5943000); // ldr r3, [r4]
++  expectWord(p, a.focusRequests + 0x18, 0xe3130001); // tst r3, #1
++  const focusGuard = constantAt(p, a.focusRequests + 8, 4, 'focus request guard');
++  const focusState = constantAt(p, a.focusRequests + 0x20, 0, 'focus request state');
++  extendZeroFill(p);
++  const module = meterLogModule();
++  const ctx = p.append(u32le([METERLOG_MAGIC, flashTtlSlot(), a.alloc, a.timerHolder, a.tick, a.elapsed, a.fileService, a.aeHolder, focusGuard, focusState, a.settings, 0]), 16);
++  const code = p.append(module, 16);
++  const frameStub = p.append((at) => assembleWords(
++    `push {r4,lr}
++     bl #${a.frameAe}
++     movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}
++     ldr r1,[r4,#0x34]
++     bl #${code}
++     pop {r4,pc}`, at), 16);
++  p.setWord(a.frameCall, (0xeb000000 | (((frameStub - (a.frameCall + 8)) >> 2) & 0xffffff)) >>> 0, 'meter log (test build): the frame after the live view AE');
++  return { ctx, code, frameStub, focusGuard, focusState };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/monounlock.ts b/core/src/fw/gr4v120/aspect/monounlock.ts
 --- a/core/src/fw/gr4v120/aspect/monounlock.ts
