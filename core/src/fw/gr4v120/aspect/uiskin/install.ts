@@ -5,6 +5,7 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
+import {compactMenuImage,modernRatioImages} from '../../../theme/compact-menu';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
 import {installUiSkinLiveView} from './liveview';
@@ -17,9 +18,13 @@ export let UI_SKIN_LAST_ASSET_BASE=1100;
 /** The images the last install registered (name -> resource number and size). */
 export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
 /** handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images. */
-export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean}={}):Uint8Array{
+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;compactIcons?:{ratios:{icon:number;label:string}[]}}={}):Uint8Array{
  const c=createSkinCatalog(patch,iconbin);
- const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
+ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
+  const icon=options.compactIcons && compactMenuImage(a.n);
+  if(icon)return c.register(a.n,id,icon.width,icon.height,icon.pixels,'compact '+a.n,icon.ink,replace,mirror);
+  return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
+ };
  // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
  // installed before it may own numbers there (battery percent: 1100..1111): the block then starts after them, at the first
  // number from which the whole block is free.
@@ -56,6 +61,15 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  }
  for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
  if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
+ // Register the same states as 3:2 and 16:9 so the existing menu and wheel lookups
+ // pick the appropriate ink. Keep the original ratio descriptor in the compatibility table.
+ for(const {icon,label} of options.compactIcons?.ratios??[]){
+  if(!patch.word(c.catalogAddress+icon*4))throw new Error('theme: missing custom ratio '+icon);
+  for(const image of modernRatioImages(icon,label)){
+   const native=image.name==='icon-'+icon+'-light';
+   c.register(image.name,native?icon:c.allocate(),image.width,image.height,image.pixels,'ratio '+image.name,image.ink,native,false);
+  }
+ }
  const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
  if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
  installUiSkinRuntime(patch,done.assets,done.options);installUiSkinPlayback(patch,done.options);

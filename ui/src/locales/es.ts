@@ -176,6 +176,7 @@ export const es: Dict = {
   previewLine: 'Vista previa de exposición  ·  Ajustes de toma › Ajuste de exposición › Vista previa de exposición y ADJ (On / Desact. con flash directo / Siempre desactivado)',
   previewLineNoFlash: 'Vista previa de exposición  ·  Ajustes de toma › Ajuste de exposición › Vista previa de exposición y ADJ (On / Off)',
   navDate: 'Impresión de fecha', dateSub: 'Imprime la fecha (y el nombre del estilo) en las fotos', dateLine: 'Impresión de fecha  ·  Asistencia de toma › Impresión de fecha (\'26 10 08 / 2026.10.08 17:34, cada una con o sin el nombre del estilo)',
+  compactMenuIcons: 'Iconos de menú compactos (experimental)', compactMenuIconsSub: 'Usa abreviaturas en inglés e iconos sin texto chino. Adapta las proporciones personalizadas a la interfaz moderna.',
   navTheme: 'Interfaz moderna (experimental)', themeOriginal: 'Original', themeModern: 'Interfaz moderna', themeSub: 'Rehace parte de la interfaz de la cámara con un estilo moderno; puede haber problemas con los iconos o la disposición; todavía no se combina con más elementos de la palanca ADJ', themeLine: 'Interfaz moderna (experimental)',
   navAdjSlots: 'Elementos de la palanca ADJ', adjSlotsSub: 'Más elementos en la palanca ADJ', adjSlotsLine: 'Palanca ADJ  ·  {n} elementos (se ajustan en Ajustes personalización › Ajuste del modo ADJ)',
   navBrightAuto: 'Brillo automático de la pantalla', brightAutoOff: 'Brillo automático · de fábrica', brightAutoBalanced: 'Brillo automático · más brillante', brightAutoBright: 'Brillo automático · máximo',

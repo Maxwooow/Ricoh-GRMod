@@ -5,7 +5,7 @@ import { FirmwareHero } from '../firmware';
 import { t } from '../i18n';
 import {
   useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
-  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setDistanceFeet, setBrightAuto, setCustomGrid,
+  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, compactMenuIconsOffered, setCompactMenuIcons, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setDistanceFeet, setBrightAuto, setCustomGrid,
 } from '../store';
 import { isFirmware } from './files';
 import { GridDetail, GridThumb, closeGrid, openGrid, useGridArrival } from './grid';
@@ -99,6 +99,8 @@ function ExtrasList() {
   const night = useStore((s) => s.handheldNight);
   const nightOk = useStore((s) => !!s.info?.features.handheldNight);
   const theme = useStore((s) => s.theme);
+  const compactOffered = useStore(compactMenuIconsOffered);
+  const compactIcons = useStore((s) => s.compactMenuIcons);
   const themeOk = useStore((s) => !!s.info?.features.modernTheme);
   const vplus = useStore((s) => videoPlusOn(s));
   const vplusOk = useStore((s) => videoPlusOk(s));
@@ -162,6 +164,10 @@ function ExtrasList() {
       {themeOk && (
         <FeatureCapsule icon={Ico.swatch} title={t('navTheme')} sub={t('themeSub')} on={theme === 'modern'} tour="ex-f-theme"
           onChange={(v) => setTheme(v ? 'modern' : 'original')} />
+      )}
+      {compactOffered && (
+        <FeatureCapsule icon={Ico.tool} title={t('compactMenuIcons')} sub={t('compactMenuIconsSub')} on={compactIcons}
+          onChange={setCompactMenuIcons} />
       )}
       {gridOk && <GridCapsule />}
       {adjMax > 5 && (

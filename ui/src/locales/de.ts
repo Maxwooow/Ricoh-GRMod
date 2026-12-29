@@ -176,6 +176,7 @@ export const de: Dict = {
   previewLine: 'Belichtungsvorschau  ·  Aufnahmeeinstellungen › Belichtungseinstellung › Belichtungsvorschau und ADJ (An / Aus bei Direktblitz / Immer aus)',
   previewLineNoFlash: 'Belichtungsvorschau  ·  Aufnahmeeinstellungen › Belichtungseinstellung › Belichtungsvorschau und ADJ (An / Aus)',
   navDate: 'Datumseinbelichtung', dateSub: 'Belichtet das Datum (und den Namen des Looks) ins Foto ein', dateLine: 'Datumseinbelichtung  ·  Aufnahmeassistent › Datumseinbelichtung (\'26 10 08 / 2026.10.08 17:34, jeweils mit oder ohne den Namen des Looks)',
+  compactMenuIcons: 'Kompakte Menüsymbole (experimentell)', compactMenuIconsSub: 'Englische Kürzel für Bildstile, Symbole ohne chinesische Beschriftung und eigene Seitenverhältnisse im modernen Stil.',
   navTheme: 'Moderne Oberfläche (experimentell)', themeOriginal: 'Original', themeModern: 'Moderne Oberfläche', themeSub: 'Gestaltet einen Teil der Kameraoberfläche modern neu; Symbole oder Layout können fehlerhaft sein; noch nicht mit zusätzlichen ADJ-Hebel-Einträgen', themeLine: 'Moderne Oberfläche (experimentell)',
   navAdjSlots: 'Punkte am ADJ-Hebel', adjSlotsSub: 'Mehr Punkte am ADJ-Hebel', adjSlotsLine: 'ADJ-Hebel  ·  {n} Punkte (einzustellen unter Individuelle Einstellungen › Einstellmodus-Einst.)',
   navBrightAuto: 'Automatische Displayhelligkeit', brightAutoOff: 'Auto-Helligkeit · Werk', brightAutoBalanced: 'Auto-Helligkeit · heller', brightAutoBright: 'Auto-Helligkeit · am hellsten',

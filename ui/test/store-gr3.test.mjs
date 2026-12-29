@@ -42,6 +42,7 @@ beforeEach(async () => {
   mocks.host.pickDirectory.mockReset().mockResolvedValue('/chosen');
   mocks.host.write.mockImplementation(async (_p, data) => ({ size: data.length, sha256: 'test-hash' }));
   mocks.host.volumes.mockResolvedValue([]);
+  mocks.host.sidecar.mockResolvedValue(new Uint8Array([1]));
   vi.stubGlobal('document', { hidden: true });
   store = await import('../src/store');
 });
@@ -335,5 +336,45 @@ describe('GR IIIx UI family isolation', () => {
     expect(await dropped).toBe(true);
     expect(mocks.engine.open).toHaveBeenCalledTimes(2);
     expect(mocks.engine.open.mock.calls[1][0]).toEqual(new Uint8Array([8]));
+  });
+});
+
+describe('GR IV Modern UI compact icons', () => {
+  const gr4 = (version) => ({
+    ...info(), family: 'gr4', version, filename: 'fwdc248b.bin', models: ['HDF'],
+    features: { modernTheme: true, maxAdjSlots: 8, softFocus: 'adj' },
+  });
+  it('saves the camera theme separately, restores the opt-in and includes it in exports', async () => {
+    await store.init();
+    mocks.host.available = true;
+    mocks.engine.open.mockResolvedValue(gr4('1.21'));
+    await store.adoptFirmware('fwdc248b.bin', '1.21', new Uint8Array([1]));
+    store.setCompactMenuIcons(true);
+    expect(store.getState().compactMenuIcons).toBe(false);
+    store.setTheme('modern');
+    expect(store.compactMenuIconsOffered()).toBe(true);
+    store.setCompactMenuIcons(true);
+    await vi.advanceTimersByTimeAsync(401);
+    const saved = mocks.host.storeSet.mock.calls.filter(([k]) => k === 'project.json').at(-1)[1];
+    expect(JSON.parse(saved)).toMatchObject({ cameraTheme: 'modern', compactMenuIcons: true });
+    expect(JSON.parse(saved).theme).not.toBe('modern');
+    mocks.host.storeGet.mockImplementation(async (k) => k === 'project.json' ? new TextEncoder().encode(saved) : null);
+    vi.resetModules();
+    store = await import('../src/store');
+    await store.init();
+    await store.adoptFirmware('fwdc248b.bin', '1.21', new Uint8Array([1]));
+    expect(store.getState()).toMatchObject({ theme: 'modern', compactMenuIcons: true });
+    await exportFolder();
+    expect(mocks.engine.build.mock.calls.at(-1)[3]).toMatchObject({ theme: 'modern', compactMenuIcons: true });
+    store.setAdjSlots(6);
+    expect(store.getState()).toMatchObject({ theme: 'original', compactMenuIcons: false });
+  });
+  it('keeps the workaround off on 1.20 even with Modern enabled', async () => {
+    mocks.engine.open.mockResolvedValue(gr4('1.20'));
+    await store.adoptFirmware('fwdc248b.bin', '1.20', new Uint8Array([1]));
+    store.setTheme('modern');
+    expect(store.modernThemeOn()).toBe(true);
+    store.setCompactMenuIcons(true);
+    expect(store.getState().compactMenuIcons).toBe(false);
   });
 });
