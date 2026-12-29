@@ -214,25 +214,15 @@ describe('Video Recording Enhancements', () => {
     expect(opts.movieSr ?? false).toBe(false);
   });
 
-  it('3K zero-crop video and Video Recording Enhancements (4K) are mutually exclusive', async () => {
-    expect(store.movie3kOk()).toBe(true);
+  it('gives 3K and 4K together, also from a state saved without 3K; 3K only where the engine has it', () => {
     expect(store.movie3kOn()).toBe(false);
     store.setVideoPlus(true);
-    expect(store.videoPlusOn()).toBe(true);
-    expect(store.movie3kOn()).toBe(false);
-    store.setMovie3k(true);
-    expect(store.movie3kOn()).toBe(true);
-    expect(store.videoPlusOn()).toBe(false);
-    expect(store.movie4kOn()).toBe(false);
-    expect(store.movieSrOn()).toBe(true);
-    expect(store.videoAfOn()).toBe(true);
-    store.setMovie3k(false);
-    expect(store.movie3kOn()).toBe(false);
-    expect(store.movieSrOn()).toBe(false);
-    expect(store.videoAfOn()).toBe(false);
-    store.setMovie3k(true);
-    store.setVideoPlus(true);
-    expect(store.videoPlusOn()).toBe(true);
-    expect(store.movie3kOn()).toBe(false);
+    expect([store.videoPlusOn(), store.movie3kOn(), store.movie4kOn(), store.movieSrOn(), store.videoAfOn()]).toEqual([true, true, true, true, true]);
+    store.setVideoPlus(false);
+    expect([store.videoPlusOn(), store.movie3kOn(), store.movie4kOn(), store.movieSrOn(), store.videoAfOn()]).toEqual([false, false, false, false, false]);
+    const info = gr4Info();
+    expect(store.movie3kOn({ videoAf: true, movie4k: true, movieSr: true, info })).toBe(true);
+    delete info.features.movie3k;
+    expect(store.movie3kOn({ videoAf: true, movie4k: true, movieSr: true, info })).toBe(false);
   });
 });

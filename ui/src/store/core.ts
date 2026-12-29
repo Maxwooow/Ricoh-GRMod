@@ -137,7 +137,7 @@ export interface State {
   sensorShift: boolean;
   /** 4K movies (GR IV 1.20 / 1.21): the movie menu's Frame Rate becomes Frame Rate / Resolution. */
   movie4k: boolean;
-  /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21); mutually exclusive with 4K. */
+  /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21); the same switch as 4K. */
   movie3k: boolean;
   /** Shake reduction for movies by sensor shift (GR IV 1.20 / 1.21): Movie SR offers Off / Sensor Shift / Electronic. */
   movieSr: boolean;

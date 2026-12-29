@@ -146,7 +146,7 @@ const FEATURE5_AF_DISTANCE = 16;
 const FEATURE5_MODERN_THEME = 32;
 /** Fifth feature byte: bit 6, BT.2100 HLG Photo slot (`hlg.ts`). */
 const FEATURE5_HLG_PHOTO = 64;
-/** Fifth feature byte: bit 7, zero-crop 3K movies (`movie3k.ts`, mutually exclusive with `movie4k`). */
+/** Fifth feature byte: bit 7, zero-crop 3K movies (`movie3k.ts`). */
 const FEATURE5_MOVIE_3K = 128;
 
 /**
@@ -354,10 +354,7 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
             const f5 = rec[p++];
             if (f5 === 0 || (f5 & ~(FEATURE5_WB_PER_LOOK | FEATURE5_HALATION_ALL | FEATURE5_LOCK_PROTECT | FEATURE5_AF_DISTANCE | FEATURE5_HANDHELD_NIGHT | FEATURE5_MODERN_THEME | FEATURE5_HLG_PHOTO | FEATURE5_MOVIE_3K)) !== 0) return null;
             if (f5 & FEATURE5_HLG_PHOTO) features.hlgPhoto = true;
-            if (f5 & FEATURE5_MOVIE_3K) {
-              if (features.movie4k) return null;
-              features.movie3k = true;
-            }
+            if (f5 & FEATURE5_MOVIE_3K) features.movie3k = true;
             const totalSlots = extraSlots + (features.hlgPhoto ? 1 : 0);
             if ((f5 & FEATURE5_HALATION_ALL) && totalSlots === 0) return null;
             if (f5 & FEATURE5_HALATION_ALL) features.halationAll = true;

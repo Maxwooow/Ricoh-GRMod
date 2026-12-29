@@ -174,9 +174,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.handheldNight) lines.push(t('nightLine'));
   if (summary.theme === 'modern') lines.push(t('themeLine'));
   const videoPlus = !!summary.videoAf && !!summary.movie4k && !!summary.movieSr;   // Video Recording Enhancements; a firmware of an earlier version may hold some of the three
-  const movie3kPlus = !!summary.movie3k && !!summary.movieSr && !!summary.videoAf;
   if (videoPlus) lines.push(t('videoPlusLine'));
-  else if (movie3kPlus) lines.push(t('movie3kLine'));
   else if (summary.videoAf) lines.push(t('videoAfLine'));
   if (summary.dimLightAf) lines.push(t('dimAfLine'));
   if (summary.awbLearn) lines.push(t('awbLine'));
@@ -184,8 +182,8 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.constantLight) lines.push(t('lampLine'));
   if (summary.sensorShift) lines.push(t('shiftLine'));
   if (summary.movie4k && !videoPlus) lines.push(t('movie4kLine'));
-  if (summary.movie3k && !movie3kPlus) lines.push(t('movie3kLine'));
-  if (summary.movieSr && !videoPlus && !movie3kPlus) lines.push(t('movieSrLine'));
+  if (summary.movie3k) lines.push(t('movie3kLine'));
+  if (summary.movieSr && !videoPlus) lines.push(t('movieSrLine'));
   if (summary.distanceFeet) lines.push(t('unitsLine'));
   if (summary.wbPerLook) lines.push(t('wbLookLine'));
   if (summary.customsBeforeFilms) lines.push(t('customsFirstLine'));

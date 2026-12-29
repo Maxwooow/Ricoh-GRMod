@@ -13,7 +13,7 @@ import { toneLabel } from './store/ratios';
  */
 export function featureRows(s: FirmwareSummary, family?: string): { label: string; on: boolean; detail?: string }[] {
   const bright = s.brightAuto === 'balanced' ? t('brightAutoBalanced') : s.brightAuto ? t('brightAutoBright') : '';
-  const videoParts = s.movie3k && !s.movie4k ? [] : [s.movie4k ? t('navMovie4k') : '', s.videoAf ? t('navVideoAf') : '', s.movieSr ? t('navMovieSr') : ''].filter((x) => x);
+  const videoParts = [s.movie4k ? t('navMovie4k') : '', s.videoAf ? t('navVideoAf') : '', s.movieSr ? t('navMovieSr') : ''].filter((x) => x);
   return [
     { label: t('navSoft'), on: s.adjSoftFocus || (s.softFocus?.length ?? 0) > 0, detail: s.softFocus?.length ? softText(s.softFocus) : s.adjSoftFocus ? 'ADJ' : undefined },
     { label: t('navDate'), on: s.dateStamp },

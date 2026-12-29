@@ -252,10 +252,8 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
     if (afDistance) lines.push(t('navAfDistance'));
     if (handheldNight) lines.push(t('navNight'));
     if (modernTheme) lines.push(t('themeLine'));
-    // Video Recording Enhancements / 3K Zero-Crop Video: bundled with Sensor-Shift SR + Phase AF (store/features.ts)
-    const movie3kPlus = movie3k && movieSr && videoAf;
+    // Video Recording Enhancements: one switch for all of them (store/features.ts)
     if (videoAf && movie4k && movieSr) lines.push(t('navVideoPlus'));
-    else if (movie3kPlus) lines.push(t('navMovie3k'));
     else if (videoAf) lines.push(t('navVideoAf'));
     if (dimLightAf) lines.push(t('navDimAf'));
     if (awbLearn) lines.push(t('navAwb'));
@@ -263,8 +261,8 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
     if (constantLight) lines.push(t('navLamp'));
     if (sensorShift) lines.push(t('navShift'));
     if (movie4k && !(videoAf && movieSr)) lines.push(t('navMovie4k'));
-    if (movieSr && !(videoAf && (movie4k || movie3k))) lines.push(t('navMovieSr'));
-    if (movie3k && !movie3kPlus) lines.push(t('navMovie3k'));
+    if (movieSr && !(videoAf && movie4k)) lines.push(t('navMovieSr'));
+    if (movie3k && !(videoAf && movie4k && movieSr)) lines.push(t('navMovie3k'));
     if (distanceFeet) lines.push(t('unitsLine'));
     if (wbPerLook) lines.push(t('navWbLook'));
     if (customsBeforeFilms) lines.push(t('navCustomsFirst'));

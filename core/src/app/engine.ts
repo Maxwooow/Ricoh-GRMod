@@ -119,7 +119,7 @@ export interface FirmwareInfo {
     sensorShift?: boolean;
     /** 4K movies can be added: Frame Rate / Resolution in the movie menu (GR IV 1.20 / 1.21; see `gr4v120/aspect/movie4k.ts`). */
     movie4k?: boolean;
-    /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21; see `gr4v120/aspect/movie3k.ts`, mutually exclusive with `movie4k`). */
+    /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21; see `gr4v120/aspect/movie3k.ts`), alone or with `movie4k`. */
     movie3k?: boolean;
     /** Sensor-shift shake reduction for movies can be added: Movie SR with Off / Sensor Shift / Electronic (GR IV 1.20 / 1.21; see `gr4v120/aspect/moviesr.ts`). */
     movieSr?: boolean;
@@ -483,7 +483,7 @@ export interface BuildOptions {
    */
   movie4k?: boolean;
   /**
-   * Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 and 1.21, `features.movie3k`): mutually exclusive with `movie4k`.
+   * Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 and 1.21, `features.movie3k`), at 30p and 24p; with `movie4k` the Resolution list has FHD, 3K and 4K.
    */
   movie3k?: boolean;
   /**
@@ -1422,7 +1422,6 @@ export class Engine {
     const sensorShift = added('sensorShift', 'Sensor Shift');
     const movie4k = added('movie4k', '4K movie recording');
     const movie3k = added('movie3k', '3K zero-crop movie recording');
-    if (movie3k && movie4k) throw new FirmwareError('bad-edit', '3K and 4K movie recording cannot both be enabled');
     const movieSr = added('movieSr', 'the sensor-shift shake reduction for movies');
     const distanceFeet = added('distanceFeet', 'distances in feet');
     if (options && options.hlgPhoto !== undefined && typeof options.hlgPhoto !== 'boolean') throw new FirmwareError('bad-edit', 'hlgPhoto must be boolean');
