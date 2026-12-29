@@ -718,5 +718,9 @@
  "0x536a7c30": {
   "new": "0x536a8570",
   "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x5324216c": {
+  "new": "0x53242778",
+  "reason": "aligned in 1.21: the target of the second bl of StringView's camera-language getter in both releases (1.20 at 0x53596000, 1.21 at 0x53596928); its 24 words equal up to relocation, checked side by side"
  }
 }

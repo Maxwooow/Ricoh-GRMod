@@ -5,6 +5,8 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
+import {neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
+import {CAPTIONED} from './captions';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
 import {installUiSkinLiveView} from './liveview';
@@ -16,10 +18,17 @@ export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
 export let UI_SKIN_LAST_ASSET_BASE=1100;
 /** The images the last install registered (name -> resource number and size). */
 export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
-/** handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images. */
-export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean}={}):Uint8Array{
+/** ratios: the added ratios' icon numbers and labels.
+ * handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images. */
+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;ratios?:readonly {icon:number;label:string}[]}={}):Uint8Array{
  const c=createSkinCatalog(patch,iconbin);
- const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
+ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
+  const plain=neutralMenuImage(a.n);
+  if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
+  // A caption is drawn into this image: it is for Simplified Chinese only, the caption-free one for the rest (captions.ts).
+  c.register(CAPTIONED+a.n,c.allocate(),a.w,a.h,themePixels(a),'image '+a.p,a.i);
+  return c.register(a.n,id,plain.width,plain.height,plain.pixels,'caption-free '+a.n,plain.ink,replace,mirror);
+ };
  // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
  // installed before it may own numbers there (battery percent: 1100..1111): the block then starts after them, at the first
  // number from which the whole block is free.
@@ -56,6 +65,11 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  }
  for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
  if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
+ // The added ratios' icons in the states of the camera's own ratios (transparent, dark on the white bar, the wheel's steps).
+ for(const {icon,label} of options.ratios??[]){
+  if(!patch.word(c.catalogAddress+icon*4))throw new Error('theme: missing ratio icon '+icon);
+  for(const a of modernRatioImages(icon,label)){const own=a.name===`icon-${icon}-light`;c.register(a.name,own?icon:c.allocate(),a.width,a.height,a.pixels,'ratio '+a.name,a.ink,own,false);}
+ }
  const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
  if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
  installUiSkinRuntime(patch,done.assets,done.options);installUiSkinPlayback(patch,done.options);

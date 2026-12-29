@@ -25,7 +25,7 @@ import { assembleWords, branchTarget, branchWord, movImmediate, movWord, wordsTo
 import { FACTORY, MAG_BITS } from './facts';
 import { playbackRectangles, planRatio, sourceRectangles } from './geometry';
 import type { RatioGeometry } from './geometry';
-import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon } from './icon';
+import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon, ratioLabel } from './icon';
 import { linkNative } from './native-link';
 import { installAdjSoftFocus } from './softfocus';
 import { installDirectFlash } from './directflash';
@@ -1396,13 +1396,14 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   // menu line and what is appended after everything else. It moves the heap start and the end of the start-up zero fill.
   // With the Modern theme the theme comes first, then Handheld Night with the theme's compile of its module and its processing
   // screen on the theme's live view (uiskin/handnight.ts).
+  const themeRatios = ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) }));
   if (features.handheldNight && features.modernTheme) {
-    icons = installUiSkin(patch, icons, { handheldNight: true });
+    icons = installUiSkin(patch, icons, { handheldNight: true, ratios: themeRatios });
     installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
   } else {
     if (features.handheldNight) installHandNight(patch);
     // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
-    if (features.modernTheme) icons = installUiSkin(patch, icons);
+    if (features.modernTheme) icons = installUiSkin(patch, icons, { ratios: themeRatios });
   }
   // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
   if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);

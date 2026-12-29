@@ -9020,6 +9020,7 @@
    "how": "aligned + refs 0x535963f0x2",
    "ok": true,
    "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/captions.ts",
     "tools/gr4v120/handnight/test_screen.py"
    ]
   },
@@ -21482,6 +21483,15 @@
    "files": [
     "tools/gr4v120/flash/ttl/evidence.py",
     "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x5324216c": {
+   "new": "0x53242778",
+   "how": "override",
+   "ok": true,
+   "why": "aligned in 1.21: the target of the second bl of StringView's camera-language getter in both releases (1.20 at 0x53596000, 1.21 at 0x53596928); its 24 words equal up to relocation, checked side by side",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/captions.ts"
    ]
   }
  }

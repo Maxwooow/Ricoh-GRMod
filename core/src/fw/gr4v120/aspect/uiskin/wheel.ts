@@ -5,9 +5,10 @@ import {checkedUiVtable} from './vtable';
 import {Patch,expectWord,u32le} from '../build';
 import {assembleWords,branchWord} from '../arm';
 import {installUiSkinPrivateFrame} from './privateframe';
+import {captionedAssets} from './captions';
 import type {SkinAsset,UiSkinRuntimeReport} from './runtime';
 import {adr,adrHex} from '../../target';
-export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number}
+export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number;rowsForLanguage?:number}
 export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,options:UiSkinWheelOptions={}) {
  const report:UiSkinRuntimeReport={hooks:[],symbols:{},fallbacks:[]};
  const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
@@ -36,10 +37,14 @@ export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,o
  const noDraw=emit('no_draw',`b #${adrHex(0x535ab380)}`);for(const v of[noIcon,noLine,noString,noAscii])patch.setWord(v+0x4c,noDraw,'uiSkin private omitted duplicate/backing');
  const scope=()=>lists.map(v=>`${addr('ip',v)}; cmp r2,ip; beq scoped`).join(';');
  // Table covers arbitrary registered native IDs and alpha resources; no assumptions about catalog assignment.
- const variants=Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-light$/.exec(name);if(!m)return[];const n=+m[1],dark=assets[`icon-${n}-dark`],light=assets[`icon-${n}-menu-light`]??a;const alpha=[75,50,32,18].map(v=>assets[`icon-${n}-light-a${v}`]??light),family=[a,dark??a,light,...alpha];if(topNativeIDs.has(n)&&family.some(v=>v.width>180||v.height>80))throw Error('uiSkin wheel ADJ top icon-'+n+' exceeds source-over limit180x80');return[[n,light.id,dark?.id??a.id,...alpha.map(v=>v.id),Math.max(...family.map(v=>v.width)),Math.max(...family.map(v=>v.height))]];}).sort((a,b)=>a[0]-b[0]);
- const table=patch.append(u32le([...variants.flat(),...Array(9).fill(0)]),4);report.symbols.wheel05_variant_table=table;report.symbols.wheel05_variant_count=variants.length;
- const lookup=emit('variant_lookup',`${addr('r2',table)}; loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#36; b loop; found: add r2,r2,#4; ldr r0,[r2,r1,lsl #2]; bx lr`);
- const metric=emit('icon_width',`${addr('r2',table)}; loop: ldr r3,[r2]; cmp r3,#0; moveq r0,#40; bxeq lr; cmp r3,r0; ldreq r0,[r2,#28]; bxeq lr; add r2,r2,#36; b loop`);
+ const variantRows=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-light$/.exec(name);if(!m)return[];const n=+m[1],dark=assets[`icon-${n}-dark`],light=assets[`icon-${n}-menu-light`]??a;const alpha=[75,50,32,18].map(v=>assets[`icon-${n}-light-a${v}`]??light),family=[a,dark??a,light,...alpha];if(topNativeIDs.has(n)&&family.some(v=>v.width>180||v.height>80))throw Error('uiSkin wheel ADJ top icon-'+n+' exceeds source-over limit180x80');return[[n,light.id,dark?.id??a.id,...alpha.map(v=>v.id),Math.max(...family.map(v=>v.width)),Math.max(...family.map(v=>v.height))]];}).sort((a,b)=>a[0]-b[0]);
+ const captioned=captionedAssets(assets),variants=variantRows(assets),variantsCn=options.rowsForLanguage?variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0])):[];
+ // The captioned icons' rows first, then every row caption-free; r2 = where a lookup starts by the camera's language (captions.ts).
+ const tableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),...Array(9).fill(0)]),4),table=tableCn+36*variantsCn.length;
+ const rows=options.rowsForLanguage?`push {ip,lr}; ${addr('r2',tableCn)}; ${addr('r3',table)}; bl #${options.rowsForLanguage}; pop {ip,lr}`:addr('r2',table);
+ report.symbols.wheel05_variant_cn_table=tableCn;report.symbols.wheel05_variant_cn_count=variantsCn.length;report.symbols.wheel05_variant_table=table;report.symbols.wheel05_variant_count=variants.length;
+ const lookup=emit('variant_lookup',`${rows}; loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#36; b loop; found: add r2,r2,#4; ldr r0,[r2,r1,lsl #2]; bx lr`);
+ const metric=emit('icon_width',`${rows}; loop: ldr r3,[r2]; cmp r3,#0; moveq r0,#40; bxeq lr; cmp r3,r0; ldreq r0,[r2,#28]; bxeq lr; add r2,r2,#36; b loop`);
  const state=emit('row_state',`ldr r2,[r0]; ${rowVts.map((v,i)=>`${addr('ip',v)}; cmp r2,ip; moveq r0,#${i}; bxeq lr`).join(';')}; mov r0,#1; bx lr`);
  const draw=emit('draw_asset',`push {r4,r5,r6,r7,r8,lr}; sub sp,sp,#48; mov r4,r0; mov r5,r1; mov r6,r2; mov r7,r3; ldr r8,[sp,#72]; str r4,[sp]; str r5,[sp,#4]; str r6,[sp,#8]; ldr r0,[r7,#4]; str r0,[sp,#12]; add r0,r5,r0; ldr r1,[r7,#8]; str r1,[sp,#16]; add r1,r6,r1; ldr r2,[r8]; cmp r5,r2; movlt r5,r2; str r5,[sp,#20]; ldr r2,[r8,#4]; cmp r6,r2; movlt r6,r2; str r6,[sp,#24]; ldr r2,[r8]; ldr r3,[r8,#8]; add r2,r2,r3; cmp r0,r2; movgt r0,r2; ldr r2,[r8,#4]; ldr r3,[r8,#12]; add r2,r2,r3; cmp r1,r2; movgt r1,r2; sub r0,r0,r5; sub r1,r1,r6; cmp r0,#0; ble end; cmp r1,#0; ble end; str r0,[sp,#28]; str r1,[sp,#32]; ldr r0,[r7]; str r0,[sp,#36]; mov r0,#0; str r0,[sp,#40]; bl #${adrHex(0x5323d7f0)}; bl #${adrHex(0x5323da14)}; mov r1,sp; bl #${adrHex(0x53240038)}; end: add sp,sp,#48; pop {r4,r5,r6,r7,r8,pc}`);
  // Native RGBA bitmap writer replaces pixels rather than composing them. These two helpers
