@@ -148,12 +148,19 @@ export function modernThemeOn(s: State = state): boolean { return s.theme === 'm
  * them; any of them set there counts as the switch on, and the three are built together.
  */
 export function videoPlusOk(s: State = state): boolean { const f = s.info?.features; return !!f?.videoAf && !!f?.movie4k && !!f?.movieSr; }
-export function videoPlusOn(s: State = state): boolean { return videoPlusOk(s) && (!!s.videoAf || !!s.movie4k || !!s.movieSr); }
+export function videoPlusOn(s: State = state): boolean { return videoPlusOk(s) && !s.movie3k && (!!s.videoAf || !!s.movie4k || !!s.movieSr); }
 export function setVideoPlus(on: boolean): void {
   if (on && !videoPlusOk()) return;
-  set({ videoAf: on, movie4k: on, movieSr: on }); scheduleSave();
+  set(on ? { videoAf: true, movie4k: true, movieSr: true, movie3k: false } : { videoAf: false, movie4k: false, movieSr: false }); scheduleSave();
 }
-export function videoAfOn(s: State = state): boolean { return videoPlusOn(s); }
+/** Zero-crop 3K (3072x1728, 28mm 2x2) video + Sensor-Shift Movie SR + FHD Phase AF (GR IV 1.20 / 1.21). Mutually exclusive with Video Recording Enhancements (4K). */
+export function movie3kOk(s: State = state): boolean { const f = s.info?.features; return !!f?.movie3k && !!f?.movieSr && !!f?.videoAf; }
+export function movie3kOn(s: State = state): boolean { return movie3kOk(s) && !!s.movie3k && !s.movie4k; }
+export function setMovie3k(movie3k: boolean): void {
+  if (movie3k && !movie3kOk()) return;
+  set(movie3k ? { movie3k: true, movie4k: false, movieSr: true, videoAf: true } : { movie3k: false, movieSr: false, videoAf: false }); scheduleSave();
+}
+export function videoAfOn(s: State = state): boolean { return videoPlusOn(s) || movie3kOn(s); }
 export function setDimLightAf(dimLightAf: boolean): void {
   if (dimLightAf && !state.info?.features.dimLightAf) return;
   set({ dimLightAf }); scheduleSave();
@@ -198,7 +205,7 @@ export function setSensorShift(sensorShift: boolean): void {
 }
 export function sensorShiftOn(s: State = state): boolean { return !!s.sensorShift && !!s.info?.features.sensorShift; }
 export function movie4kOn(s: State = state): boolean { return videoPlusOn(s); }
-export function movieSrOn(s: State = state): boolean { return videoPlusOn(s); }
+export function movieSrOn(s: State = state): boolean { return videoPlusOn(s) || movie3kOn(s); }
 /** Distances in feet (Snap Focus Distance, the manual focus scale) instead of metres. */
 export function setDistanceFeet(distanceFeet: boolean): void {
   if (distanceFeet && !state.info?.features.distanceFeet) return;
@@ -213,7 +220,7 @@ export function setAdjSlots(adjSlots: number): void {
 /** The ADJ lever slots the build gets (5: none added). */
 export function adjSlotsOf(s: State = state): number { const max = s.info?.features.maxAdjSlots ?? 5; return s.adjSlots > 5 && s.adjSlots <= max ? s.adjSlots : 5; }
 /** Any addition that is not a slot or a ratio. */
-export function extrasOn(s: State = state): boolean { return !!brightAutoOf(s) || exposurePreviewOn(s) || filmGrainOn(s) || flashTtlOn(s) || handheldNightOn(s) || subjectAfOn(s) || lockProtectOn(s) || modernThemeOn(s) || afDistanceOn(s) || videoAfOn(s) || dimLightAfOn(s) || awbLearnOn(s) || wbPerLookOn(s) || hlgPhotoOn(s) || customsFirstOn(s) || lookMenuOn(s) || movieExposureOn(s) || sensorShiftOn(s) || movie4kOn(s) || movieSrOn(s) || distanceFeetOn(s) || constantLightOn(s) || softOn(s) || !!s.dateStamp || monoUnlockOn(s) || hasLookLayout(s) || directFlashOn(s) || adjSlotsOf(s) > 5 || hdrOn(s) || batteryOn(s) || (!!customGridOf(s) || (!!s.customGrid && !!s.info?.features.framing && framingValuesOn(s))) || shadowLearnOn(s); }
+export function extrasOn(s: State = state): boolean { return !!brightAutoOf(s) || exposurePreviewOn(s) || filmGrainOn(s) || flashTtlOn(s) || handheldNightOn(s) || subjectAfOn(s) || lockProtectOn(s) || modernThemeOn(s) || afDistanceOn(s) || videoAfOn(s) || dimLightAfOn(s) || awbLearnOn(s) || wbPerLookOn(s) || hlgPhotoOn(s) || customsFirstOn(s) || lookMenuOn(s) || movieExposureOn(s) || sensorShiftOn(s) || movie4kOn(s) || movie3kOn(s) || movieSrOn(s) || distanceFeetOn(s) || constantLightOn(s) || softOn(s) || !!s.dateStamp || monoUnlockOn(s) || hasLookLayout(s) || directFlashOn(s) || adjSlotsOf(s) > 5 || hdrOn(s) || batteryOn(s) || (!!customGridOf(s) || (!!s.customGrid && !!s.info?.features.framing && framingValuesOn(s))) || shadowLearnOn(s); }
 const MINUS = '\u2212';
 const strengthLabel = (st: SoftFocusStrength | 'custom'): string => t(st === 'weak' ? 'softWeak' : st === 'medium' ? 'softMedium' : st === 'strong' ? 'softStrong' : 'softCustom');
 /** "−2 weak / −3 medium" (−1 first), for confirmations and the copies page. */

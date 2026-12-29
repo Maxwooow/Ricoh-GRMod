@@ -5,7 +5,7 @@ import { FirmwareHero } from '../firmware';
 import { t } from '../i18n';
 import {
   useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
-  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setDistanceFeet, setBrightAuto, setCustomGrid,
+  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setMovie3k, movie3kOk, movie3kOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setDistanceFeet, setBrightAuto, setCustomGrid,
 } from '../store';
 import { isFirmware } from './files';
 import { GridDetail, GridThumb, closeGrid, openGrid, useGridArrival } from './grid';
@@ -102,6 +102,8 @@ function ExtrasList() {
   const themeOk = useStore((s) => !!s.info?.features.modernTheme);
   const vplus = useStore((s) => videoPlusOn(s));
   const vplusOk = useStore((s) => videoPlusOk(s));
+  const m3k = useStore((s) => movie3kOn(s));
+  const m3kOk = useStore((s) => movie3kOk(s));
   const dimAf = useStore((s) => s.dimLightAf);
   const dimAfOk = useStore((s) => !!s.info?.features.dimLightAf);
   const mexp = useStore((s) => s.movieExposure);
@@ -145,6 +147,7 @@ function ExtrasList() {
       {afDistOk && <FeatureCapsule icon={Ico.afDist} title={t('navAfDistance')} sub={t('afDistanceSub')} on={afDist} onChange={setAfDistance} tour="ex-f-afdist" />}
       {nightOk && <FeatureCapsule icon={Ico.night} title={t('navNight')} sub={t('nightSub')} on={night} onChange={setHandheldNight} tour="ex-f-night" />}
       {vplusOk && <FeatureCapsule icon={Ico.movie} title={t('navVideoPlus')} sub={t('videoPlusSub')} on={vplus} onChange={setVideoPlus} tour="ex-f-vplus" />}
+      {m3kOk && <FeatureCapsule icon={Ico.movie} title={t('navMovie3k')} sub={t('movie3kSub')} on={m3k} onChange={setMovie3k} tour="ex-f-m3k" />}
       {dimAfOk && <FeatureCapsule icon={Ico.af} title={t('navDimAf')} on={dimAf} onChange={setDimLightAf} tour="ex-f-dimaf" />}
       {mexpOk && <FeatureCapsule icon={Ico.movieExp} title={t('navMovieExp')} sub={t('movieExpSub')} on={mexp} onChange={setMovieExposure} tour="ex-f-mexp" />}
       {awbOk && <FeatureCapsule icon={Ico.wb} title={t('navAwb')} sub={t('awbSub')} on={awb} onChange={setAwbLearn} tour="ex-f-awb" />}

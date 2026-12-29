@@ -285,6 +285,9 @@ export const ja: Dict = {
   
   
   movie4kLine: '4K 動画',
+  navMovie3k: '3K ノークロップ動画 (28mm 2×2)',
+  movie3kSub: '実験的：IMX571BQR ネイティブ 2×2 全幅読み出しで 3K（3072×1728、30p/24p、40M/32M）を画角クロップなしで録画。動画記録強化 (4K) とは排他です。',
+  movie3kLine: '3K ノークロップ動画  ·  28mm 全幅 2×2（3072×1728）',
   navMovieSr: '動画モードのセンサーシフト式手ぶれ補正',
   
   

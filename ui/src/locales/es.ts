@@ -285,6 +285,9 @@ export const es: Dict = {
   
   
   movie4kLine: 'Vídeo 4K',
+  navMovie3k: 'Vídeo 3K sin recorte (28mm 2×2)',
+  movie3kSub: 'Experimental: lectura nativa 2×2 de ancho completo del IMX571BQR para 3K (3072×1728, 30p/24p, 40M/32M) sin recorte. Incompatible con Mejoras de vídeo (4K).',
+  movie3kLine: 'Vídeo 3K sin recorte  ·  28mm 2×2 (3072×1728)',
   navMovieSr: 'Estabilización por sensor en modo vídeo',
   
   

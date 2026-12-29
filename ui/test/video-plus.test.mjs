@@ -44,7 +44,7 @@ const gr4Info = (version = '1.21') => ({
     hlgPhoto: true,
     wbPerLook: version !== '1.11',
     halationAll: version !== '1.11',
-    ...(version !== '1.11' ? { videoAf: true, movie4k: true, movieSr: true, sensorShift: true } : {}),
+    ...(version !== '1.11' ? { videoAf: true, movie4k: true, movie3k: true, movieSr: true, sensorShift: true } : {}),
   },
   looks: {
     factory: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
@@ -212,5 +212,27 @@ describe('Video Recording Enhancements', () => {
     expect(opts.videoAf ?? false).toBe(false);
     expect(opts.movie4k ?? false).toBe(false);
     expect(opts.movieSr ?? false).toBe(false);
+  });
+
+  it('3K zero-crop video and Video Recording Enhancements (4K) are mutually exclusive', async () => {
+    expect(store.movie3kOk()).toBe(true);
+    expect(store.movie3kOn()).toBe(false);
+    store.setVideoPlus(true);
+    expect(store.videoPlusOn()).toBe(true);
+    expect(store.movie3kOn()).toBe(false);
+    store.setMovie3k(true);
+    expect(store.movie3kOn()).toBe(true);
+    expect(store.videoPlusOn()).toBe(false);
+    expect(store.movie4kOn()).toBe(false);
+    expect(store.movieSrOn()).toBe(true);
+    expect(store.videoAfOn()).toBe(true);
+    store.setMovie3k(false);
+    expect(store.movie3kOn()).toBe(false);
+    expect(store.movieSrOn()).toBe(false);
+    expect(store.videoAfOn()).toBe(false);
+    store.setMovie3k(true);
+    store.setVideoPlus(true);
+    expect(store.videoPlusOn()).toBe(true);
+    expect(store.movie3kOn()).toBe(false);
   });
 });

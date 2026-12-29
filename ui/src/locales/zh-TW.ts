@@ -285,6 +285,9 @@ export const zhTW: Dict = {
   
   
   movie4kLine: '4K 影片',
+  navMovie3k: '3K 零裁切影片 (28mm 2×2)',
+  movie3kSub: '實驗性：啟用 IMX571BQR 原生 2×2 全寬讀出錄製 3K（3072×1728，30p/24p，40M/32M），完整保留 28mm 視角。與[影片錄製增強 (4K)]互斥。',
+  movie3kLine: '3K 零裁切影片  ·  28mm 全寬 2×2（3072×1728）',
   navMovieSr: '影片模式感測器防手震',
   
   

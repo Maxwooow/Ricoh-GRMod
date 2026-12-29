@@ -190,6 +190,7 @@ export interface ExtensionFeatures {
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/shift.ts`, `movie4k.ts`, `moviesr.ts`; the engine refuses them on 1.11). */
   sensorShift?: boolean;
   movie4k?: boolean;
+  movie3k?: boolean;
   movieSr?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/units.ts`; the engine refuses it on 1.11): distances in feet. */
   distanceFeet?: boolean;

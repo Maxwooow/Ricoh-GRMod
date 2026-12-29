@@ -285,6 +285,9 @@ export const de: Dict = {
   
   
   movie4kLine: '4K-Video',
+  navMovie3k: '3K-Video ohne Crop (28mm 2×2)',
+  movie3kSub: 'Experimentell: Natives 2×2-Vollbreiten-Auslesen des IMX571BQR für 3K (3072×1728, 30p/24p, 40M/32M) ohne Beschnitt. Schließt 4K-Videoerweiterungen aus.',
+  movie3kLine: '3K-Video ohne Crop  ·  28mm 2×2 (3072×1728)',
   navMovieSr: 'Sensor-Shift-SR im Videomodus',
   
   

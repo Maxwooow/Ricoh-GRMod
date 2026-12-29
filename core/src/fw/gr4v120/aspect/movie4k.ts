@@ -130,7 +130,7 @@ export function movie4kTitles(patch: Patch): string[] {
  * addition that copies the submenu or the list table (it adds records the same way), and after the
  * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
  */
-export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): void {
+export function installMovie4k(patch: Patch, options: { phaseAf?: boolean; labels?: { uhd: string; uhd30: string; uhd24: string } } = {}): void {
   if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
   // --- The switch and its four callers.
   expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -170,8 +170,9 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
   const T = MOVIE4K_TEXT_IDS;
   const same = (text: string): string[] => new Array<string>(LANGUAGES).fill(text);
   widenTextRows(patch, T.uhd24);
-  installTexts(patch, [{ id: T.title, names: movie4kTitles(patch) }, { id: T.resolution, names: RESOLUTION_NAMES }, { id: T.fhd, names: same('FHD') }, { id: T.uhd, names: same('4K') },
-    { id: T.uhd30, names: same('4K 30p') }, { id: T.uhd24, names: same('4K 24p') }]);
+  const L = options.labels ?? { uhd: '4K', uhd30: '4K 30p', uhd24: '4K 24p' };
+  installTexts(patch, [{ id: T.title, names: movie4kTitles(patch) }, { id: T.resolution, names: RESOLUTION_NAMES }, { id: T.fhd, names: same('FHD') }, { id: T.uhd, names: same(L.uhd) },
+    { id: T.uhd30, names: same(L.uhd30) }, { id: T.uhd24, names: same(L.uhd24) }]);
 
   // --- The switch: 4K chosen, as it was when this live view was started (the call there has only r0 for the function).
   const latch = patch.append((at) => assembleWords(

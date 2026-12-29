@@ -285,6 +285,9 @@ export const ko: Dict = {
   
   
   movie4kLine: '4K 동영상',
+  navMovie3k: '3K 무크롭 동영상 (28mm 2×2)',
+  movie3kSub: '실험적: IMX571BQR 네이티브 2×2 전체 폭 읽기로 28mm 화각 손실 없이 3K(3072×1728, 30p/24p, 40M/32M) 녹화. 동영상 녹화 강화(4K)와 상호 배타적입니다.',
+  movie3kLine: '3K 무크롭 동영상  ·  28mm 전체 폭 2×2(3072×1728)',
   navMovieSr: '동영상 모드 센서 시프트 손떨림 보정',
   
   
