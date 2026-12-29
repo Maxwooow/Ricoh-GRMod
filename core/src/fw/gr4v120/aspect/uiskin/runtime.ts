@@ -115,7 +115,7 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
     return light?[[old,light.id,a.id]]:[];
   }).sort((a,b)=>a[0]-b[0]);
   // The captioned icons' rows first, then every row caption-free: a lookup starts by the camera's language (captions.ts).
-  const captioned=captionedAssets(assets),rowsForLanguage=installRowsForLanguage(patch,emit);
+  const captioned=captionedAssets(assets),{textRow,rowsForLanguage}=installRowsForLanguage(patch,emit);
   const variants=variantRows(assets),variantsCn=variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0]));
   const variantTableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),0,0,0]),4),variantTable=variantTableCn+12*variantsCn.length;
   report.symbols.icon_variant_table=variantTable;report.symbols.icon_variant_count=variants.length;
@@ -416,7 +416,7 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   `);
   hook(adr(0x53594e08),sep,branchWord(adr(0x53594e08),adr(0x5323e1c0),14,true),'native row separator extents, scoped color');
 
-  const wheel05=installUiSkinWheel(patch,assets,{...options,rowsForLanguage});
+  const wheel05=installUiSkinWheel(patch,assets,{...options,rowsForLanguage,textRow});
   report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
   const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
   const bind=(name:string,site:number,body:string):void=>{

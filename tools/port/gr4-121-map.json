@@ -9086,7 +9086,8 @@
    "ok": true,
    "files": [
     "core/src/fw/gr4v120/aspect/datestamp-menu.ts",
-    "core/src/fw/gr4v120/aspect/handnight.ts"
+    "core/src/fw/gr4v120/aspect/handnight.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/captions.ts"
    ]
   },
   "0x535960fc": {
@@ -9114,6 +9115,7 @@
    "ok": true,
    "files": [
     "core/src/fw/gr4v120/aspect/handnight.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/captions.ts",
     "core/src/fw/gr4v120/aspect/uiskin/runtime.ts"
    ]
   },

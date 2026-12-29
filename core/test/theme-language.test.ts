@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/** The Modern theme's icons with a caption drawn into them follow the camera's language (uiskin/captions.ts), and the added
- * ratios' icons have the states of the camera's own. Set GRMOD_GR4_120_FIRMWARE / GRMOD_GR4_121_FIRMWARE for the builds. */
+/** The Modern theme's icons with a caption drawn into them follow the camera's language (uiskin/captions.ts): images with it
+ * for Simplified Chinese, the camera's own names as text for the others; both stand at the same height. The added ratios' icons have the states of the camera's own. Set GRMOD_GR4_120_FIRMWARE / GRMOD_GR4_121_FIRMWARE for the builds. */
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { Engine, fw } from '../src';
 import { modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
 import { THEME_ADDED, THEME_EXTRA, THEME_ICONS, THEME_MENU, themePixels, type ThemeImage } from '../src/fw/theme/modern-data';
 import { ratioLabel } from '../src/fw/gr4v120/aspect/icon';
+import { CAPTION_FONT, CAPTION_FONT_JA, CAPTION_LIST_WIDTH, CAPTION_TEXTS, ICON_CANVAS_H } from '../src/fw/gr4v120/aspect/uiskin/captions';
 import * as skin120 from '../src/fw/gr4v120/aspect/uiskin/install';
 import * as runtime120 from '../src/fw/gr4v120/aspect/uiskin/runtime';
 // @ts-ignore 1.21's program: core/overlays.mjs
@@ -43,6 +44,29 @@ it('draws an added ratio in the seven states of the camera\'s own', () => {
   }
 });
 
+/** The captioned image with the rows it was cut off by. */
+const canvas = (a: ThemeImage) => { const b = Buffer.alloc(a.w * Math.max(a.h, ICON_CANVAS_H) * 4); b.set(themePixels(a)); return b; };
+const middle = (pixels: Uint8Array, w: number, h: number) => {
+  const rows = Array.from({ length: h }, (_, y) => y).filter((y) => pixels.subarray(y * w * 4, (y + 1) * w * 4).some((v, i) => i % 4 === 3 && v > 40));
+  return (rows[0] + rows[rows.length - 1] + 1) / 2 - h / 2;
+};
+
+it('has captioned images at the height of the caption-free ones (an image is centred in its row by its height)', () => {
+  let worst = 0, before = 0;
+  for (const a of images) {
+    const plain = neutralMenuImage(a.n);
+    if (!plain) continue;
+    const at = middle(canvas(a), a.w, Math.max(a.h, ICON_CANVAS_H)), free = middle(plain.pixels, plain.width, plain.height);
+    // the pictogram and its caption together: within 2 px of the pictogram alone, and of the middle where the row is not a wheel step
+    expect(Math.abs(at - free), a.n).toBeLessThanOrEqual(2);
+    // (Halo's menu image is also its wheel step, 2 px high as those are)
+    if (!/-a\d+$/.test(a.n) && a.n !== 'icon-780-menu-light') worst = Math.max(worst, Math.abs(at));
+    before = Math.max(before, middle(themePixels(a), a.w, a.h));
+  }
+  expect(worst).toBeLessThanOrEqual(1.5);
+  expect(before).toBe(4);
+});
+
 const releases = [
   ['1.20', process.env.GRMOD_GR4_120_FIRMWARE, skin120, runtime120],
   ['1.21', process.env.GRMOD_GR4_121_FIRMWARE, skin121, runtime121],
@@ -66,18 +90,39 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
     throw new Error(`${table}: no icon ${id}`);
   };
   const theme = (n: string) => Buffer.from(themePixels(images.find((a) => a.n === n)!));
+  const chinese = (n: string) => (neutralMenuImage(n) ? canvas(images.find((a) => a.n === n)!) : theme(n));
   const states = ['menu-light', 'dark', ...STEPS];
   for (const id of [...LOOKS, ...FOCUS, ...OTHERS]) states.forEach((s, k) => {
     // an icon without a step of its own is drawn with its menu image there (490)
     const own = `icon-${id}-${s}`, n = images.some((a) => a.n === own) ? own : `icon-${id}-menu-light`, plain = neutralMenuImage(n);
-    expect(find('wheel05_variant_cn_table', 9, id, k).equals(theme(n)), 'zh-CN ' + n).toBe(true);
+    expect(find('wheel05_variant_cn_table', 9, id, k).equals(chinese(n)), 'zh-CN ' + n).toBe(true);
     expect(find('wheel05_variant_table', 9, id, k).equals(plain ? plain.pixels : theme(n)), n).toBe(true);
     if (k > 1) return;
-    expect(find('icon_variant_cn_table', 3, id, k).equals(theme(n)), 'zh-CN ' + n).toBe(true);
+    expect(find('icon_variant_cn_table', 3, id, k).equals(chinese(n)), 'zh-CN ' + n).toBe(true);
     expect(find('icon_variant_table', 3, id, k).equals(plain ? plain.pixels : theme(n)), n).toBe(true);
   });
-  expect(find('value_icon_cn_table', 3, 356, 1).equals(theme('icon-356-value-dark'))).toBe(true);
+  expect(find('value_icon_cn_table', 3, 356, 1).equals(chinese('icon-356-value-dark'))).toBe(true);
   expect(find('value_icon_table', 3, 356, 1).equals(neutralMenuImage('icon-356-value-dark')!.pixels)).toBe(true);
+  // the names drawn as text: which icon has which, in which languages (bit = the program's text row)
+  const catalog = release === '1.20' ? 0x5440da00 : 0x5440f200, rows = new Map<number, [number, number]>();
+  for (let a = symbols.wheel05_caption_table; word(a); a += 12) rows.set(word(a), [word(a + 4), word(a + 8)]);
+  const text = (row: number, id: number) => {
+    const d = word(word(catalog + 4 * row) + 4 * id) - 0x53000000;
+    return rtos.subarray(rtos.readUInt32LE(d + 4) - 0x53000000).toString('utf16le', 0, 2 * (rtos[d] - 1));
+  };
+  expect([...rows.keys()].sort((a, b) => a - b)).toEqual([...FOCUS, ...OTHERS, 599].filter((id) => id !== 358).sort((a, b) => a - b));
+  expect(rows.size).toBe(CAPTION_TEXTS.length);
+  const all = 2 ** 21 - 1 - 2 ** 19;
+  for (const [icon, id, english] of CAPTION_TEXTS) {
+    expect(rows.get(icon)![0]).toBe(id);
+    expect(text(1, id)).toBe(english);
+    if (icon !== 359 && icon !== 363) expect(rows.get(icon)![1], english).toBe(all);
+  }
+  expect(rows.get(359)![1] & (1 << 1 | 1 << 19)).toBe(0); // "MF" beside MF, and never in Simplified Chinese
+  expect(rows.get(363)![1] & (1 << 1 | 1 << 19)).toBe(0); // "Snap" beside Snap
+  expect(rows.get(363)![1] & 1).toBe(1); // スナップ
+  expect([text(0, 167), text(18, 169), text(19, 169)]).toEqual(['オートWB(ウォーム優先)', '日光', '日光']);
+  expect([CAPTION_FONT, CAPTION_FONT_JA, CAPTION_LIST_WIDTH]).toEqual([18, 20, 320]);
   // an icon without a caption and an added ratio: the same from both starts
   const ratio = modernRatioImages(723, '65:24');
   for (const start of ['wheel05_variant_cn_table', 'wheel05_variant_table']) states.forEach((s, k) => {
