@@ -2,25 +2,38 @@
 """Read the meter log's records (MLbbbnnn.BIN, meterlog.c) and print what is known of them.
 
 usage: read_ml.py FILE.BIN ...        one line per record, and per record FILE.pgm (the blocks' green means as a picture)
-       read_ml.py --csv OUT.csv FILE.BIN ...    the same numbers as a table"""
+       read_ml.py --csv OUT.csv FILE.BIN ...    the same numbers as a table
+       --events: each record's last events too (the half-press function's calls, pauses of the frame hook)"""
 import struct, sys
 
 MAGIC = 0x4c4d5247
-NAMES = ['record', 'set', 'lvx', 'object', 'object_tail', 'result', 'result_tail', 'snapshot', 'settings', 'focus', 'blocks']
-KINDS = {0: 'press', 1: 'held', 2: 'after'}
+NAMES = ['record', 'set', 'lvx', 'object', 'object_tail', 'result', 'result_tail', 'snapshot', 'settings', 'focus', 'blocks', 'events']
+KINDS = {0: 'press', 1: 'held', 2: 'after', 3: 'seen', 9: 'start'}
+WHAT = {1: 'on', 2: 'off', 3: 'gap'}
 
 
 def parse(d):
     h = struct.unpack_from('<32I', d, 0)
     if h[0] != MAGIC: raise ValueError('not a meter log record')
-    if h[1] != 1 or h[2] != 128: raise ValueError(f'version {h[1]}, head of {h[2]} bytes: not known to this reader')
+    if h[1] != 2 or h[2] != 128: raise ValueError(f'version {h[1]}, head of {h[2]} bytes: not known to this reader')
     r = dict(zip(('seq', 'kind', 'tick', 'press_us', 'frame_us', 'frames', 'columns', 'rows', 'written', 'failed', 'write_us', 'half'), h[4:16]))
-    r['sizes'] = list(h[16:27])
+    r['sizes'] = list(h[16:28])
+    r['presses'], r['flags'], r['copy_us'], r['missed'] = h[28:32]
     if h[3] != 128 + sum(r['sizes']) or len(d) < h[3]: raise ValueError(f'{len(d)} bytes, the head says {h[3]}')
     o = 128
     for name, n in zip(NAMES, r['sizes']):
         r[name] = d[o:o + n]; o += n
     return r
+
+
+def events(r):
+    """The last events, oldest first: (the timer's count, what, a, b)."""
+    e = r['events']
+    if not e: return []
+    total, ring = struct.unpack_from('<2I', e, 0)
+    rows = [struct.unpack_from('<4I', e, 16 + 16 * k) for k in range(ring)]
+    n = min(total, ring)
+    return [rows[(total - n + k) % ring] for k in range(n)]
 
 
 f32 = lambda b, o: struct.unpack_from('<f', b, o)[0]
@@ -62,16 +75,20 @@ def green_means(r):
 def main(argv):
     csv = None
     if argv[:1] == ['--csv']: csv, argv = argv[1], argv[2:]
+    argv = [a for a in argv if a != '--events']
     rows = []
     for path in argv:
         r = parse(open(path, 'rb').read()); k = known(r); g = green_means(r)
         flat = sorted(v for row in g for v in row)
         mean = sum(flat) / len(flat) if flat else 0
-        line = dict(file=path, seq=r['seq'], kind=KINDS.get(r['kind'], r['kind']), press_ms=r['press_us'] // 1000, frame_ms=round(r['frame_us'] / 1000, 1), write_ms=r['write_us'] // 1000,
+        line = dict(file=path, seq=r['seq'], kind=KINDS.get(r['kind'], r['kind']), frames=r['frames'], press_ms=r['press_us'] // 1000, frame_ms=round(r['frame_us'] / 1000, 1), write_ms=r['write_us'] // 1000, copy_us=r['copy_us'],
+                    half=r['half'], presses=r['presses'], missed=r['missed'], flags=r['flags'],
                     grid=f"{r['columns']}x{r['rows']}", green_mean=round(mean, 1), green_median=round(flat[len(flat) // 2], 1) if flat else 0, green_max=round(flat[-1], 1) if flat else 0,
                     **{a: (round(b, 3) if isinstance(b, float) else b) for a, b in k.items() if a != 'blacks'}, blacks=' '.join(map(str, k.get('blacks', ()))), failed=r['failed'])
         rows.append(line)
         print(' '.join(f'{a}={b}' for a, b in line.items()))
+        if '--events' in sys.argv:
+            for t, what, a, b in events(r): print(f'    {t:#010x} {WHAT.get(what, what)} {a:#010x} {b:#010x}')
         if g:
             top = max(flat[-1], 1.0)
             with open(path + '.pgm', 'wb') as f:
