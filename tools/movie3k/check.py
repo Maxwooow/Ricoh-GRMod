@@ -157,11 +157,12 @@ def run_suite(release: str, off_path: str, bld_path: str):
     # 2. UpdateCisMode 4K branch (r7 = 0x0b)
     for tag, emu, exp_mode, exp_vc, exp_hc, exp_mask, exp_winwd in [
         ('official', off, 6, 1, 1, 0x3ff0, 1760),
-        ('built 3K', bld, 5, 0, 0, 0x3ff0, 1760),
+        ('built 3K', bld, 5, 1, 0, 0x3ff0, 1760),
     ]:
         r4, r5, r6 = SCRATCH, SCRATCH + 0x1000, SCRATCH + 0x3000
         emu.uc.mem_write(r4, b'\x00' * 0x40)
-        emu.uc.mem_write(r4 + 0x1b, b'\x01')  # pre-poison to ensure 3K explicitly writes 0
+        emu.uc.mem_write(r4 + 0x20, b'\x01')  # pre-poison to ensure 3K explicitly zeros H-crop1
+        emu.uc.mem_write(r4 + 0x24, b'\x01')  # pre-poison to ensure 3K explicitly zeros H-crop2
         emu.uc.mem_write(r4 + 0x1e, struct.pack('<H', 1760))  # preloaded from Table C[13]
         emu.uc.mem_write(r5 + 0x990, b'\x00' * 8)
         emu.uc.mem_write(r6, b'\x00' * 0x20)

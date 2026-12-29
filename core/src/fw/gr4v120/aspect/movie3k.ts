@@ -193,12 +193,17 @@ export function installMovie3k(patch: Patch): void {
   // Keep stock SyncSig 0x1f (XHS=680, f4=1, VMAX=2116, fA=692 -> 37.53 fps).
 
   // P4: UpdateCisMode 4K branch (r7 = 0x0b)
-  // Set r3 = 0 at CIS_WINMODE (0x538843f8 / 0x53883750) so the three existing strb instructions
-  // write WINMODE ([r4,#0x1b]) = 0, H-crop1 ([r4,#0x20]) = 0, and H-crop2 ([r4,#0x24]) = 0,
-  // while leaving WINWD ([r4,#0x1e]) untouched at Table C[13] = 1760 (output lines, matching
-  // stock binned modes Map 0x03 = 1392 and Map 0x04 = 832).
+  // Keep WINMODE ([r4,#0x1b]) = 1 so IMX571 honors Win0 = 349 (V_start = 162, centered 16:9 vertical crop
+  // matching stock Map 0x03 and eliminating vertical frame shift during Touch AF), while zeroing only
+  // H-crop1 ([r4,#0x20]) and H-crop2 ([r4,#0x24]) and leaving WINWD ([r4,#0x1e]) = 1760 untouched.
   patchWord(patch, CIS_MODE5, 0xe3a02006, 0xe3a02005, '3K 2x2: UpdateCisMode select GR4_mode 5');
-  patchWord(patch, CIS_WINMODE, 0xe3a03001, 0xe3a03000, '3K 2x2: UpdateCisMode disable WINMODE & H-crop (r3=0, keep WINWD=1760)');
+  expectWord(patch, CIS_WINMODE, 0xe3a03001); // mov r3, #1 -> [r4,#0x1b] = 1 (WINMODE = 1)
+  const hcropZeroStub = patch.append((at) => [
+    0xe3a03000, // mov  r3, #0
+    0xe5c43020, // strb r3, [r4, #0x20]  (H-crop1 = 0)
+    branchWord(at + 8, CIS_WINMODE + 12), // -> tst r2, #0xf; strb r3, [r4, #0x24] (H-crop2 = 0)
+  ], 16);
+  patchWord(patch, CIS_WINMODE + 8, 0xe5c43020, branchWord(CIS_WINMODE + 8, hcropZeroStub), '3K 2x2: UpdateCisMode keep WINMODE=1 (Win0=349) & zero H-crop1/2');
   expectWord(patch, CIS_MASK12, 0xe3032ff0); // Keep stock 10-bit mask 0x3ff0 (matches M6 0x3d 10-bit)
 
   // P5: ImageMapParameterSettingLiveViewKb636 Map 0x12 (3136x1760 total, 3072x1744 active, tile_w=1536, OX=24, Win0=349, pitchV=2, fullH=3136)
