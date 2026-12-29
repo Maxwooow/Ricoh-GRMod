@@ -1378,7 +1378,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
   // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
-  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : {});
+  // (with 3K movies: the latch alone, 1 in a 3K live view, which has no phase data: the module leaves the lens to the camera there)
+  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : features.movie3k ? { latch: MOVIE4K_LATCH } : {});
   // The learned auto white balance: last of the additions (its tables are large), so that everything appended
   // before it stays where it is in builds without it.
   if (features.awbLearn) installAwbLearn(patch);

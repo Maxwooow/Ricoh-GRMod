@@ -241,12 +241,9 @@ def run_suite(release: str, off_path: str, bld_path: str):
           vpu_jt == 0x530fbea4 and vpu_mb_word == 0xe3a03c51 and (3072 // 16) * (1728 // 16) == 0x5100,
           f'jt={vpu_jt:#x} mb_insn={vpu_mb_word:#x}')
     check('Kind-5 phase buffer expanded to 0x10 (614 KB)', phase_word == 0xe3a06010, f'insn={phase_word:#x}')
-    check('Static resolution tables updated to 3072x1728',
-          bld.u16(a['tbl_w0']) == 3072 and bld.u16(a['tbl_h0']) == 1728
-          and bld.u32(a['static_tbl_32']) == 3072 and bld.u32(a['static_tbl_32'] + 4) == 1728
-          and bld.u16(a['static_tbl_16']) == 3072 and bld.u16(a['static_tbl_16'] + 2) == 1728
-          and bld.u16(a['static_disp_1']) == 3072 and bld.u16(a['static_disp_1'] + 2) == 1728
-          and bld.u16(a['static_disp_2']) == 3072 and bld.u16(a['static_disp_2'] + 2) == 1728)
+    check('Movie size table slot 0 = 3072x1728', bld.u16(a['tbl_w0']) == 3072 and bld.u16(a['tbl_h0']) == 1728)
+    check('Resize size lists (stills) and the 2160p screen tables as official',
+          all(off.u32(a[k] + o) == bld.u32(a[k] + o) for k, n in (('static_tbl_32', 8), ('static_tbl_16', 4), ('static_disp_1', 8), ('static_disp_2', 8)) for o in range(0, n, 4)))
 
     # 9. Debug 4K/3K switch reads MOVIE4K_LATCH cleanly (0 in FHD, 1 in 3K — NOT 0x3f)
     bld.uc.mem_write(a['latch_addr'], b'\x00')

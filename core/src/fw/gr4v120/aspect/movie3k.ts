@@ -22,7 +22,7 @@
  *   * Slot 3 width/height/YUV getters & codec param init: 3072x1728, Y=0x510000, UV=0x288000,
  *     total=0x798000 (100% aligned, zero shatter).
  *   * Milbeaut VPU jump table entry `0x0d` -> `0x530fbea4` (192x108 MBs) and MB alloc `0x5100` (20,736).
- *   * Playback H.264 resolution checks & static resolution tables updated from 3840x2160 to 3072x1728.
+ *   * Playback H.264 resolution checks updated from 3840x2160 to 3072x1728.
  *   * Genuine H.264 bitrate control (`75,000 kbps` -> `40,000 kbps`: 40M/48M @ 30p, 32M/38.4M @ 24p).
  */
 import { FirmwareError } from '../../types';
@@ -139,11 +139,6 @@ const VPU_MB_ALLOC = byRelease({ '1.20': 0x530f0794, '1.21': 0x530f0794 });
 
 const PB_H264_CHK1 = byRelease({ '1.20': 0x536e7c14, '1.21': 0x536e85bc });
 const PB_H264_CHK2 = byRelease({ '1.20': 0x536e7cb4, '1.21': 0x536e865c });
-
-const STATIC_TBL_32 = byRelease({ '1.20': 0x53de99a8, '1.21': 0x53deb040 });
-const STATIC_TBL_16 = byRelease({ '1.20': 0x53fd8bd8, '1.21': 0x53fda360 });
-const STATIC_DISP_1 = byRelease({ '1.20': 0x54079510, '1.21': 0x5407ad00 });
-const STATIC_DISP_2 = byRelease({ '1.20': 0x54079588, '1.21': 0x5407ad78 });
 
 const BITRATE_MOVW = byRelease({ '1.20': 0x538b488c, '1.21': 0x538b5534 });
 const BITRATE_MOVT = byRelease({ '1.20': 0x538b4894, '1.21': 0x538b553c });
@@ -329,19 +324,8 @@ export function installMovie3k(patch: Patch): void {
   patchWord(patch, PB_H264_CHK2, 0xe3500c0f, 0xe3500c0c, '3K rec: PlaybackH264 check 2 W = 3072');
   patchWord(patch, PB_H264_CHK2 + 4, 0x03510e87, 0x03510e6c, '3K rec: PlaybackH264 check 2 H = 1728');
 
-  // Static resolution tables (slot 0: 3840x2160 -> 3072x1728)
-  patchWord(patch, STATIC_TBL_32, 3840, 3072, '3K rec: static 32-bit table W = 3072');
-  patchWord(patch, STATIC_TBL_32 + 4, 2160, 1728, '3K rec: static 32-bit table H = 1728');
-  setHalf(patch, STATIC_TBL_16, 3840, 3072);
-  setHalf(patch, STATIC_TBL_16 + 2, 2160, 1728);
-  setHalf(patch, STATIC_DISP_1, 3840, 3072);
-  setHalf(patch, STATIC_DISP_1 + 2, 2160, 1728);
-  setHalf(patch, STATIC_DISP_1 + 4, 3840, 3072);
-  setHalf(patch, STATIC_DISP_1 + 6, 2160, 1728);
-  setHalf(patch, STATIC_DISP_2, 3840, 3072);
-  setHalf(patch, STATIC_DISP_2 + 2, 2160, 1728);
-  setHalf(patch, STATIC_DISP_2 + 4, 3840, 3072);
-  setHalf(patch, STATIC_DISP_2 + 6, 2160, 1728);
+  // The other 3840x2160 entries stay official: 0x53DE99A8 (1.20) is Resize's size list for stills (ResizeModel.cpp GetResizeResolution),
+  // 0x53FD8BD8 the same list in ContentsControl, 0x54079510 / 0x54079588 the 2160p screen of ScreenDevice.cpp (HDMI). None is a movie's.
 
   // Genuine H.264 target bitrate (75,000 kbps -> 40,000 kbps: 40M/48M @ 30p, 32M/38.4M @ 24p)
   patchWord(patch, BITRATE_MOVW, 0xe30234f8, 0xe3093c40, '3K rec: H264TargetBitrate movw = 0x9c40 (40,000 kbps)');
