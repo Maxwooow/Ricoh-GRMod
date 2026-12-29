@@ -90,11 +90,13 @@ public final class FirmwareInfo {
 
     public static FirmwareInfo read(File f) throws IOException {
         long size = f.length();
-        String sha = sha256(f);
+        Digest d = digest(f);
+        String sha = d.sha256;
         byte[] head = new byte[HDR];
         byte[] foot = new byte[FOOTER];
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             if (size < HDR + FOOTER + RECORD) return bad(size, sha, L.s("文件过小，不是固件", "Too small to be a firmware file"));
+            if ((size & 3L) != 0) return bad(size, sha, L.s("固件文件长度不是 4 字节对齐", "Firmware file length is not a multiple of 4 bytes"));
             r.readFully(head);
             if (!cstr(head, 0, 8).equals("RICOH")) return bad(size, sha, L.s("不是理光固件文件（文件开头不是 RICOH）", "Not a Ricoh firmware file (it does not start with RICOH)"));
             r.seek(size - FOOTER);
@@ -103,6 +105,7 @@ public final class FirmwareInfo {
             long proj2 = fb.getInt(0) & 0xffffffffL, magic = fb.getInt(4) & 0xffffffffL, streamLen = fb.getInt(12) & 0xffffffffL;
             long project = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(0x30) & 0xffffffffL;
             if (magic != MAGIC || proj2 != ((project | (project << 16)) & 0xffffffffL)) return bad(size, sha, L.s("文件结尾不正确（不是完整的固件文件）", "The end of the file is wrong (not a whole firmware file)"));
+            if (d.sum32 != 0) return bad(size, sha, L.s("固件文件校验和错误（文件可能已损坏）", "Firmware checksum mismatch (the file may be corrupted)"));
             long start = (HDR + streamLen + 3) & ~3L;
             long end = size - FOOTER;
             if (start > end || (end - start) % RECORD != 0 || end - start > 16 * RECORD) return bad(size, sha, L.s("机型记录区不正确", "The model records are wrong"));
@@ -131,18 +134,41 @@ public final class FirmwareInfo {
         return null;
     }
 
-    public static String sha256(File f) throws IOException {
+    private static final class Digest {
+        final String sha256;
+        final int sum32;
+        Digest(String sha256, int sum32) { this.sha256 = sha256; this.sum32 = sum32; }
+    }
+
+    private static Digest digest(File f) throws IOException {
         try (InputStream in = new FileInputStream(f)) {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] buf = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            int n, sum = 0, rem = 0, remWord = 0;
+            while ((n = in.read(buf)) > 0) {
+                md.update(buf, 0, n);
+                int i = 0;
+                while (rem > 0 && i < n) {
+                    remWord |= (buf[i++] & 0xff) << (8 * rem++);
+                    if (rem == 4) { sum += remWord; rem = 0; remWord = 0; }
+                }
+                while (i + 4 <= n) {
+                    sum += (buf[i] & 0xff) | ((buf[i + 1] & 0xff) << 8) | ((buf[i + 2] & 0xff) << 16) | ((buf[i + 3] & 0xff) << 24);
+                    i += 4;
+                }
+                while (i < n) remWord |= (buf[i++] & 0xff) << (8 * rem++);
+            }
+            if (rem > 0) sum += remWord;
             StringBuilder sb = new StringBuilder();
             for (byte b : md.digest()) sb.append(String.format(Locale.ROOT, "%02x", b & 0xff));
-            return sb.toString();
+            return new Digest(sb.toString(), sum);
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IOException(e);
         }
+    }
+
+    public static String sha256(File f) throws IOException {
+        return digest(f).sha256;
     }
 
     public String describe() {

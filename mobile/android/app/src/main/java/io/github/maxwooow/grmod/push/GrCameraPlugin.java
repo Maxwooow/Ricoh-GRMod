@@ -66,8 +66,8 @@ public class GrCameraPlugin extends Plugin {
     static final UUID ADV_INFO = UUID.fromString("9a5ed1c5-74cc-4c50-b5b6-66a48e7ccff1");
     static final UUID ADV_PAIRING = UUID.fromString("0f291746-0c80-4726-87a7-3c501fd3b4b6");
 
-    private File firmware;
-    private PushSession session;
+    private volatile File firmware;
+    private volatile PushSession session;
     private ScanCallback scanCallback;
 
     // ------------------------------------------------------------------ permissions
@@ -214,13 +214,13 @@ public class GrCameraPlugin extends Plugin {
 
     private static final class Upload { File file; FileOutputStream out; }
     private final Map<String, Upload> uploads = new java.util.concurrent.ConcurrentHashMap<>();
-    private int uploadSeq;
+    private final java.util.concurrent.atomic.AtomicInteger uploadSeq = new java.util.concurrent.atomic.AtomicInteger();
 
     @PluginMethod
     public void uploadBegin(PluginCall call) {
         try {
             Upload u = new Upload();
-            String id = "u" + (++uploadSeq);
+            String id = "u" + uploadSeq.incrementAndGet();
             u.file = new File(dir("incoming"), id + ".part");
             u.out = new FileOutputStream(u.file);
             uploads.put(id, u);
@@ -286,6 +286,7 @@ public class GrCameraPlugin extends Plugin {
                     break;
                 }
                 case "push": {
+                    if (session != null) throw new IOException(L.s("已有推送正在进行，无法替换固件", "A push is already running"));
                     File target = new File(dir("firmware"), "push.bin");
                     move(u.file, target);
                     firmware = target;
@@ -638,7 +639,8 @@ public class GrCameraPlugin extends Plugin {
         try {
             File f = new File(path == null ? "" : path);
             File logs = dir("logs");
-            if (!f.getCanonicalPath().startsWith(logs.getCanonicalPath())) { call.reject("not a log"); return; }
+            String logsPrefix = logs.getCanonicalPath() + File.separator;
+            if (!f.getCanonicalPath().startsWith(logsPrefix)) { call.reject("not a log"); return; }
             String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("text/plain");
@@ -654,5 +656,11 @@ public class GrCameraPlugin extends Plugin {
         stopScan();
         PushSession s = session;
         if (s != null) s.cancel();
+        for (Upload u : uploads.values()) {
+            try { u.out.close(); } catch (IOException ignored) { }
+            //noinspection ResultOfMethodCallIgnored
+            u.file.delete();
+        }
+        uploads.clear();
     }
 }

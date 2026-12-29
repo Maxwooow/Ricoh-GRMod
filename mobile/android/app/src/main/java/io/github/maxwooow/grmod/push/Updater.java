@@ -40,8 +40,22 @@ final class Updater {
     private static final long MAX_APK = 200L * 1024 * 1024;
 
     private final Context context;
-    private volatile boolean cancelled;
+    private final Object stateLock = new Object();
+    private volatile boolean busy;
+    private volatile DownloadTask activeDownload;
     private BroadcastReceiver receiver;
+
+    private static final class DownloadTask {
+        volatile boolean cancelled;
+        volatile HttpURLConnection conn;
+        void cancel() {
+            cancelled = true;
+            HttpURLConnection c = conn;
+            if (c != null) {
+                try { c.disconnect(); } catch (Exception ignored) { }
+            }
+        }
+    }
 
     Updater(Context context) { this.context = context.getApplicationContext(); }
 
@@ -52,24 +66,35 @@ final class Updater {
         if (!ok) throw new IOException("not a GitHub address: " + u);
     }
 
-    private HttpURLConnection open(String url) throws IOException {
-        URL u = new URL(url);
-        checkHost(u);
-        HttpURLConnection c = (HttpURLConnection) u.openConnection();
-        c.setConnectTimeout(20000);
-        c.setReadTimeout(40000);
-        c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "GRMod");
-        int code = c.getResponseCode();
-        checkHost(c.getURL());
-        if (code == 404) { c.disconnect(); throw new IOException("404"); }
-        if (code / 100 != 2) { c.disconnect(); throw new IOException("HTTP " + code); }
-        return c;
+    private HttpURLConnection open(String url, DownloadTask task) throws IOException {
+        URL current = new URL(url);
+        for (int hops = 0; hops < 6; hops++) {
+            checkHost(current);
+            if (task != null && task.cancelled) throw new IOException("cancelled");
+            HttpURLConnection c = (HttpURLConnection) current.openConnection();
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(40000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "GRMod");
+            if (task != null) task.conn = c;
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null || loc.isEmpty()) throw new IOException("redirect without location");
+                current = new URL(current, loc);
+                continue;
+            }
+            if (code == 404) { c.disconnect(); throw new IOException("404"); }
+            if (code / 100 != 2) { c.disconnect(); throw new IOException("HTTP " + code); }
+            return c;
+        }
+        throw new IOException("too many redirects");
     }
 
     /** A small text file (the manifest, its signature). */
     String fetchText(String url) throws IOException {
-        HttpURLConnection c = open(url);
+        HttpURLConnection c = open(url, null);
         try (InputStream in = c.getInputStream()) {
             byte[] buf = new byte[8192];
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
@@ -84,44 +109,64 @@ final class Updater {
 
     File apkFile() { return new File(context.getCacheDir(), "update/GRMod-update.apk"); }
 
-    void cancel() { cancelled = true; }
+    void cancel() {
+        DownloadTask t = activeDownload;
+        if (t != null) t.cancel();
+    }
 
     /** The APK into the app's cache; kept only when it is the signed size and SHA-256. */
     File download(String url, long size, String sha256, Progress progress) throws Exception {
-        cancelled = false;
         if (size <= 0 || size > MAX_APK) throw new IOException("size");
+        DownloadTask task = new DownloadTask();
+        synchronized (stateLock) {
+            if (busy) throw new IOException("update already in progress");
+            busy = true;
+            activeDownload = task;
+        }
         File f = apkFile();
         File dir = f.getParentFile();
-        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache folder");
-        HttpURLConnection c = open(url);
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        long got = 0;
-        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            long last = 0;
-            while ((n = in.read(buf)) > 0) {
-                if (cancelled) throw new IOException("cancelled");
-                got += n;
-                if (got > size) throw new IOException("larger than announced");
-                md.update(buf, 0, n);
-                out.write(buf, 0, n);
-                long now = System.currentTimeMillis();
-                if (now - last > 150) { last = now; progress.on(got, size); }
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
+            synchronized (stateLock) { activeDownload = null; busy = false; }
+            throw new IOException("no cache folder");
+        }
+        File tmp = File.createTempFile("GRMod-update-", ".part", dir);
+        HttpURLConnection c = null;
+        try {
+            c = open(url, task);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            long got = 0;
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                long last = 0;
+                while ((n = in.read(buf)) > 0) {
+                    if (task.cancelled) throw new IOException("cancelled");
+                    got += n;
+                    if (got > size) throw new IOException("larger than announced");
+                    md.update(buf, 0, n);
+                    out.write(buf, 0, n);
+                    long now = System.currentTimeMillis();
+                    if (now - last > 150) { last = now; progress.on(got, size); }
+                }
             }
+            if (task.cancelled) throw new IOException("cancelled");
+            progress.on(got, size);
+            String hex = hex(md.digest());
+            if (got != size || !hex.equalsIgnoreCase(sha256)) throw new IOException("checksum");
+            if (f.exists() && !f.delete()) throw new IOException("cannot replace apk");
+            if (!tmp.renameTo(f)) throw new IOException("cannot commit apk");
+            return f;
         } catch (Exception e) {
             //noinspection ResultOfMethodCallIgnored
-            f.delete();
+            tmp.delete();
             throw e;
-        } finally { c.disconnect(); }
-        progress.on(got, size);
-        String hex = hex(md.digest());
-        if (got != size || !hex.equalsIgnoreCase(sha256)) {
-            //noinspection ResultOfMethodCallIgnored
-            f.delete();
-            throw new IOException("checksum");
+        } finally {
+            if (c != null) c.disconnect();
+            synchronized (stateLock) {
+                if (activeDownload == task) activeDownload = null;
+                busy = false;
+            }
         }
-        return f;
     }
 
     private static String hex(byte[] b) {
@@ -148,28 +193,36 @@ final class Updater {
      * itself, later updates may go through without asking. When the update succeeds, the system ends this app.
      */
     void install(File apk, Status status) throws IOException {
-        if (!apk.isFile()) throw new IOException("no file");
-        listen(status);
-        PackageInstaller pi = context.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        p.setAppPackageName(context.getPackageName());
-        p.setSize(apk.length());
-        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-        int id = pi.createSession(p);
-        try (PackageInstaller.Session s = pi.openSession(id)) {
-            try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("GRMod.apk", 0, apk.length())) {
-                byte[] buf = new byte[64 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                s.fsync(out);
+        synchronized (stateLock) {
+            if (busy) throw new IOException("update already in progress");
+            busy = true;
+        }
+        try {
+            if (!apk.isFile()) throw new IOException("no file");
+            listen(status);
+            PackageInstaller pi = context.getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            p.setAppPackageName(context.getPackageName());
+            p.setSize(apk.length());
+            if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+            int id = pi.createSession(p);
+            try (PackageInstaller.Session s = pi.openSession(id)) {
+                try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("GRMod.apk", 0, apk.length())) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    s.fsync(out);
+                }
+                Intent cb = new Intent(ACTION).setPackage(context.getPackageName());
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                PendingIntent pend = PendingIntent.getBroadcast(context, id, cb, flags);
+                s.commit(pend.getIntentSender());
+            } catch (IOException | RuntimeException e) {
+                try { pi.abandonSession(id); } catch (Exception ignored) { /* already gone */ }
+                throw e;
             }
-            Intent cb = new Intent(ACTION).setPackage(context.getPackageName());
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-            PendingIntent pend = PendingIntent.getBroadcast(context, id, cb, flags);
-            s.commit(pend.getIntentSender());
-        } catch (IOException | RuntimeException e) {
-            try { pi.abandonSession(id); } catch (Exception ignored) { /* already gone */ }
-            throw e;
+        } finally {
+            synchronized (stateLock) { busy = false; }
         }
     }
 

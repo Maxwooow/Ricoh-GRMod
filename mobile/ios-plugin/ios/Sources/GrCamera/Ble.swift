@@ -5,6 +5,8 @@ struct BleError: Error, CustomStringConvertible {
     let message: String
     /// CoreBluetooth's own error, when there is one (e.g. CBError.peerRemovedPairingInformation).
     var underlying: NSError? = nil
+    /// True when the operation was submitted to CoreBluetooth but timed out or dropped before confirmation.
+    var uncertain: Bool = false
     var description: String { message }
 }
 
@@ -210,9 +212,9 @@ final class Ble: NSObject, CBPeripheralDelegate {
             opChar = nil
             return (opValue, opError, connectedFlag)
         }
-        if w == .timedOut { throw BleError(message: what + L.s(" 超时", " timed out")) }
+        if w == .timedOut { throw BleError(message: what + L.s(" 超时", " timed out"), uncertain: true) }
         if let e = error { throw BleError(message: what + L.s(" 失败（", " failed (") + e.localizedDescription + L.s("）", ")"), underlying: e as NSError) }
-        if !alive { throw BleError(message: what + L.s(" 操作时 Bluetooth® 断开", ": Bluetooth dropped")) }
+        if !alive { throw BleError(message: what + L.s(" 操作时 Bluetooth® 断开", ": Bluetooth dropped"), uncertain: true) }
         return value
     }
 

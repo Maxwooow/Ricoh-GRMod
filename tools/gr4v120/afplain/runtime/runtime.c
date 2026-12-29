@@ -75,7 +75,7 @@ struct pl_frame {volatile uint32_t seq;uint32_t tick;struct aft_geometry view;ui
 struct pl_state {
  uint32_t magic;
  volatile uint32_t published;                  /* (tick<<2)|buffer, 0 = none yet */
- uint32_t tick;                                /* LV task only */
+ volatile uint32_t tick;                       /* LV task only writes; read across tasks */
  /* half-press without a fresh thumbnail (see late_compute): box id waiting for a frame, tick of that
   * half-press; three words unused since v46 */
  volatile uint32_t want_id,want_tick,unused_wait[3];
@@ -178,7 +178,7 @@ static void collect(struct pl_state*s,uintptr_t c,uintptr_t process){
   * usable frames come in bursts between long runs of unusable recipes (v37:
   * gaps of 110 and 172 calls), so the first usable frame after a gap is always
   * taken at once. */
- if(s->published&&tick-(s->published>>2)<PL_SAMPLE_GAP)return;
+ if(s->published&&((tick-(s->published>>2))&0x3fffffffu)<PL_SAMPLE_GAP)return;
  st()->lv_profile=f.profile;st()->lv_format=(f.format&15u)|(f.soft<<4);st()->lv_w=f.active_width;st()->lv_h=f.active_height;st()->lv_cw=f.canvas_width;st()->lv_yhigh=f.y_address>>24;
  next=((s->published&3u)+1u)%PL_BUFFERS;b=&s->frame[next];
  b->seq++;barrier();                           /* odd: being written */
@@ -188,7 +188,7 @@ static void collect(struct pl_state*s,uintptr_t c,uintptr_t process){
  barrier();q.max_samples=6300;why=cyc();
  if(s1_sample_thumb(&q,b->rgb,TW,TH,s->tab)!=S1_APPLY){b->tick=0;b->seq++;barrier();bump(&st()->frames_bad);st()->last_bad_step=15u;return;}
  st()->t_sample=cyc()-why;
- copy(&b->view,&g,sizeof(g));b->tick=tick;b->seq++;barrier();   /* even: complete */
+ copy(&b->view,&g,sizeof(g));b->tick=tick;barrier();b->seq++;barrier();   /* even: complete */
  s->published=(tick<<2)|next;barrier();bump(&st()->frames_ok);st()->lv_direct=source==2u;if(source==2u)bump(&st()->direct_ok);
 }
 /* ---- half-press: UI task ----------------------------------------------- */
@@ -296,19 +296,29 @@ static void place_frame(struct pl_state*s,const struct s1_module_ctx*k,uint32_t 
  st()->point_last=status;
  barrier();s->s1_busy=0;barrier();
 }
+static void invalidate_box(struct pl_state*s){
+ s->box_seq++;barrier();s->box_id++;if(!s->box_id)s->box_id=1;s->box_tick=0;s->cue_id=0;barrier();s->box_seq++;barrier();
+ st()->box_id=s->box_id;st()->box_tick=0;s->want_id=0;st()->late_state=0;st()->late_ticks=0;
+}
 static void half_press(struct pl_state*s,const struct s1_module_ctx*k,const uint32_t*r){
  struct subj_result result;struct aft_subject subject;struct aft_bbox box;uint32_t gate,age=0,status=PL_MODEL_STALE,i;
  if(r[1]!=0x42410808u)return;                  /* not the AF START send */
- if((k->reserved[1]&4u)&&(i=follow_mode())!=0){place_frame(s,k,i);return;}
+ if((k->reserved[1]&4u)&&(i=follow_mode())!=0){
+  if(cas(&s->s1_busy,0,1)){invalidate_box(s);barrier();s->s1_busy=0;barrier();}
+  place_frame(s,k,i);return;
+ }
  bump(&st()->s1_runs);
  gate=mode_gate();
  if(gate==GATE_OK&&!cas(&s->s1_busy,0,1))gate=GATE_BUSY;
  st()->hp_facts=st()->lv_switch;
  /* Not ours this time (v41: the record kept the previous half-press's box and "used" mark). */
- if(gate!=GATE_OK){bump(&st()->s1_skips);st()->s1_last_gate=gate;if(gate!=GATE_BUSY){st()->box_tick=0;s->want_id=0;st()->late_state=0;}return;}
+ if(gate!=GATE_OK){
+  bump(&st()->s1_skips);st()->s1_last_gate=gate;
+  if(gate!=GATE_BUSY&&cas(&s->s1_busy,0,1)){invalidate_box(s);barrier();s->s1_busy=0;barrier();}
+  return;
+ }
  /* A new half-press withdraws the previous box before anything else. */
- s->box_seq++;barrier();s->box_id++;if(!s->box_id)s->box_id=1;s->box_tick=0;s->cue_id=0;s->box_seq++;barrier();
- st()->box_id=s->box_id;st()->box_tick=0;s->want_id=0;st()->late_state=0;st()->late_ticks=0;
+ invalidate_box(s);
  if(!newest_frame(s,&age))gate=GATE_NO_FRAME;
  st()->frame_age=age;st()->hp_direct=st()->lv_direct;
  if(gate==GATE_OK){
@@ -331,7 +341,7 @@ static void half_press(struct pl_state*s,const struct s1_module_ctx*k,const uint
    /* record: best and runner-up score (1/256 of a logit), chosen cell, luma variance */
    st()->score=result.best_score>>5;st()->presence=result.second_score>>5;st()->gated=result.best_index;st()->texture=result.luma_variance>255u?255u:result.luma_variance;
    if(aft_map_bbox(&s->work_view,&box,&subject)){
-    s->box_seq++;barrier();copy(&s->box,&subject,sizeof(subject));s->box_tick=s->tick?s->tick:1u;s->box_seq++;barrier();
+    s->box_seq++;barrier();copy(&s->box,&subject,sizeof(subject));s->box_tick=s->tick?s->tick:1u;barrier();s->box_seq++;barrier();
     for(i=0;i<4u;i++)st()->roi[i]=((const uint32_t*)&subject.face)[i];
     st()->box_tick=s->box_tick;bump(status==SUBJ_OK?&st()->model_ok:&st()->model_fail);
    }else{gate=GATE_MAP;bump(&st()->model_fail);}
@@ -361,7 +371,10 @@ static __attribute__((noinline)) void late_compute(struct pl_state*s,const struc
  if(s->want_id!=id)return;
  d=newer_frame(s);
  if(!d){
-  if(s->tick-s->want_tick>PL_WINDOW_TICKS){s->want_id=0;barrier();st()->late_state=LATE_EXPIRED;}
+  if(s->tick-s->want_tick>PL_WINDOW_TICKS&&cas(&s->s1_busy,0,1)){
+   if(s->want_id==id&&s->tick-s->want_tick>PL_WINDOW_TICKS){s->want_id=0;barrier();st()->late_state=LATE_EXPIRED;}
+   barrier();s->s1_busy=0;barrier();
+  }
   return;
  }
  if(!cas(&s->s1_busy,0,1))return;
@@ -379,7 +392,7 @@ static __attribute__((noinline)) void late_compute(struct pl_state*s,const struc
     box.left=result.x0_q16;box.top=result.y0_q16;box.right=result.x1_q16;box.bottom=result.y1_q16;
     status=LATE_MAP;
     if(aft_map_bbox(&s->work_view,&box,&subject)){
-     s->box_seq++;barrier();copy(&s->box,&subject,sizeof(subject));s->box_tick=s->tick?s->tick:1u;s->box_seq++;barrier();
+     s->box_seq++;barrier();copy(&s->box,&subject,sizeof(subject));s->box_tick=s->tick?s->tick:1u;barrier();s->box_seq++;barrier();
      st()->box[0]=box.left;st()->box[1]=box.top;st()->box[2]=box.right;st()->box[3]=box.bottom;
      st()->score=result.best_score>>5;st()->presence=result.second_score>>5;st()->gated=result.best_index;st()->texture=result.luma_variance>255u?255u:result.luma_variance;
      for(i=0;i<4u;i++)st()->roi[i]=((const uint32_t*)&subject.face)[i];
@@ -481,7 +494,7 @@ static void photo(const struct s1_module_ctx*k,uintptr_t owner,uint32_t op){
  d->attach_last=aft19_diag_append96(maker,capacity,w);
  /* Second entry (tag 0xc7a2, schema 8): a 10x8 luminance miniature of the 96x64 thumbnail the
   * latest box was computed from, so geometry can be checked against the photo. */
- if(d->box_tick&&(s=state())!=0){
+ if(d->box_tick&&(s=state())!=0&&cas(&s->s1_busy,0,1)){
   uint32_t bx,by,x,y,sum;
   zero(w,sizeof(w));copy(w,"GRAFDIAG",8);w16(w+8,8);w16(w+10,96);w16(w+12,d->box_id&65535u);w16(w+14,d->photo_seq);
   for(by=0;by<8u;by++)for(bx=0;bx<10u;bx++){
@@ -489,6 +502,7 @@ static void photo(const struct s1_module_ctx*k,uintptr_t owner,uint32_t op){
    for(y=by*8u;y<by*8u+8u;y++)for(x=xa;x<xb;x++){const uint8_t*p=s->work_rgb+3u*(y*TW+x);sum+=(77u*p[0]+150u*p[1]+29u*p[2])>>8;}
    w[16+by*10u+bx]=(uint8_t)(sum/(8u*(xb-xa)));
   }
+  barrier();s->s1_busy=0;barrier();
   (void)aft19_diag_append96_tag(maker,capacity,w,0xc7a2u);
  }
 }
