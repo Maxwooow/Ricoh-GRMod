@@ -176,6 +176,7 @@ export const ja: Dict = {
   previewLine: '露出プレビュー  ·  「撮影設定」›「露出設定」›「露出プレビュー」と ADJ（オン / ダイレクト発光時オフ / 常にオフ）',
   previewLineNoFlash: '露出プレビュー  ·  「撮影設定」›「露出設定」›「露出プレビュー」と ADJ（オン / オフ）',
   navDate: '日付写し込み', dateSub: '日付（イメージコントロール名も付けられます）を写真に写し込みます', dateLine: '日付写し込み  ·  「撮影補助」›「日付写し込み」（\'26 10 08 / 2026.10.08 17:34、それぞれ名前付きも可）',
+  compactMenuIcons: 'コンパクトなメニューアイコン（実験的）', compactMenuIconsSub: 'イメージコントロールの英語略称と中国語の説明がないアイコンを使い、カスタムアスペクト比もモダンUIに合わせます。',
   navTheme: 'モダンUI（実験的）', themeOriginal: 'オリジナル', themeModern: 'モダンUI', themeSub: 'カメラの一部の画面をモダンなデザインに作り直します。アイコンの表示やレイアウトに問題が出ることがあります。ADJ 項目を増やす機能とはまだ併用できません', themeLine: 'モダンUI（実験的）',
   navAdjSlots: 'ADJ の項目数', adjSlotsSub: 'ADJ レバーの項目を増やします', adjSlotsLine: 'ADJ の項目  ·  {n} 個（「カスタマイズ設定」›「ADJモード設定」で設定）',
   navBrightAuto: '画面の自動輝度', brightAutoOff: '自動輝度 · 純正', brightAutoBalanced: '自動輝度 · やや明るい', brightAutoBright: '自動輝度 · 最も明るい',

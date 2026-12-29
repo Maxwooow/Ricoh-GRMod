@@ -11,7 +11,7 @@ import { scheduleSave } from './families';
 import { nameProblem } from './slots';
 import { extraSpecs, hasExtraErrors, lookLayoutSpec } from './looks';
 import { menuPictures, menuReady } from './wall';
-import { GR3X_SOFT_FOCUS, adjSlotsOf, batteryOn, brightAutoOf, customGridOf, directFlashOn, exposurePreviewOn, filmGrainOn, flashTtlOn, hdrOn, hlgPhotoOn, handheldNightOn, subjectAfOn, lockProtectOn, modernThemeOn, afDistanceOn, videoAfOn, dimLightAfOn, awbLearnOn, wbPerLookOn, customsFirstOn, lookMenuOn, constantLightOn, movieExposureOn, sensorShiftOn, movie4kOn, movieSrOn, distanceFeetOn, monoUnlockOn, shadowLearnOn, softOn } from './features';
+import { GR3X_SOFT_FOCUS, adjSlotsOf, batteryOn, brightAutoOf, customGridOf, directFlashOn, exposurePreviewOn, filmGrainOn, flashTtlOn, hdrOn, hlgPhotoOn, handheldNightOn, subjectAfOn, lockProtectOn, modernThemeOn, compactMenuIconsOffered, afDistanceOn, videoAfOn, dimLightAfOn, awbLearnOn, wbPerLookOn, customsFirstOn, lookMenuOn, constantLightOn, movieExposureOn, sensorShiftOn, movie4kOn, movieSrOn, distanceFeetOn, monoUnlockOn, shadowLearnOn, softOn } from './features';
 import { hasRatioErrors, ratioShadeOn, ratioSpecs, toneLabel } from './ratios';
 import { canEject } from './photo';
 import { fmtSize, recordBuild, refreshCopies } from './copies';
@@ -184,6 +184,7 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
   const afDistance = !stock && afDistanceOn();
   const handheldNight = !stock && handheldNightOn();
   const modernTheme = !stock && modernThemeOn();
+  const compactMenuIcons = !stock && compactMenuIconsOffered() && state.compactMenuIcons;
   const videoAf = !stock && videoAfOn();
   const dimLightAf = !stock && dimLightAfOn();
   const awbLearn = !stock && awbLearnOn();
@@ -251,6 +252,7 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
     if (afDistance) lines.push(t('navAfDistance'));
     if (handheldNight) lines.push(t('navNight'));
     if (modernTheme) lines.push(t('themeLine'));
+    if (compactMenuIcons) lines.push(t('compactMenuIcons'));
     // Video Recording Enhancements: the three go together (store/features.ts)
     if (videoAf && movie4k && movieSr) lines.push(t('navVideoPlus'));
     else if (videoAf) lines.push(t('navVideoAf'));
@@ -286,7 +288,7 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
       set({ busy: t('building') });
       const clarity = soft && sourceInfo.features.softFocus === 'clarity' ? [...GR3X_SOFT_FOCUS] : [];
       const built = await engine.build(changes.map((c) => c.request), ratios, clarity,
-        { ...(brightAuto ? { brightAuto } : {}), adjSoftFocus: soft && sourceInfo.features.softFocus === 'adj', dateStamp, monoUnlock, ...(directFlash ? { directFlash } : {}), ...(ratioShade ? { ratioShade, ratioShadeTone: state.ratioShadeTone } : {}), ...(hdr ? { hdrGainMap: true } : {}), ...(hlgPhoto ? { hlgPhoto: true } : {}), ...(exposurePreview ? { exposurePreview: true } : {}), ...(shadowLearn ? { shadowLearn: true } : {}), ...(battery ? { batteryPercent: true } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(filmGrain ? { filmGrain: true } : {}), ...(flashTtl ? { flashTtl: true } : {}), ...(subjectAf ? { subjectAf: true } : {}), ...(lockProtect ? { lockProtect: true } : {}), ...(modernTheme ? { theme: 'modern' as const } : {}), ...(afDistance ? { afDistance: true } : {}), ...(handheldNight ? { handheldNight: true } : {}), ...(videoAf ? { videoAf: true } : {}), ...(dimLightAf ? { dimLightAf: true } : {}), ...(awbLearn ? { awbLearn: true } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(lookMenu ? { liveLayout: true, lookMenu: true } : {}), ...(halationAll ? { halationAll: true } : {}), ...(movieExposure ? { movieExposure: true } : {}), ...(sensorShift ? { sensorShift: true } : {}), ...(movie4k ? { movie4k: true } : {}), ...(movieSr ? { movieSr: true } : {}), ...(distanceFeet ? { distanceFeet: true } : {}), ...(constantLight ? { constantLight: true } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(extras.length ? { extraSlots: extras } : {}), ...(pictures.length ? { shutdownPictures: pictures } : {}),
+        { ...(brightAuto ? { brightAuto } : {}), adjSoftFocus: soft && sourceInfo.features.softFocus === 'adj', dateStamp, monoUnlock, ...(directFlash ? { directFlash } : {}), ...(ratioShade ? { ratioShade, ratioShadeTone: state.ratioShadeTone } : {}), ...(hdr ? { hdrGainMap: true } : {}), ...(hlgPhoto ? { hlgPhoto: true } : {}), ...(exposurePreview ? { exposurePreview: true } : {}), ...(shadowLearn ? { shadowLearn: true } : {}), ...(battery ? { batteryPercent: true } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(filmGrain ? { filmGrain: true } : {}), ...(flashTtl ? { flashTtl: true } : {}), ...(subjectAf ? { subjectAf: true } : {}), ...(lockProtect ? { lockProtect: true } : {}), ...(modernTheme ? { theme: 'modern' as const } : {}), ...(compactMenuIcons ? { compactMenuIcons } : {}), ...(afDistance ? { afDistance: true } : {}), ...(handheldNight ? { handheldNight: true } : {}), ...(videoAf ? { videoAf: true } : {}), ...(dimLightAf ? { dimLightAf: true } : {}), ...(awbLearn ? { awbLearn: true } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(lookMenu ? { liveLayout: true, lookMenu: true } : {}), ...(halationAll ? { halationAll: true } : {}), ...(movieExposure ? { movieExposure: true } : {}), ...(sensorShift ? { sensorShift: true } : {}), ...(movie4k ? { movie4k: true } : {}), ...(movieSr ? { movieSr: true } : {}), ...(distanceFeet ? { distanceFeet: true } : {}), ...(constantLight ? { constantLight: true } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(extras.length ? { extraSlots: extras } : {}), ...(pictures.length ? { shutdownPictures: pictures } : {}),
           ...(films ? { filmCount: films } : {}), ...(lookLayout ? { lookLayout } : {}) });
       if (!Object.values(built.checks).every((v) => v === true)) throw new EngineError('selfcheck-failed', 'self-check');
       file = built.file;

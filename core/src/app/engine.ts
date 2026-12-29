@@ -316,6 +316,8 @@ export interface FirmwareSummary {
   handheldNight?: boolean;
   /** 'modern' when the file has the Modern interface theme. */
   theme?: 'modern';
+  /** Use compact badges and matching custom ratio icons with Modern UI (GR IV 1.21). */
+  compactMenuIcons?: boolean;
   /** True when the file adds the dedicated BT.2100 HLG Photo Image Control slot. */
   hlgPhoto?: boolean;
   /** ADJ lever slots (6..8) when the file has more than the camera's five. */
@@ -548,6 +550,8 @@ export interface BuildOptions {
    * what every page does and where it is touched stay the camera's. Not with more than five ADJ lever slots yet.
    */
   theme?: 'original' | 'modern';
+  /** Use compact badges and matching custom ratio icons with Modern UI (GR IV 1.21). */
+  compactMenuIcons?: boolean;
   /**
    * BT.2100 HLG Photo (experimental, GR IV 1.11, 1.20 and 1.21, `features.hlgPhoto`): adds a
    * dedicated `'HLG'` Image Control slot (`aspect/hlg.ts`, counts toward the 20 added slots) while
@@ -1029,6 +1033,7 @@ export class Engine {
       ...(features.afDistance ? { afDistance: true } : {}),
       ...(features.handheldNight ? { handheldNight: true } : {}),
       ...(features.modernTheme ? { theme: 'modern' as const } : {}),
+      ...(features.compactMenuIcons ? { compactMenuIcons: true } : {}),
       ...(features.hlgPhoto ? { hlgPhoto: true } : {}),
     });
     if (!specs) return modified(false, [], aligned);
@@ -1435,6 +1440,8 @@ export class Engine {
     const handheldNight = added('handheldNight', 'Handheld Night');
     if (options.theme !== undefined && options.theme !== 'original' && options.theme !== 'modern') throw new FirmwareError('bad-edit', 'theme must be original or modern');
     const modernTheme = options.theme === 'modern';
+    if (options.compactMenuIcons !== undefined && typeof options.compactMenuIcons !== 'boolean') throw new FirmwareError('bad-edit', 'compactMenuIcons must be boolean');
+    if (options.compactMenuIcons && (!modernTheme || this.info.version !== '1.21')) throw new FirmwareError('bad-edit', 'Compact menu icons require GR IV 1.21 with Modern UI');
     if (modernTheme && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme needs GR IV firmware 1.20 or 1.21');
     if (modernTheme && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme cannot be combined with the clarity-table soft focus of 0.4.x');
     if (modernTheme && adjSlots > 5) throw new FirmwareError('bad-edit', 'the Modern theme cannot be combined with more than five ADJ lever slots yet');
@@ -1446,7 +1453,7 @@ export class Engine {
     if (extraSlots.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'added slots cannot be combined with the clarity-table soft focus of 0.4.x');
     if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && !hlgPhoto && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !modernTheme && !afDistance && !handheldNight) throw new FirmwareError('bad-edit', 'nothing to change');
     if (Object.keys(cinemaHalation).length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'halation cannot be combined with the clarity-table soft focus of 0.4.x');
-    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
+    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(options.compactMenuIcons ? { compactMenuIcons: true } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
     const test = {
       ...(options && options.dateStampFixed ? { dateStampFixed: options.dateStampFixed, dateStampDiag: !!options.dateStampDiag } : {}),
       ...(options && options.halationDiag ? { halationDiag: true } : {}),

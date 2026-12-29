@@ -64,6 +64,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Handheld Night:** a switch in the shooting menu; in the dark one press takes 4 frames that the camera aligns and merges into one DNG and JPEG with less noise, on GR IV 1.20 / 1.21.
 - **Protect Shortcut:** in single-picture playback the lock button in the middle of the mode dial protects or unprotects the picture shown, on GR IV 1.20 / 1.21.
 - **Modern UI (experimental):** remakes part of the camera's interface (live view, playback, ADJ, the direct-setting pages and the menus) in a modern style, on GR IV 1.20 / 1.21; icons or layout may show problems on some pages, and it cannot be combined with more ADJ lever items yet. Contributed by orbitsail.
+  - [Compact menu icons](docs/gr4-english-menu.md) (experimental, GR IV 1.21) uses short look badges and pictograms in place of embedded Chinese captions. Custom aspect ratios match the built-in Modern icons. Off by default.
 - **Constant Light:** keeps the AF assist lamp lit, switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21.
 - **Sensor Shift:** shift and turn the sensor by hand with the shake reduction unit to fine-tune the framing, from ADJ mode, the Fn button or the held Movie button, on GR IV 1.20 / 1.21.
 - **Distance unit:** Snap Focus Distance and the manual focus scale in feet (and inches) instead of metres, on GR IV 1.20 / 1.21.

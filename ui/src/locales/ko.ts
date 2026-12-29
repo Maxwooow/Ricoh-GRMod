@@ -176,6 +176,7 @@ export const ko: Dict = {
   previewLine: '노출 미리보기  ·  [촬영 설정] › [노출 설정] › [노출 미리보기]와 ADJ(켜짐 / 다이렉트 플래시 시 끄기 / 항상 끄기)',
   previewLineNoFlash: '노출 미리보기  ·  [촬영 설정] › [노출 설정] › [노출 미리보기]와 ADJ(켜짐 / 꺼짐)',
   navDate: '날짜 각인', dateSub: '날짜(화상 컨트롤 이름도 넣을 수 있음)를 사진에 각인합니다', dateLine: '날짜 각인  ·  [촬영 보조] › [날짜 각인](\'26 10 08 / 2026.10.08 17:34, 각각 이름 포함 가능)',
+  compactMenuIcons: '간결한 메뉴 아이콘(실험적)', compactMenuIconsSub: '영문 약칭과 중국어 설명이 없는 아이콘을 사용하고 사용자 정의 화면 비율에 모던 UI를 적용합니다.',
   navTheme: '모던 UI(실험적)', themeOriginal: '오리지널', themeModern: '모던 UI', themeSub: '카메라 일부 화면을 현대적인 디자인으로 새로 만듭니다. 아이콘 표시나 레이아웃에 문제가 생길 수 있습니다. 아직 ADJ 항목 추가 기능과 함께 쓸 수 없습니다', themeLine: '모던 UI(실험적)',
   navAdjSlots: 'ADJ 항목 수', adjSlotsSub: 'ADJ 레버의 항목 수를 늘립니다', adjSlotsLine: 'ADJ 항목  ·  {n}개([사용자 설정] › [ADJ 모드 설정]에서 설정)',
   navBrightAuto: '화면 자동 밝기', brightAutoOff: '자동 밝기 · 정품', brightAutoBalanced: '자동 밝기 · 약간 밝게', brightAutoBright: '자동 밝기 · 가장 밝게',
