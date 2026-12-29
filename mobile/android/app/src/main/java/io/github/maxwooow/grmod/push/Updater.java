@@ -125,13 +125,12 @@ final class Updater {
         }
         File f = apkFile();
         File dir = f.getParentFile();
-        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
-            synchronized (stateLock) { activeDownload = null; busy = false; }
-            throw new IOException("no cache folder");
-        }
-        File tmp = File.createTempFile("GRMod-update-", ".part", dir);
+        File tmp = null;
         HttpURLConnection c = null;
+        // Everything that can fail from here on is inside: `busy` left set would refuse every later update.
         try {
+            if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("no cache folder");
+            tmp = File.createTempFile("GRMod-update-", ".part", dir);
             c = open(url, task);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             long got = 0;
@@ -158,7 +157,7 @@ final class Updater {
             return f;
         } catch (Exception e) {
             //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
+            if (tmp != null) tmp.delete();
             throw e;
         } finally {
             if (c != null) c.disconnect();
