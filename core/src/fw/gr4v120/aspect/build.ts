@@ -1377,6 +1377,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (test.meterLog) {
     if (features.flashTtl) fail('bad-edit', 'the meter log cannot be built together with flash TTL (the same call)');
     if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter log cannot be built together with the HDR diagnostics (same RAM word)');
+    if (features.sensorShift) fail('bad-edit', 'the meter log cannot be built together with sensor shift (the same two hooks of the keys)');
     installMeterLog(patch);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.

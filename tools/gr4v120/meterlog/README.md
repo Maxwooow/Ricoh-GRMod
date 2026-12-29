@@ -16,42 +16,53 @@ so that the display's arithmetic can be worked out on the computer before anythi
 
 ## What is written
 
-Two hooks (`meterlog.c` has the details):
+Five hooks (`meterlog.c` has the details). One takes and writes the records:
 
 - after the camera's per-frame live view AE (`0x5368b3d0`, the call flash TTL's frame hook takes: one or the other in
-  a build): every file is written here;
-- at the entry of the function that sets and clears the half-press request (byte 8 of the focus request state, which
-  the shooting screen reads for its focus frames): the press is taken when it happens, in the task of the buttons, into
-  memory only.
+  a build).
+
+Four only log, each in the task it runs in:
+
+- the entry of the function that sets and clears the half-press request of the focus request state;
+- the entry of SwitchModel::Notify and the call of the capture-ready fast path of a switch message (the keys; sensor
+  shift takes the same two places: not in one build);
+- the entry of the AE interface's message handler (the commands the camera gives its AE).
 
 | kind | when |
 |---|---|
 | 9 | the 90th frame of this power-on, whatever else happens: the module runs and the card takes its files |
-| 0 | at the press (taken by the second hook, written by the next frame) |
-| 3 | the first frame that sees the request set in a press |
-| 1 | the first frame 0.5 s into the press with the request still set |
-| 2 | the first frame with the request clear after the press was released (after a picture: the live view is back) |
+| 5 | the rolling record (taken every third frame) as it was when the frame hook paused for more than 100 ms: the last frames before a picture, or before whatever stopped the live view AE |
+| 4 | the first frame after such a pause |
+| 3 | the first frame that sees an autofocus request in the focus request state (byte 8, 0xB, 0xC, 0xD, 0x11 or 0x12) |
+| 2 | the first frame that sees none again |
 
 Each is a file `MLbbbnnn.BIN` in the card's root (`bbb`: three hex digits of this power-on, `nnn`: the record's
-number), about 90 KB with 64 x 64 blocks; at most 300 per power-on. A record is a 128-byte head and twelve sections
+number), about 96 KB with 64 x 64 blocks; at most 400 per power-on. A record is a 128-byte head and thirteen sections
 copied as they are in the camera's memory (the list is at the top of `meterlog.c`): the AE's exposure record, the live
 view AE's data set and exposure, the frame's result and its blocks (per row of blocks `columns` words of block
 luminance, then per block pixel count, red, green and blue sums), the AE's settings snapshot, the user settings, the
-focus request state, and the module's last 64 events (the half-press function's calls, and every time the frame hook
-ran after more than 100 ms without). The fields flash TTL's module reads are named in `read_ml.py`; the rest is there
-to be found.
+focus request state, the module's last 256 events (keys, switch messages, the half-press function's calls, changes of
+the focus request state, pauses of the frame hook) and the AE's commands (a table of each command with its count, and
+the last 160 logged; a command is logged its first 80 times). The fields flash TTL's module reads are named in
+`read_ml.py`; the rest is there to be found.
 
 The files are written from the live view AE's task, synchronously, as flash TTL's test builds write theirs: the live
-view can stall for a moment after a press. The module keeps a small allocation from the first frame and two record
-buffers of 90 KB from the 30th.
+view can stall for a moment. The module keeps a small allocation from the first frame and two record buffers of 96 KB
+from the 30th; the rolling record costs a copy of 96 KB every third frame (0.6 to 0.7 ms on the camera, version 2's
+start records).
 
 ## On the camera
 
 - Version 1 (test firmware 162, 2026-12-28) had the frame hook alone: a record when a frame saw the half-press byte
-  set. Sixteen pictures were taken with it and no file was written. Why is not known: the frame hook may not run while
-  the release is half pressed (the AE locked), or the allocation or the card may have failed. Version 2 is made to
-  tell these apart: the start record needs no press, its head says whether the buffers were to be had, the press is
-  taken where it happens, and the events show when the frame hook paused.
+  (8) of the focus request state set. Sixteen pictures, no file.
+- Version 2 (test firmware 163, 2026-12-29) added a hook at the function that sets that byte, to take the press where
+  it happens, and a start record. Two power-ons, 18 pictures with half-press autofocus (Pinpoint AF by the pictures'
+  maker notes): the two start records and nothing else. They show that the frame hook runs (about every 10 to 13 ms
+  at the 90th frame), that the allocations and the card work, a 64 x 64 grid, and that taking a record costs 0.56 to
+  0.73 ms. So neither that byte nor that function is the half-press of the release in ordinary autofocus: the
+  function's callers set the request for other triggers.
+- Version 3 does not need to know what a half-press is to get its data (a picture pauses the frame hook: the rolling
+  record is the last metering before it), and logs the keys and the AE's commands so that it can be found.
 
 ## Files
 
@@ -60,10 +71,11 @@ buffers of 90 KB from the 30th.
 - `gen.py`: compiles it with zig and writes `core/src/fw/gr4v120/aspect/meterlog-code.ts`.
 - `test_arm.py` (with `armlite.py`): a built RTOS with the option; the stub entered as the camera enters it, the module
   run instruction by instruction; every record must be the emulated memory in `read_ml.py`'s layout, byte for byte
-  (the start record, a press with the frame hook running and with it paused, presses that are missed, grids the module
-  does not take, a card that does not open, 300 records, no memory); the half-press function is called as the camera
-  calls it and its own code runs after the module's stub.
-- `read_ml.py`: reads the records; one line each (`--events`: the events too), and the blocks' green means as a small
+  (the start record, pauses, autofocus requests, keys, switch messages and AE commands, grids the module does not
+  take, a card that does not open, 400 records, no memory); the half-press function is called as the camera calls it
+  and its own code runs after the module's stub, the other hooked functions are checked to be reached with every
+  register as called.
+- `read_ml.py`: reads the records; one line each (`--events`: the events and the AE's commands too), and the blocks' green means as a small
   picture (`.pgm`).
 
 ## Checks
@@ -74,4 +86,4 @@ buffers of 90 KB from the 30th.
     $PY tools/gr4v121/meterlog/test_arm.py BUILT_121_RTOS.bin
     npx vitest run test/meterlog.test.ts                      # in core/
 
-Version 2 has not run on a camera yet.
+Version 3 has not run on a camera yet.
