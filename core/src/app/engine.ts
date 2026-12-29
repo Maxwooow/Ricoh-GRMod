@@ -314,8 +314,8 @@ export interface FirmwareSummary {
   afDistance?: boolean;
   /** True when the file has Handheld Night. */
   handheldNight?: boolean;
-  /** 'modern' when the file has the Modern interface theme. */
-  theme?: 'modern';
+  /** 'modern' when the file has the Modern interface theme; 'ios' when it has iOS Style (the iOS Style shooting screens with the camera's own MENU, never with Modern). */
+  theme?: 'modern' | 'ios';
   /** True when the file adds the dedicated BT.2100 HLG Photo Image Control slot. */
   hlgPhoto?: boolean;
   /** ADJ lever slots (6..8) when the file has more than the camera's five. */
@@ -545,9 +545,13 @@ export interface BuildOptions {
   /**
    * Interface theme (GR IV 1.20 and 1.21, `features.modernTheme`): 'original' (default) keeps the camera's interface;
    * 'modern' redraws live view, playback, ADJ, the direct-setting pages and the menus (`gr4v120/aspect/uiskin/`), drawing only:
-   * what every page does and where it is touched stay the camera's. Not with more than five ADJ lever slots yet.
+   * what every page does and where it is touched stay the camera's. 'ios' (iOS Style) instead of 'modern': the live view in the
+   * style of the iPhone camera app with touch on its right side (`uiskin/apple-live.ts`, `uiskin/apple-touch.ts`), its white
+   * balance / Image Control side panels and filter pages, the theme's ADJ, direct pages and playback, and the camera's own MENU
+   * (`uiskin/stockmenu.ts`). One or the other, never both. Not with more than five ADJ lever
+   * slots yet.
    */
-  theme?: 'original' | 'modern';
+  theme?: 'original' | 'modern' | 'ios';
   /**
    * BT.2100 HLG Photo (experimental, GR IV 1.11, 1.20 and 1.21, `features.hlgPhoto`): adds a
    * dedicated `'HLG'` Image Control slot (`aspect/hlg.ts`, counts toward the 20 added slots) while
@@ -1028,7 +1032,7 @@ export class Engine {
       ...(features.lockProtect ? { lockProtect: true } : {}),
       ...(features.afDistance ? { afDistance: true } : {}),
       ...(features.handheldNight ? { handheldNight: true } : {}),
-      ...(features.modernTheme ? { theme: 'modern' as const } : {}),
+      ...(features.modernTheme ? { theme: 'modern' as const } : features.iosStyle ? { theme: 'ios' as const } : {}),
       ...(features.hlgPhoto ? { hlgPhoto: true } : {}),
     });
     if (!specs) return modified(false, [], aligned);
@@ -1433,20 +1437,24 @@ export class Engine {
     const lockProtect = added('lockProtect', 'the lock button\'s Protect');
     const afDistance = added('afDistance', 'the focus distance display');
     const handheldNight = added('handheldNight', 'Handheld Night');
-    if (options.theme !== undefined && options.theme !== 'original' && options.theme !== 'modern') throw new FirmwareError('bad-edit', 'theme must be original or modern');
+    if (options.theme !== undefined && options.theme !== 'original' && options.theme !== 'modern' && options.theme !== 'ios') throw new FirmwareError('bad-edit', 'theme must be original, modern or ios');
+    // One theme: Modern, or iOS Style (the live view in the style of the iPhone camera app, `gr4v120/aspect/uiskin/apple-live.ts`,
+    // with the camera's own MENU), never both. `themed`: either.
+    const iosStyle = options.theme === 'ios';
     const modernTheme = options.theme === 'modern';
-    if (modernTheme && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme needs GR IV firmware 1.20 or 1.21');
-    if (modernTheme && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme cannot be combined with the clarity-table soft focus of 0.4.x');
-    if (modernTheme && adjSlots > 5) throw new FirmwareError('bad-edit', 'the Modern theme cannot be combined with more than five ADJ lever slots yet');
+    const themed = modernTheme || iosStyle;
+    if (themed && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme (and iOS 27 Camera Style) needs GR IV firmware 1.20 or 1.21');
+    if (themed && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme (and iOS 27 Camera Style) cannot be combined with the clarity-table soft focus of 0.4.x');
+    if (themed && adjSlots > 5) throw new FirmwareError('bad-edit', 'the Modern theme (and iOS 27 Camera Style) cannot be combined with more than five ADJ lever slots yet');
     if (hdrGainMap && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the HDR gain map cannot be combined with the clarity-table soft focus of 0.4.x');
     if (directFlash && clarity.length > 0) throw new FirmwareError('bad-clarity', 'Direct Flash cannot be combined with the clarity-table soft focus of 0.4.x');
     if (pictures.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'power-off pictures cannot be combined with the clarity-table soft focus of 0.4.x');
     if (adjSoftFocus && clarity.length > 0) throw new FirmwareError('bad-clarity', 'soft focus on the ADJ lever and on the clarity table cannot be combined');
     if (dateStamp && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the date imprint cannot be combined with the clarity-table soft focus of 0.4.x');
     if (extraSlots.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'added slots cannot be combined with the clarity-table soft focus of 0.4.x');
-    if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && !hlgPhoto && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !modernTheme && !afDistance && !handheldNight) throw new FirmwareError('bad-edit', 'nothing to change');
+    if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && !hlgPhoto && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !themed && !afDistance && !handheldNight) throw new FirmwareError('bad-edit', 'nothing to change');
     if (Object.keys(cinemaHalation).length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'halation cannot be combined with the clarity-table soft focus of 0.4.x');
-    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
+    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(iosStyle ? { iosStyle } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
     const test = {
       ...(options && options.dateStampFixed ? { dateStampFixed: options.dateStampFixed, dateStampDiag: !!options.dateStampDiag } : {}),
       ...(options && options.halationDiag ? { halationDiag: true } : {}),

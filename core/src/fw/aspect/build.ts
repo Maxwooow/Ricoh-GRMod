@@ -207,6 +207,8 @@ export interface ExtensionFeatures {
   handheldNight?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/uiskin/`; the engine refuses it elsewhere): interface theme Modern. */
   modernTheme?: boolean;
+  /** GR IV 1.20 and 1.21 only, never with `modernTheme`: interface theme iOS Style, the shooting screens in the style of the iPhone camera app (`fw/gr4v120/aspect/uiskin/apple-live.ts`) with the camera's own MENU (`uiskin/stockmenu.ts`). */
+  iosStyle?: boolean;
   /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
   hlgPhoto?: boolean;
 }

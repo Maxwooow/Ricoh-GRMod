@@ -121,7 +121,11 @@
   "Modern theme": "ca556533a6e76980ed179204a5ea9e7d489b97ff90bd2d0e339eedb3dc57124c",
   "Modern theme / inspect": "1768e443b87ff386530d7e3587dbfe552d1da4f277c90aa43b8263724e2ef484",
   "Modern theme with every addition but ADJ slots 6-8": "3dc4c36065dc9d55122aa3b524babbb4ddc7d09324bdab73714197a901b58e90",
-  "Modern theme with every addition but ADJ slots 6-8 / inspect": "bd446aaec60fa491f563c7482f91870a954b56cf5da52825dcf17bebed6292c9"
+  "Modern theme with every addition but ADJ slots 6-8 / inspect": "bd446aaec60fa491f563c7482f91870a954b56cf5da52825dcf17bebed6292c9",
+  "iOS Style": "1da87cfb34c3f393fc85701627f46b7d23d9c16e706c70d78613d20ad1c97ef8",
+  "iOS Style / inspect": "c8df36d26c5fd336ab5a776431f0e064c45cc6f70f812360f8c965cdf68dbf9d",
+  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures": "704d66892b035ab459d46b7a19def9435cf2e034988dd21978f323700d9e6a59",
+  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures / inspect": "681b8785170df65ba04cce4a0bb174b8308eb2b496ea7b9c62ca3773152aa087"
  },
  "gr4-1.21": {
   "version": "1.21",
@@ -186,7 +190,11 @@
   "Modern theme": "dea05631e243c56c729f1495f15b2248714a6de40aeb8e1203bc6cacf89013af",
   "Modern theme / inspect": "4b732f3bd39b57a36d197c9881b4bc59dd3e1ec1157bf26f3fddf48c53a0dd0d",
   "Modern theme with every addition but ADJ slots 6-8": "ed5f2d5d4ed27924992639cea79e511c06640329995175217868e1d83453a516",
-  "Modern theme with every addition but ADJ slots 6-8 / inspect": "b2ca8aaf2eaebcd32e22427915f0402bda11f2343fea4aeebf732949cb1e1d67"
+  "Modern theme with every addition but ADJ slots 6-8 / inspect": "b2ca8aaf2eaebcd32e22427915f0402bda11f2343fea4aeebf732949cb1e1d67",
+  "iOS Style": "33c5efb455d222994d20c25b985cb688c544ae03c80e6634c3b436d5cfc93a5d",
+  "iOS Style / inspect": "77d253c9860c951b46ac05ef3b14b86da721894aa8dd373f79d2ae04ed5c6ab4",
+  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures": "f3a13e148c9c3bfaa8a99df157790d66bdc337b6bff7ed331658c61a40a3d06a",
+  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures / inspect": "a6d3eb4d9eb3b8878c20ad7fd3e651570b034177c1e563d58fe2f856cbec888f"
  },
  "gr3-2.10": {
   "version": "2.10",

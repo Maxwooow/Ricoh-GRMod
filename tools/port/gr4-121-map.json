@@ -216,7 +216,8 @@
    "how": "aligned + refs 0x53187154x7",
    "ok": true,
    "files": [
-    "core/src/fw/gr4v120/aspect/shift.ts"
+    "core/src/fw/gr4v120/aspect/shift.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x531871bc": {
@@ -227,7 +228,8 @@
     "core/src/fw/gr4v120/aspect/datestamp-menu.ts",
     "core/src/fw/gr4v120/aspect/lockprotect.ts",
     "tools/gr4v120/datestamp/menu_check.py",
-    "tools/gr4v120/shutdown/menu_check.py"
+    "tools/gr4v120/shutdown/menu_check.py",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x531871c0": {
@@ -1577,6 +1579,13 @@
     "core/src/fw/gr4v120/aspect/build.ts",
     "tools/gr4v120/aspect/boot_checks.py"
    ]
+  },
+  "0x531bc7c0": {
+   "new": "0x531bcdcc",
+   "how": "override",
+   "ok": true,
+   "why": "the crop record's is-current test of the ADJ table 0x53dc9dfc (record 0x13; 1.21 0x53dcb494, mapped): same 16 words up to relocation (BL 0x532406a4/0x53240c38/0x532a03e8 -> 0x53240cac/0x53241240/0x532a0c38, MOVW/MOVT 0x53de5450 -> 0x53de6af0); checked side by side",
+   "files": []
   },
   "0x531bc948": {
    "new": "0x531bcf54",
@@ -5031,7 +5040,8 @@
    "how": "aligned + refs 0x531e4a1cx1",
    "ok": true,
    "files": [
-    "tools/gr4v120/adjslots/check.py"
+    "tools/gr4v120/adjslots/check.py",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x531e445c": {
@@ -5625,7 +5635,8 @@
    "how": "aligned + refs 0x5325ed04x58",
    "ok": true,
    "files": [
-    "tools/gr4v120/exposure/check.py"
+    "tools/gr4v120/exposure/check.py",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x5325e4dc": {
@@ -5833,6 +5844,15 @@
     "tools/gr4v120/handnight/test_screen.py"
    ]
   },
+  "0x5326f62c": {
+   "new": "0x5326fe7c",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel StartLiveView (the menu's live view restart, second call); 1.21 = 1.20 + 0x850 in this region, same words e1a0c00d e92dd8f0; its partner StopLiveView 0x5326fe60 -> 0x532706b0 is already mapped",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
   "0x5326fe60": {
    "new": "0x532706b0",
    "how": "aligned + refs 0x532706b0x3",
@@ -5961,6 +5981,15 @@
    "ok": true,
    "files": [
     "core/src/fw/gr4v120/aspect/directflash.ts"
+   ]
+  },
+  "0x532a03e8": {
+   "new": "0x532a0c38",
+   "how": "override",
+   "ok": true,
+   "why": "the crop factor getter (add r0,r0,#0x4a0; vldr s0,[r0]; bx lr): the same three words; the only one called by the crop is-current test 0x531bcdcc (1.21) at the place 0x531bc7c0 calls it in 1.20",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-live.ts"
    ]
   },
   "0x532a04f4": {
@@ -7402,6 +7431,15 @@
    "files": [
     "core/src/fw/gr4v120/aspect/battery.ts",
     "tools/gr4v120/battery/check.py"
+   ]
+  },
+  "0x533a9b88": {
+   "new": "0x533aa438",
+   "how": "override",
+   "ok": true,
+   "why": "the REC icon chooser of LiveView view 40 (0x74 when 0x5326e818 says recording, else 0): same 10 words up to relocation (BL 0x532406a4/0x53240ab8/0x5326e818 -> 0x53240cac/0x532410c0/0x5326f068); called by view 40's update 0x5318a400 (1.21) where 1.20's 0x5318a428 calls it; found once by masked search",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-live.ts"
    ]
   },
   "0x533aa568": {
@@ -14637,7 +14675,8 @@
     "tools/gr4v120/slotparams/test_wb_per_look.py",
     "tools/gr4v120/softfocus/check.py",
     "tools/gr4v120/videoaf/cam.py",
-    "tools/gr4v120/videoaf/test_quick.py"
+    "tools/gr4v120/videoaf/test_quick.py",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x539084f8": {
@@ -16234,6 +16273,15 @@
     "core/src/fw/gr4v120/aspect/lamp.ts",
     "core/src/fw/gr4v120/aspect/shift.ts",
     "tools/gr4v120/lamp/check.py"
+   ]
+  },
+  "0x53de5450": {
+   "new": "0x53de6af0",
+   "how": "override",
+   "ok": true,
+   "why": "the crop factor table {1.0, 1.2524272, 1.7671233} (28/35/50): word for word the same 12 bytes; the MOVW/MOVT of the crop is-current test 0x531bcdcc (1.21) names it where 0x531bc7c0 names 0x53de5450 in 1.20",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-live.ts"
    ]
   },
   "0x53de5524": {
@@ -17893,6 +17941,796 @@
    "why": "emulator scratch RAM (test_wb_per_look.py): the module state",
    "files": [
     "tools/gr4v120/slotparams/test_wb_per_look.py"
+   ]
+  },
+  "0x531845c8": {
+   "new": "0x531845c8",
+   "how": "override",
+   "ok": true,
+   "why": "Controller::Leave [I], slot +0x3c of LiveViewController's vtable 0x53dbf740 -> 0x53dc0d48 (both hold 0x531845c8); called by ChangeController 0x531841c0 (both) before the change (\"ChangeController %d -> %d\")",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5318ffb8": {
+   "new": "0x5318ff90",
+   "how": "override",
+   "ok": true,
+   "why": "LiveViewController::OnMessage, slot +0x28 of its vtable 0x53dbf740 -> 0x53dc0d48 (both vtables read word for word: 0x5318ffb8 / 0x5318ff90); same message switch (0xee, 0x14d, 0x152, ...) at the same offsets",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x531bc4d8": {
+   "new": "0x531bcae4",
+   "how": "override",
+   "ok": true,
+   "why": "the crop menu item's setter (index -> crop table -> 0x532fd530): masked search found it once (table 0x53de5450 -> 0x53de6af0)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5325e484": {
+   "new": "0x5325ecd0",
+   "how": "override",
+   "ok": true,
+   "why": "(event queue, 0x2000000) test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x198",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5326e2c8": {
+   "new": "0x5326eb18",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x138 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5326e2d0": {
+   "new": "0x5326eb20",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x128 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5326e6c0": {
+   "new": "0x5326ef10",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x40 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5326e808": {
+   "new": "0x5326f058",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x148 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5326f3cc": {
+   "new": "0x5326fc1c",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x180 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53271c80": {
+   "new": "0x532724d0",
+   "how": "override",
+   "ok": true,
+   "why": "ShootingModel test called by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset) at +0x104",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5329b440": {
+   "new": "0x5329bc90",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter ldrb r0,[r0,#0xc1d] (same two words) called by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset) at +0x38",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53387f20": {
+   "new": "0x533887d0",
+   "how": "override",
+   "ok": true,
+   "why": "the Still / Movie menu handler (posts app event 0x72 through 0x5325e2d8 when the value differs): masked search found it once",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53393a78": {
+   "new": "0x53394328",
+   "how": "override",
+   "ok": true,
+   "why": "the ADJ Fn lambda (emits app event 0x8e): masked search over +-256 KiB found it once; 120 words paired, every BL target at the same offset",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53393c60": {
+   "new": "0x53394510",
+   "how": "override",
+   "ok": true,
+   "why": "the macro Fn lambda (emits app event 0x73): masked search found it once; 80 words paired, every BL target at the same offset",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53396174": {
+   "new": "0x53396a24",
+   "how": "override",
+   "ok": true,
+   "why": "the Still / Movie Fn lambda (emits app event 0x72; its tests include 0x5377c484 != 2): 64 words paired, the 16 that differ are BLs to paired targets (0x532406a4, 0x5326e6c0, 0x533a2b28, 0x5377c484 ...) and its stack guard movw",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533a0dc8": {
+   "new": "0x533a1678",
+   "how": "override",
+   "ok": true,
+   "why": "CaptureReadyModel getter called by the macro Fn lambda at +0x410 (0x53394070 -> 0x53394920); same 11 words up to BL targets (0x532406a4, 0x53240c38, 0x5329b23c paired)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533a0e04": {
+   "new": "0x533a16b4",
+   "how": "override",
+   "ok": true,
+   "why": "CaptureReadyModel test called by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset) at +0xe8",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533a2b28": {
+   "new": "0x533a33d8",
+   "how": "override",
+   "ok": true,
+   "why": "CaptureReadyModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x15c and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533eafc4": {
+   "new": "0x533eb88c",
+   "how": "override",
+   "ok": true,
+   "why": "CaptureImageModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x170",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x536c02e0": {
+   "new": "0x536c0c20",
+   "how": "override",
+   "ok": true,
+   "why": "PlaybackSequence::PrepareQuickViewBuffer (\"PrepareQuickViewBuffer\" 0x53efdc28 / 0x53eff2b8): its only caller is 0x536c12f8 / 0x536c1c38",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x536c0360": {
+   "new": "0x536c0ca0",
+   "how": "override",
+   "ok": true,
+   "why": "PlaybackSequence::DisplayQuickView (\"DisplayQuickView\"): 64 words paired, every BL target at the same offset (operator new 0x539084bc -> 0x53909154, the picture copier 0x538fac94 -> 0x538fb92c)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x536c111c": {
+   "new": "0x536c1a5c",
+   "how": "override",
+   "ok": true,
+   "why": "the one call of DisplayQuickView (mov r0, sl; mov r1, r7; bl): the playback sequence switch, same delta (+0x940) as the PrepareQuickViewBuffer call",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x536c12f8": {
+   "new": "0x536c1c38",
+   "how": "override",
+   "ok": true,
+   "why": "the one call of PrepareQuickViewBuffer (mov r0, sl; bl): the playback sequence's switch, 0x536c12d8 -> 0x536c1c18 by masked search (found once)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53734110": {
+   "new": "0x53734b60",
+   "how": "override",
+   "ok": true,
+   "why": "SetupModuleConfig case 7 (JPEG_ENC): masked search found it once; entry 7 of the jump table of 0x53733ce4 / 0x53734734",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5326aa38": {
+   "new": "0x5326b288",
+   "how": "override",
+   "ok": true,
+   "why": "the external-output check called with 1 (returns 0x500 while HDMI is the output; caller 0x5318b3ac); the function is equal up to BL targets",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-panels.ts"
+   ]
+  },
+  "0x531df7ac": {
+   "new": "0x531dfdb4",
+   "how": "override",
+   "ok": true,
+   "why": "the white balance controller OnEnter tail call to ShowView (b 0x53184a70); the function is equal up to BL targets",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-panels.ts"
+   ]
+  },
+  "0x531c77c0": {
+   "new": "0x531c7dc8",
+   "how": "override",
+   "ok": true,
+   "why": "the Image Control controller OnEnter tail call to ShowView (b 0x53184a70); the function is equal up to BL targets",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-panels.ts"
+   ]
+  },
+  "0x53184a70": {
+   "new": "0x53184a70",
+   "how": "override",
+   "ok": true,
+   "why": "Controller::ShowView; same address, the code differs only in the stack canary pointer",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-panels.ts"
+   ]
+  },
+  "0x532415a8": {
+   "new": "0x53241bb4",
+   "how": "override",
+   "ok": true,
+   "why": "App -> WbModel: the WB list row test 0x531defe8 -> 0x531df5f0 calls App 0x532406a4 -> 0x53240cac, then this, then 0x533de4ac -> 0x533ded14 at the same offsets",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5325a714": {
+   "new": "0x5325af60",
+   "how": "override",
+   "ok": true,
+   "why": "the Av clamp: called by the dial's Av step 0x5325a780 -> 0x5325afcc (bl at +0x14 in both)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5325a8a0": {
+   "new": "0x5325b0ec",
+   "how": "override",
+   "ok": true,
+   "why": "the Tv clamp (s0 within the AE's Tv range): called by the dial's Tv step 0x5325a90c -> 0x5325b158 (bl at +0x14 in both)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5325ac80": {
+   "new": "0x5325b4cc",
+   "how": "override",
+   "ok": true,
+   "why": "the exposure compensation clamp: called by the dial's step 0x5325acec -> 0x5325b538 (bl at +0x10 in both)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5329b2bc": {
+   "new": "0x5329bb0c",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `add r0, r0, #0xb60; vldr s0, [r0, #4]; bx lr` (exposure compensation): the same three words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5329b2e8": {
+   "new": "0x5329bb38",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `add r0, r0, #0xb60; vldr s0, [r0, #0xc]; bx lr` (the dial step): the same three words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5329b4c8": {
+   "new": "0x5329bd18",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0xc3c]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (the exposure program)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5329b4e0": {
+   "new": "0x5329bd30",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0xc3f]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (ISO auto)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a02e4": {
+   "new": "0x532a0b34",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldr r0, [r0, #0xec]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (snap distance)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a0390": {
+   "new": "0x532a0be0",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0x47a]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (self-timer)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a03b8": {
+   "new": "0x532a0c08",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0x49a]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (HDF)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a03d8": {
+   "new": "0x532a0c28",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0x49e]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (file format)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a049c": {
+   "new": "0x532a0cec",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0x770]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (HDF, movie)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533de4ac": {
+   "new": "0x533ded14",
+   "how": "override",
+   "ok": true,
+   "why": "WbModel -> the white balance in use (`ldrb r0, [r0]; bx lr`, same words): called by the WB list row test 0x531defe8 -> 0x531df5f0 at the same offset",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5377bcbc": {
+   "new": "0x5377c94c",
+   "how": "override",
+   "ok": true,
+   "why": "the AE's Tv minimum: the Tv clamp 0x5325a8a0 -> 0x5325b0ec (the dial's Tv step 0x5325a90c -> 0x5325b158 calls it) calls it at +0x20, then 0x5377bd10 -> 0x5377c9a0 at +0x2c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5377bd10": {
+   "new": "0x5377c9a0",
+   "how": "override",
+   "ok": true,
+   "why": "the AE's Tv maximum: called by the Tv clamp 0x5325a8a0 -> 0x5325b0ec at +0x2c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5377bd64": {
+   "new": "0x5377c9f4",
+   "how": "override",
+   "ok": true,
+   "why": "the AE's Av minimum: the Av clamp 0x5325a714 -> 0x5325af60 (the dial's Av step 0x5325a780 -> 0x5325afcc calls it) calls it at +0x20, then 0x5377bdb8 -> 0x5377ca48 at +0x2c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5377bdb8": {
+   "new": "0x5377ca48",
+   "how": "override",
+   "ok": true,
+   "why": "the AE's Av maximum: called by the Av clamp 0x5325a714 -> 0x5325af60 at +0x2c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5377beb4": {
+   "new": "0x5377cb44",
+   "how": "override",
+   "ok": true,
+   "why": "the AE's exposure compensation minimum: the compensation clamp 0x5325ac80 -> 0x5325b4cc (the dial's step 0x5325acec -> 0x5325b538 calls it) calls it at +0x20, then 0x5377bf08 -> 0x5377cb98 at +0x2c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5377bf08": {
+   "new": "0x5377cb98",
+   "how": "override",
+   "ok": true,
+   "why": "the AE's exposure compensation maximum: called by the compensation clamp 0x5325ac80 -> 0x5325b4cc at +0x2c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x531defe8": {
+   "new": "0x531df5f0",
+   "how": "override",
+   "ok": true,
+   "why": "WhiteBalanceController's row test (is the row the value in use): the same first six words; then bl App 0x532406a4 -> 0x53240cac, bl 0x532415a8 -> 0x53241bb4, bl 0x533de4ac -> 0x533ded14 at +0x18 .. +0x20 in both (and 0x531ded40 -> 0x531df348 at +0x2c, the same delta +0x608)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x531df534": {
+   "new": "0x531dfb3c",
+   "how": "override",
+   "ok": true,
+   "why": "WhiteBalanceController's metering switch (r1 = 1 start, 0 end; the flag at +0x1B1; DISP on MANUAL 0x531df7b0 -> 0x531dfdb8 and its OnExit 0x531df5e8 call it): the same words but three branches, bl 0x53185054 (the same in both) at +0x38 and +0x80, b 0x5325e2d8 -> 0x5325eb24 at +0xb0; the delta +0x608 of the controller's other functions",
+   "files": []
+  },
+  "0x532b4c90": {
+   "new": "0x532b54e0",
+   "how": "override",
+   "ok": true,
+   "why": "focus-mode setter (settings, value): builder writes settings+0xdc; 16 words equal up to branch targets at 1.20 0x532b4c90 / 1.21 0x532b54e0, +0x850 like its neighbours 0x532b44c0 and 0x532b5470",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a02c4": {
+   "new": "0x532a0b14",
+   "how": "override",
+   "ok": true,
+   "why": "focus-mode getter (settings[0xdc]); 16 words equal up to branch targets, +0x850 like neighbours 0x532a02b4 and 0x532a02e4",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533f1ae8": {
+   "new": "0x533f2410",
+   "how": "override",
+   "ok": true,
+   "why": "slow-sync availability by program (cmp r0,#3; jump table); 11 of 12 words equal (only the movw of a RAM word differs), +0x928 like neighbour 0x533f1db0",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532b6708": {
+   "new": "0x532b6f58",
+   "how": "override",
+   "ok": true,
+   "why": "ISO auto setter (settings, value): its builder writes settings+0xfb and compares the common byte +0xc3f (the ISO auto getter's); same shape as the flash setter 0x532b6ee0, +0x850 like its neighbours",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x5329b4f0": {
+   "new": "0x5329bd40",
+   "how": "override",
+   "ok": true,
+   "why": "ISO value getter (vldr s0, common +0xc44: the float the ISO setter 0x532b6a28 compares and writes); 3 words equal, +0x850 like its neighbour 0x5329b4e0",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6d4c": {
+   "new": "0x533c75b4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 0, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6d9c": {
+   "new": "0x533c7604",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 1, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6dec": {
+   "new": "0x533c7654",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 2, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6e3c": {
+   "new": "0x533c76a4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 3, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6e8c": {
+   "new": "0x533c76f4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 4, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6edc": {
+   "new": "0x533c7744",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 5, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6f2c": {
+   "new": "0x533c7794",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 6, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c6f7c": {
+   "new": "0x533c77e4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 7, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c701c": {
+   "new": "0x533c7884",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 9, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c706c": {
+   "new": "0x533c78d4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 10, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c710c": {
+   "new": "0x533c7974",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 12, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c715c": {
+   "new": "0x533c79c4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 13, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c71ac": {
+   "new": "0x533c7a14",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 14, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c71fc": {
+   "new": "0x533c7a64",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 15, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c724c": {
+   "new": "0x533c7ab4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 16, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c729c": {
+   "new": "0x533c7b04",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) grain size, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c72ec": {
+   "new": "0x533c7b54",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) grain strength, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c738c": {
+   "new": "0x533c7bf4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control wrapper setter (model, value) kind 18 Solarization type, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c77a0": {
+   "new": "0x533c8008",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k0 Saturation getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c7e88": {
+   "new": "0x533c86f0",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k1 Hue getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c8570": {
+   "new": "0x533c8dd8",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k2 Key getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c9088": {
+   "new": "0x533c98f0",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k3 Contrast getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533c9b00": {
+   "new": "0x533ca368",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k4 Contrast (highlight) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533ca578": {
+   "new": "0x533cade0",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k5 Contrast (shadow) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533caff0": {
+   "new": "0x533cb858",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k6 Sharpness getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533cbb08": {
+   "new": "0x533cc370",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k7 Toning (B&W) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533cc4e8": {
+   "new": "0x533ccd50",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k9 Toning (Bleach) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533cc6a8": {
+   "new": "0x533ccf10",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k10 Toning (Retro) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533cc9d8": {
+   "new": "0x533cd240",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k12 Colour tone getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533cd7e8": {
+   "new": "0x533ce050",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k14 Shading getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533ce260": {
+   "new": "0x533ceac8",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k15 Clarity getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533cf88c": {
+   "new": "0x533d00f4",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control current k18 Solarization type getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x533de1b8": {
+   "new": "0x533dea20",
+   "how": "override",
+   "ok": true,
+   "why": "Image Control slot / custom set check called by look->dk 0x531c86b8 (r1 look); 15 of 16 words equal, -0x868 like setMode 0x533de390",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
    ]
   },
   "0x530008ec": {
@@ -20401,7 +21239,8 @@
    "how": "aligned",
    "ok": true,
    "files": [
-    "core/src/fw/gr4v120/aspect/uiskin/runtime.ts"
+    "core/src/fw/gr4v120/aspect/uiskin/runtime.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x531dcd6c": {
@@ -20449,7 +21288,8 @@
    "how": "aligned",
    "ok": true,
    "files": [
-    "core/src/fw/gr4v120/aspect/uiskin/direct.ts"
+    "core/src/fw/gr4v120/aspect/uiskin/direct.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x531e44a8": {
@@ -21090,7 +21930,8 @@
    "why": "vtable of 20SelectMenuController: the same RTTI name, 16 slots in both, every slot the old slot's function mapped (word by word, relocations masked); addrmap: a window of masked pointers has too few distinct words",
    "files": [
     "core/src/fw/gr4v120/aspect/uiskin/runtime.ts",
-    "core/src/fw/gr4v120/aspect/uiskin/vtable.ts"
+    "core/src/fw/gr4v120/aspect/uiskin/vtable.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x53dd0504": {
@@ -21118,7 +21959,8 @@
    "why": "vtable of 17SubMenuController: the same RTTI name, 16 slots in both, every slot the old slot's function mapped (word by word, relocations masked); addrmap: a window of masked pointers has too few distinct words",
    "files": [
     "core/src/fw/gr4v120/aspect/uiskin/direct.ts",
-    "core/src/fw/gr4v120/aspect/uiskin/vtable.ts"
+    "core/src/fw/gr4v120/aspect/uiskin/vtable.ts",
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   },
   "0x53dd1964": {
@@ -21482,6 +22324,124 @@
    "files": [
     "tools/gr4v120/flash/ttl/evidence.py",
     "tools/gr4v120/flash/ttl/flttl.c"
+   ]
+  },
+  "0x532a033c": {
+   "new": "0x532a0b8c",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0x116]; bx lr`: the same two words at +0x850, as its neighbours 0x532a03b8 -> 0x532a0c08 and 0x532a0454 -> 0x532a0ca4 move by the same +0x850 (ND filter)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x532a0484": {
+   "new": "0x532a0cd4",
+   "how": "override",
+   "ok": true,
+   "why": "settings getter `ldrb r0, [r0, #0x4d8]; bx lr`: the same two words at +0x850, as its neighbours 0x532a049c -> 0x532a0cec and 0x532a0454 -> 0x532a0ca4 move by the same +0x850 (movie ND filter)",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/apple-touch.ts"
+   ]
+  },
+  "0x53857420": {
+   "new": "0x53858300",
+   "how": "aligned + refs 0x53858300x500",
+   "ok": true,
+   "files": []
+  },
+  "0x53863ebc": {
+   "new": "0x53864b68",
+   "how": "aligned + refs 0x53864b68x6",
+   "ok": true,
+   "files": []
+  },
+  "0x53863d8c": {
+   "new": "0x53864a38",
+   "how": "aligned + refs 0x53864a38x14",
+   "ok": true,
+   "files": []
+  },
+  "0x53599644": {
+   "new": "0x53599f6c",
+   "how": "aligned + refs 0x53599f6cx2",
+   "ok": true,
+   "files": []
+  },
+  "0x53de51e0": {
+   "new": "0x53de6880",
+   "how": "aligned + refs 0x53de6880x11",
+   "ok": true,
+   "files": []
+  },
+  "0x535943c8": {
+   "new": "0x53594cf0",
+   "how": "aligned + refs 0x53594cf0x8",
+   "ok": true,
+   "files": []
+  },
+  "0x5377c484": {
+   "new": "0x5377d114",
+   "how": "aligned + refs 0x5377d114x32",
+   "ok": true,
+   "files": []
+  },
+  "0x532a0454": {
+   "new": "0x532a0ca4",
+   "how": "aligned + refs 0x532a0ca4x3",
+   "ok": true,
+   "files": []
+  },
+  "0x53188120": {
+   "new": "0x53188214",
+   "how": "override",
+   "ok": true,
+   "why": "the controller factory's SubMenuController case (mov r0,#0x180; bl new; mov r5,r0; bl ctor; str r5,[r4,#0xc4]): the same eight instructions in 1.21, the switch around it reordered; checked side by side",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
+   ]
+  },
+  "0x5318812c": {
+   "new": "0x53188220",
+   "how": "override",
+   "ok": true,
+   "why": "the same SubMenuController case, its constructor call (bl 0x531e4414 -> 0x531e4a1c); checked side by side",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
+   ]
+  },
+  "0x53188918": {
+   "new": "0x53187e04",
+   "how": "override",
+   "ok": true,
+   "why": "the controller factory's SelectMenuController case (mov r0,#0x1e4; bl new; mov r5,r0; bl ctor; str r5,[r4,#0xb0]): the same eight instructions in 1.21, the switch around it reordered; checked side by side",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
+   ]
+  },
+  "0x53188924": {
+   "new": "0x53187e10",
+   "how": "override",
+   "ok": true,
+   "why": "the same SelectMenuController case, its constructor call (bl 0x531dcc88 -> 0x531dd290); checked side by side",
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
+   ]
+  },
+  "0x53184258": {
+   "new": "0x53184258",
+   "how": "aligned",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
+   ]
+  },
+  "0x531dcc88": {
+   "new": "0x531dd290",
+   "how": "aligned + refs 0x531dd290x1",
+   "ok": true,
+   "files": [
+    "core/src/fw/gr4v120/aspect/uiskin/stockmenu.ts"
    ]
   }
  }
