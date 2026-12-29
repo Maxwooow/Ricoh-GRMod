@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/** The Modern theme's icons with a caption drawn into them follow the camera's language (uiskin/captions.ts): images with it
- * for Simplified Chinese, the camera's own names as text for the others; both stand at the same height. The added ratios' icons have the states of the camera's own. Set GRMOD_GR4_120_FIRMWARE / GRMOD_GR4_121_FIRMWARE for the builds. */
+/** The Modern theme's icons with a caption drawn into them follow the camera's language (uiskin/captions.ts): the Image Control
+ * badges have Chinese images for Simplified Chinese; the pictograms have the camera's own names as text. The added ratios' icons have the states of the camera's own. Set GRMOD_GR4_120_FIRMWARE / GRMOD_GR4_121_FIRMWARE for the builds. */
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { Engine, fw } from '../src';
-import { modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
+import { isBadgeImage, modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
 import { THEME_ADDED, THEME_EXTRA, THEME_ICONS, THEME_MENU, themePixels, type ThemeImage } from '../src/fw/theme/modern-data';
 import { ratioLabel } from '../src/fw/gr4v120/aspect/icon';
 import { CAPTION_FONT, CAPTION_FONT_JA, CAPTION_LIST_WIDTH, CAPTION_TEXTS, ICON_CANVAS_H } from '../src/fw/gr4v120/aspect/uiskin/captions';
@@ -90,7 +90,7 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
     throw new Error(`${table}: no icon ${id}`);
   };
   const theme = (n: string) => Buffer.from(themePixels(images.find((a) => a.n === n)!));
-  const chinese = (n: string) => (neutralMenuImage(n) ? canvas(images.find((a) => a.n === n)!) : theme(n));
+  const chinese = (n: string) => (isBadgeImage(n) && neutralMenuImage(n) ? canvas(images.find((a) => a.n === n)!) : neutralMenuImage(n) ? Buffer.from(neutralMenuImage(n)!.pixels) : theme(n));
   const states = ['menu-light', 'dark', ...STEPS];
   for (const id of [...LOOKS, ...FOCUS, ...OTHERS]) states.forEach((s, k) => {
     // an icon without a step of its own is drawn with its menu image there (490)
@@ -101,7 +101,12 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
     expect(find('icon_variant_cn_table', 3, id, k).equals(chinese(n)), 'zh-CN ' + n).toBe(true);
     expect(find('icon_variant_table', 3, id, k).equals(plain ? plain.pixels : theme(n)), n).toBe(true);
   });
-  expect(find('value_icon_cn_table', 3, 356, 1).equals(chinese('icon-356-value-dark'))).toBe(true);
+  expect(find('value_icon_cn_table', 3, 387, 1).equals(chinese('icon-387-value-dark'))).toBe(true);
+  expect(find('value_icon_cn_table', 3, 356, 1).equals(neutralMenuImage('icon-356-value-dark')!.pixels)).toBe(true);
+  // no pictogram's captioned image is in the file, and every badge's is
+  const kept = Object.keys(skin.UI_SKIN_LAST_ASSETS).filter((n) => n.startsWith('zh-CN:')).map((n) => +n.split('-')[2]);
+  expect([...new Set(kept)].sort((a, b) => a - b)).toEqual([...LOOKS].sort((a, b) => a - b));
+  for (const n of ['icon-597-dark', 'icon-598-dark', 'icon-490-dark', 'icon-214-dark']) expect(icons.indexOf(theme(n).subarray(0, 4000 * 4)), n).toBe(-1);
   expect(find('value_icon_table', 3, 356, 1).equals(neutralMenuImage('icon-356-value-dark')!.pixels)).toBe(true);
   // the names drawn as text: which icon has which, in which languages (bit = the program's text row)
   const catalog = release === '1.20' ? 0x5440da00 : 0x5440f200, rows = new Map<number, [number, number]>();
@@ -112,16 +117,19 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
   };
   expect([...rows.keys()].sort((a, b) => a - b)).toEqual([...FOCUS, ...OTHERS, 599].filter((id) => id !== 358).sort((a, b) => a - b));
   expect(rows.size).toBe(CAPTION_TEXTS.length);
-  const all = 2 ** 21 - 1 - 2 ** 19;
+  const all = 2 ** 21 - 1;
   for (const [icon, id, english] of CAPTION_TEXTS) {
     expect(rows.get(icon)![0]).toBe(id);
     expect(text(1, id)).toBe(english);
     if (icon !== 359 && icon !== 363) expect(rows.get(icon)![1], english).toBe(all);
   }
-  expect(rows.get(359)![1] & (1 << 1 | 1 << 19)).toBe(0); // "MF" beside MF, and never in Simplified Chinese
-  expect(rows.get(363)![1] & (1 << 1 | 1 << 19)).toBe(0); // "Snap" beside Snap
+  expect(rows.get(359)![1] & (1 << 1 | 1 << 19)).toBe(1 << 19); // no "MF" beside MF; 手动对焦
+  expect(rows.get(363)![1] & (1 << 1 | 1 << 19)).toBe(1 << 19); // no "Snap" beside Snap; 快拍
   expect(rows.get(363)![1] & 1).toBe(1); // スナップ
   expect([text(0, 167), text(18, 169), text(19, 169)]).toEqual(['オートWB(ウォーム優先)', '日光', '日光']);
+  // what the pictures had wrong or cut off
+  const cn = (icon: number) => text(19, rows.get(icon)![0]);
+  expect([599, 597, 600, 598, 490, 214, 215].map(cn)).toEqual(['多分区', '中央重点', '重点', '高亮重点', '对焦优先', '自动白平衡（暖色优先）', '自动白平衡（白色优先）']);
   expect([CAPTION_FONT, CAPTION_FONT_JA, CAPTION_LIST_WIDTH]).toEqual([18, 20, 320]);
   // an icon without a caption and an added ratio: the same from both starts
   const ratio = modernRatioImages(723, '65:24');

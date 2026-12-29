@@ -2,8 +2,9 @@
 /** The Modern theme has an image of its own for the live view, the menu, the selected row, the value column and each distance
  * from the wheel's selection. 46 icons have a Simplified Chinese caption drawn into some of them. This module makes the same
  * states without a caption, for every other camera language, out of the theme's own images: the live view's badge (Vi, Posi,
- * Std ..: the abbreviations of the camera's own icons) or the unselected pictogram. Which set is drawn is decided on the
- * camera, by its language (uiskin/captions.ts). By HearthOfEmbers (pull request #99). */
+ * Std ..: the abbreviations of the camera's own icons) or the unselected pictogram. Only the badges keep their Chinese images,
+ * for a camera set to Simplified Chinese (uiskin/captions.ts); the pictograms' captions are not used in any language: three
+ * named another setting and two were cut off, and the camera has the names as text. By HearthOfEmbers (pull request #99). */
 import { THEME_EXTRA, THEME_ICONS, THEME_MENU, themePixels, type ThemeImage } from './modern-data';
 import { ratioInk } from './ratio-digits';
 
@@ -74,6 +75,9 @@ function paint(id: number, state: string, width: number, height: number, mask: U
   }
   return { name: 'icon-' + id + '-' + state, width, height, pixels, ink };
 }
+
+/** A badge (an Image Control look, Halo): its image with the Chinese name stays, for Simplified Chinese. */
+export const isBadgeImage = (name: string): boolean => badges.has(Number(/^icon-(\d+)-/.exec(name)?.[1]));
 
 /** The caption-free image for a theme image that has a caption, else undefined. */
 export function neutralMenuImage(name: string): MenuImage | undefined {

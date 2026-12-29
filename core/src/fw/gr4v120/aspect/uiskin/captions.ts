@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /**
- * Icons with a caption drawn into them, by the camera's language.
+ * The names of icons, by the camera's language.
  *
- * 46 of the theme's icons have a Simplified Chinese caption in some states (the Image Control badges in the menu and the wheel;
- * the selected row of Focus, flash, white balance and metering). install.ts registers both: the caption-free image under the
- * icon's name, the captioned one under CAPTIONED + name. An icon table then is
+ * 46 of the theme's icons have a Simplified Chinese caption drawn into some of their images. For the badges (the Image Control
+ * looks, Halo) install.ts registers both images: the abbreviation under the icon's name, the Chinese one under CAPTIONED + name.
+ * An icon table then is
  *
  *     [rows of the captioned icons] [every row, caption-free] [0]
  *
@@ -12,8 +12,9 @@
  * at the second in every other language. The language is asked at each draw, with the calls StringView::Draw makes for its text,
  * so the icons follow Language/言語 as the texts do; nothing is stored and there is no option.
  *
- * The other languages have the caption as text: in the ADJ, Fn and Image Control wheels and on the white balance and drive
- * pages the item's own name (the camera's string, its font) is drawn beside the pictogram (installCaptions, wheel.ts).
+ * The other icons (focus, AF.C, flash, metering, white balance) are the pictogram alone in every language, and in the ADJ, Fn and
+ * Image Control wheels and on the white balance and drive pages the item's own name (the camera's string, its font) is drawn
+ * beside it (installCaptions, wheel.ts).
  */
 import {Patch,expectWord,u32le,NATIVE_TEXT_ROOTS,TEXT_CATALOG} from '../build';
 import {branchWord} from '../arm';
@@ -70,7 +71,7 @@ const WORDS:Record<number,string>={359:'MF',363:'Snap'};
 /** The two flash modes that Flash TTL renames (viewmenu.ts, TTL_FLASH_TEXTS): their number is checked, their words are the option's. */
 const RENAMED=new Set([135,137]);
 /** Text size, and where it starts from the icon's left edge (the pictograms' canvas is 40 wide). Japanese is 20: its font has no
- * whole 優 (Auto WB, Warmth Priority) below that. The neighbours' icons are drawn 2 px high on their canvas: so is their text. */
+ * whole 優 (Auto WB, Warmth Priority) below that; every name of the other 20 languages is whole at 18. The neighbours' icons are drawn 2 px high on their canvas: so is their text. */
 export const CAPTION_FONT=18,CAPTION_FONT_JA=20,CAPTION_X=44,CAPTION_LIFT=2;
 /** The wheel's widest list with a text caption. The longest name, 赤目軽減スローシンクロ (220 px), needs 316. */
 export const CAPTION_LIST_WIDTH=320;
@@ -89,7 +90,7 @@ export function installCaptions(patch:Patch,emit:Emit,textRow:number,textHelper:
  };
  const rows=CAPTION_TEXTS.flatMap(([icon,id,english])=>{
   if(!RENAMED.has(id)&&read(1,id)!==english)throw new Error(`theme: text ${id} is not "${english}"`);
-  let mask=0;for(let l=0;l<LANGS.length;l++)if(l!==ZH_CN_ROW&&read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;
+  let mask=0;for(let l=0;l<LANGS.length;l++)if(read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;
   return[icon,id,mask>>>0];
  });
  const table=patch.append(u32le([...rows,0,0,0]),4);

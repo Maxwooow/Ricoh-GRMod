@@ -10205,14 +10205,14 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/captions.ts b/core/src/fw/gr4v120
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/captions.ts
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,117 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
-+ * Icons with a caption drawn into them, by the camera's language.
++ * The names of icons, by the camera's language.
 + *
-+ * 46 of the theme's icons have a Simplified Chinese caption in some states (the Image Control badges in the menu and the wheel;
-+ * the selected row of Focus, flash, white balance and metering). install.ts registers both: the caption-free image under the
-+ * icon's name, the captioned one under CAPTIONED + name. An icon table then is
++ * 46 of the theme's icons have a Simplified Chinese caption drawn into some of their images. For the badges (the Image Control
++ * looks, Halo) install.ts registers both images: the abbreviation under the icon's name, the Chinese one under CAPTIONED + name.
++ * An icon table then is
 + *
 + *     [rows of the captioned icons] [every row, caption-free] [0]
 + *
@@ -10220,8 +10220,9 @@ new file mode 100644
 + * at the second in every other language. The language is asked at each draw, with the calls StringView::Draw makes for its text,
 + * so the icons follow Language/言語 as the texts do; nothing is stored and there is no option.
 + *
-+ * The other languages have the caption as text: in the ADJ, Fn and Image Control wheels and on the white balance and drive
-+ * pages the item's own name (the camera's string, its font) is drawn beside the pictogram (installCaptions, wheel.ts).
++ * The other icons (focus, AF.C, flash, metering, white balance) are the pictogram alone in every language, and in the ADJ, Fn and
++ * Image Control wheels and on the white balance and drive pages the item's own name (the camera's string, its font) is drawn
++ * beside it (installCaptions, wheel.ts).
 + */
 +import {Patch,expectWord,u32le,NATIVE_TEXT_ROOTS,TEXT_CATALOG} from '../build';
 +import {branchWord} from '../arm';
@@ -10278,7 +10279,7 @@ new file mode 100644
 +/** The two flash modes that Flash TTL renames (viewmenu.ts, TTL_FLASH_TEXTS): their number is checked, their words are the option's. */
 +const RENAMED=new Set([135,137]);
 +/** Text size, and where it starts from the icon's left edge (the pictograms' canvas is 40 wide). Japanese is 20: its font has no
-+ * whole 優 (Auto WB, Warmth Priority) below that. The neighbours' icons are drawn 2 px high on their canvas: so is their text. */
++ * whole 優 (Auto WB, Warmth Priority) below that; every name of the other 20 languages is whole at 18. The neighbours' icons are drawn 2 px high on their canvas: so is their text. */
 +export const CAPTION_FONT=18,CAPTION_FONT_JA=20,CAPTION_X=44,CAPTION_LIFT=2;
 +/** The wheel's widest list with a text caption. The longest name, 赤目軽減スローシンクロ (220 px), needs 316. */
 +export const CAPTION_LIST_WIDTH=320;
@@ -10297,7 +10298,7 @@ new file mode 100644
 + };
 + const rows=CAPTION_TEXTS.flatMap(([icon,id,english])=>{
 +  if(!RENAMED.has(id)&&read(1,id)!==english)throw new Error(`theme: text ${id} is not "${english}"`);
-+  let mask=0;for(let l=0;l<LANGS.length;l++)if(l!==ZH_CN_ROW&&read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;
++  let mask=0;for(let l=0;l<LANGS.length;l++)if(read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;
 +  return[icon,id,mask>>>0];
 + });
 + const table=patch.append(u32le([...rows,0,0,0]),4);
@@ -11173,7 +11174,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,83 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
@@ -11181,7 +11182,7 @@ new file mode 100644
 + */
 +import type {Patch} from '../build';
 +import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
-+import {neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
++import {isBadgeImage,neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
 +import {CAPTIONED,ICON_CANVAS_H} from './captions';
 +import {createSkinCatalog,type SkinCatalogReport} from './resources';
 +import {installUiSkinRuntime} from './runtime';
@@ -11201,10 +11202,13 @@ new file mode 100644
 + const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
 +  const plain=neutralMenuImage(a.n);
 +  if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
-+  // A caption is drawn into this image: it is for Simplified Chinese only, the caption-free one for the rest (captions.ts).
++  // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
++  // a pictogram's is dropped, its name is drawn as text in every language (captions.ts).
 +  // Its rows below the ink were cut off; with them it is centred as the pictogram alone is.
-+  const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
-+  c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
++  if(isBadgeImage(a.n)){
++   const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
++   c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
++  }
 +  return c.register(a.n,id,plain.width,plain.height,plain.pixels,'caption-free '+a.n,plain.ink,replace,mirror);
 + };
 + // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
@@ -12621,7 +12625,7 @@ new file mode 100644
 + // Font setter has one exact class-specific entry and preserves native localized strings. the emphasis
 + // byte (StringView +0xF0, AsciiView +0xEC) is always 0; set for the ink 241 it made the camera draw hollow, speckled letters.
 + const text=emit('text',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,r2; cmp r3,#0; bne ascii; mov r1,#1; mov r2,r5; mov r3,r5; bl #${adrHex(0x53595ca0)}; mov r0,#0; strb r0,[r4,#0xf0]; strb r6,[r4,#0xee]; mov r0,#1; strb r0,[r4,#0xf2]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xef]; mov r0,r4; bl #${adrHex(0x5359649c)}; pop {r4,r5,r6,pc}; ascii: mov r1,r5; mov r2,r5; bl #${adrHex(0x53590458)}; mov r0,#0; strb r0,[r4,#0xec]; strb r6,[r4,#0xea]; mov r0,#1; strb r0,[r4,#0xf5]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xeb]; mov r0,r4; bl #${adrHex(0x53590be0)}; pop {r4,r5,r6,pc}`);
-+ // The item's name beside the icon where the image has none (every language but Simplified Chinese).
++ // The item's name beside the icon, in the camera's language.
 + const captions=options.textRow?installCaptions(patch,emit,options.textRow,text):null;
 + if(captions){report.symbols.wheel05_caption_table=captions.table;report.symbols.wheel05_caption_count=captions.count;}
 + const iconDraw=emit('icon_draw',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; mov r7,r0; cmp r0,#0; moveq r1,#1; addne r1,r0,#1; mov r0,r5; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; ${captions?`mov r0,r4; mov r1,r6; mov r2,r7; bl #${captions.draw}; `:''}pop {r4,r5,r6,r7,ip,pc}`);patch.setWord(iconVt+0x4c,iconDraw,'uiSkin exact wheel icon shade');

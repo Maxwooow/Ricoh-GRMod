@@ -5,7 +5,7 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
-import {neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
+import {isBadgeImage,neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
 import {CAPTIONED,ICON_CANVAS_H} from './captions';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
@@ -25,10 +25,13 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
   const plain=neutralMenuImage(a.n);
   if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
-  // A caption is drawn into this image: it is for Simplified Chinese only, the caption-free one for the rest (captions.ts).
+  // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
+  // a pictogram's is dropped, its name is drawn as text in every language (captions.ts).
   // Its rows below the ink were cut off; with them it is centred as the pictogram alone is.
-  const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
-  c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
+  if(isBadgeImage(a.n)){
+   const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
+   c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
+  }
   return c.register(a.n,id,plain.width,plain.height,plain.pixels,'caption-free '+a.n,plain.ink,replace,mirror);
  };
  // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition

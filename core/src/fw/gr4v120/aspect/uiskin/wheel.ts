@@ -68,7 +68,7 @@ export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,o
  // Font setter has one exact class-specific entry and preserves native localized strings. the emphasis
  // byte (StringView +0xF0, AsciiView +0xEC) is always 0; set for the ink 241 it made the camera draw hollow, speckled letters.
  const text=emit('text',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,r2; cmp r3,#0; bne ascii; mov r1,#1; mov r2,r5; mov r3,r5; bl #${adrHex(0x53595ca0)}; mov r0,#0; strb r0,[r4,#0xf0]; strb r6,[r4,#0xee]; mov r0,#1; strb r0,[r4,#0xf2]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xef]; mov r0,r4; bl #${adrHex(0x5359649c)}; pop {r4,r5,r6,pc}; ascii: mov r1,r5; mov r2,r5; bl #${adrHex(0x53590458)}; mov r0,#0; strb r0,[r4,#0xec]; strb r6,[r4,#0xea]; mov r0,#1; strb r0,[r4,#0xf5]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xeb]; mov r0,r4; bl #${adrHex(0x53590be0)}; pop {r4,r5,r6,pc}`);
- // The item's name beside the icon where the image has none (every language but Simplified Chinese).
+ // The item's name beside the icon, in the camera's language.
  const captions=options.textRow?installCaptions(patch,emit,options.textRow,text):null;
  if(captions){report.symbols.wheel05_caption_table=captions.table;report.symbols.wheel05_caption_count=captions.count;}
  const iconDraw=emit('icon_draw',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; mov r7,r0; cmp r0,#0; moveq r1,#1; addne r1,r0,#1; mov r0,r5; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; ${captions?`mov r0,r4; mov r1,r6; mov r2,r7; bl #${captions.draw}; `:''}pop {r4,r5,r6,r7,ip,pc}`);patch.setWord(iconVt+0x4c,iconDraw,'uiSkin exact wheel icon shade');
