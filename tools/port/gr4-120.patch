@@ -673,7 +673,15 @@ diff --git a/core/src/fw/gr4v120/aspect/brightauto.ts b/core/src/fw/gr4v120/aspe
 diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/build.ts
 --- a/core/src/fw/gr4v120/aspect/build.ts
 +++ b/core/src/fw/gr4v120/aspect/build.ts
-@@ -32,13 +32,24 @@
+@@ -25,20 +25,31 @@
+ import { FACTORY, MAG_BITS } from './facts';
+ import { playbackRectangles, planRatio, sourceRectangles } from './geometry';
+ import type { RatioGeometry } from './geometry';
+-import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon } from './icon';
++import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon, ratioLabel } from './icon';
+ import { linkNative } from './native-link';
+ import { installAdjSoftFocus } from './softfocus';
+ import { installDirectFlash } from './directflash';
  import { installDirectFlashMenu } from './directflash-menu';
  import { DATESTAMP_BYTE, installDateStamp, installExposureOrientation, lookNames } from './datestamp';
  import { HDR_SWITCH_BYTE, installHdrGainMap } from './hdrgain';
@@ -1176,7 +1184,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1188,19 +1345,97 @@
+@@ -1188,19 +1345,98 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1259,7 +1267,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    const std = standardColour(patch);
 +    return slots.map((x) => appleAddedTile(x, std.matrixQ13, x.hueQ10 ? std.hueQ10 : undefined));
 +  })() : [];
-+  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : {};
++  // The Modern theme's icons follow the camera's language (uiskin/captions.ts) and the added ratios get its own; iOS 27 Camera Style is without.
++  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : { ratios: ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) })) };
 +  if (features.handheldNight && themed) {
 +    icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
 +    installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
@@ -10518,7 +10527,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/bottom.ts b/core/src/fw/gr4v120/a
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/bottom.ts
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,312 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** GR IV 1.20 bottom strip; all state belongs to existing LiveView instances. */
 +import {UI_SKIN_DESIGN as D,designAsset} from './design';
@@ -10537,7 +10546,7 @@ new file mode 100644
 +  regions: {name:string;address:number;length:number;purpose:string}[];
 +  fallbacks: string[];
 +}
-+export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,options:{yellowPalette:number;catalogAddress:number;catalogCapacity:number;inkTableAddress:number}):UiSkinBottomReport {
++export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,options:{yellowPalette:number;catalogAddress:number;catalogCapacity:number;inkTableAddress:number;placeLevel?:boolean}):UiSkinBottomReport {
 +  const symbols:Record<string,number>={bottom_ink_table:options.inkTableAddress,bottom_ink_count:options.catalogCapacity},regions:UiSkinBottomReport['regions']=[];
 +  const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
 +  const emit=(name:string,src:string):number=>{const at=patch.append(a=>assembleWords(src,a),16);symbols[name]=at;regions.push({name,address:at,length:assembleWords(src,at).length*4,purpose:'LiveView-only bottom drawing/layout'});return at;};
@@ -10680,6 +10689,12 @@ new file mode 100644
 +    invisible: mov r0,#0; mov r1,#0
 +    done: add sp,sp,#64; pop {r4,r5,r6,r7,r8,r9,r10,pc}
 +  `);
++  // The camera's own electronic level (view 36: with the tilt, or the camera upside down; the roll alone is the theme's arc, liveview.ts)
++  // is at y 390..430 held level, made for the camera's line at 440: the theme's strip begins at backdropY. It goes nativeGap above
++  // the strip, or above the small icons over the mode letter while they show (at the side of a wide strip, over the middle of a
++  // narrow one). Held upright it is at the screen's sides (y 120), and with the reference lines in the middle (y 220): as they are.
++  // placeLevel: not for iOS Style, which has a live view of its own (apple-live.ts) and keeps this code as it was.
++  const LEVEL_LOW=300;
 +  const prepare=emit('bottom_prepare',`
 +    push {r4,r5,r6,r7,r8,r9,r10,lr}; sub sp,sp,#128; mov r4,r0; ldrb r5,[r4,#0x2d4]
 +    ldr r0,[r4,#0x1f0]; ${addr('r1',hist)}; str r1,[r0]
@@ -10716,7 +10731,12 @@ new file mode 100644
 +    ldr r0,[r4,#0x1d0]; sub r1,r6,#${D.viewfinder.bottom.auxSecondOffset}; cmp r1,#0; movlt r1,#0; bl #${adrHex(0x535abf2c)}
 +    ldr r0,[r4,#0x1d0]; movw r1,#${D.viewfinder.bottom.auxSecondY}; bl #${adrHex(0x535abfa8)}; b guide
 +    movie_aux: ${[28,29].map(n=>`ldr r0,[r4,#${0x15c+n*4}]; mov r1,#0; bl #${adrHex(0x535abf2c)}; ldr r0,[r4,#${0x15c+n*4}]; mov r1,#0; bl #${adrHex(0x535abfa8)}`).join(';')}
-+    guide: ldr r0,[r4,#0x1f4]; movw r1,#${D.viewfinder.bottom.guideY}; bl #${adrHex(0x535abfa8)}; b done
++    guide: ldr r0,[r4,#0x1f4]; movw r1,#${D.viewfinder.bottom.guideY}; bl #${adrHex(0x535abfa8)}${options.placeLevel===false?'; b done':`
++    ldr r0,[r4,#0x1ec]; ldr r1,[r0,#0x24]; cmp r1,#${LEVEL_LOW}; blt done
++    movw r6,#${D.viewfinder.bottom.backdropY}; cmp r5,#0; bne level
++    ldr r1,[r4,#0x1cc]; ldrb r1,[r1,#0x9e]; cmp r1,#0; movwne r6,#${D.viewfinder.bottom.auxFirstY}
++    ldr r1,[r4,#0x1d0]; ldrb r1,[r1,#0x9e]; cmp r1,#0; movwne r6,#${D.viewfinder.bottom.auxSecondY}
++    level: ldr r1,[r0,#0x2c]; sub r1,r6,r1; sub r1,r1,#${D.viewfinder.level.nativeGap}; bl #${adrHex(0x535abfa8)}; b done`}
 +    external:
 +    cmp r5,#3; bhi done
 +    ldr r0,[r4,#0x1c8]; ${addr('r1',adr(0x53ecec40))}; str r1,[r0]
@@ -10839,11 +10859,133 @@ new file mode 100644
 +  if(!Number.isSafeInteger(actual)||actual<0||actual>UI_SKIN_SIZE_BUDGET[key])throw new FirmwareError('ui-skin-size-limit',`Modern theme / iOS Style firmware ${key} ${actual} exceeds the checked budget ${UI_SKIN_SIZE_BUDGET[key]}`);
 + }
 +}
+diff --git a/core/src/fw/gr4v120/aspect/uiskin/captions.ts b/core/src/fw/gr4v120/aspect/uiskin/captions.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/uiskin/captions.ts
+@@ -0,0 +1,117 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * The names of icons, by the camera's language.
++ *
++ * 46 of the theme's icons have a Simplified Chinese caption drawn into some of their images. For the badges (the Image Control
++ * looks, Halo) install.ts registers both images: the abbreviation under the icon's name, the Chinese one under CAPTIONED + name.
++ * An icon table then is
++ *
++ *     [rows of the captioned icons] [every row, caption-free] [0]
++ *
++ * and a lookup, which takes the first row that fits, starts at the first part when the camera is set to Simplified Chinese and
++ * at the second in every other language. The language is asked at each draw, with the calls StringView::Draw makes for its text,
++ * so the icons follow Language/言語 as the texts do; nothing is stored and there is no option.
++ *
++ * The other icons (focus, AF.C, flash, metering, white balance) are the pictogram alone in every language, and in the ADJ, Fn and
++ * Image Control wheels and on the white balance and drive pages the item's own name (the camera's string, its font) is drawn
++ * beside it (installCaptions, wheel.ts).
++ */
++import {Patch,expectWord,u32le,NATIVE_TEXT_ROOTS,TEXT_CATALOG} from '../build';
++import {branchWord} from '../arm';
++import {LANGS,NAME_TABLE_RTOS_OFFSETS} from '../../names';
++import {adr,adrHex} from '../../target';
++export const CAPTIONED='zh-CN:';
++/** The canvas the theme's icons are drawn on. The captioned images were cut off below their ink (32 to 35 rows), and an image is
++ * centred in its row by its height, so they came out 1.5 to 4 px low: install.ts gives them their rows back. */
++export const ICON_CANVAS_H=40;
++/** The program's text row of Simplified Chinese (viewmenu.ts, CHINESE_FLASH). */
++const ZH_CN_ROW=19;
++/** The assets as Simplified Chinese has them, and the icons that differ. */
++export function captionedAssets<T>(assets:Record<string,T>):{assets:Record<string,T>;icons:Set<number>}{
++ const own=Object.entries(assets).filter(([n])=>n.startsWith(CAPTIONED)).map(([n,a])=>[n.slice(CAPTIONED.length),a] as const);
++ return{assets:{...assets,...Object.fromEntries(own)},icons:new Set(own.map(([n])=>Number(/^icon-(\d+)-/.exec(n)![1])))};
++}
++type Emit=(name:string,text:string)=>number;
++/**
++ * camera_text_row: r0 = the text row of the camera's language (0..20). An ordinary function.
++ * rows_for_language: r2 = the captioned rows, r3 = every row -> r2 = where to start. Keeps r0, r1, ip, lr.
++ */
++export function installRowsForLanguage(patch:Patch,emit:Emit):{textRow:number;rowsForLanguage:number}{
++ const SETTINGS=adr(0x532406a4),LANGUAGE=adr(0x5324216c),ROW=adr(0x53595ac8),STRING_DRAW=adr(0x53596774);
++ // StringView::Draw: +0x44 its language (a view without one of its own: the camera's), +0x48 the text row of that language.
++ const viewLanguage=(()=>{const w=patch.word(STRING_DRAW+0x44);return(STRING_DRAW+0x4c+(((w&0xffffff)^0x800000)-0x800000)*4)>>>0;})();
++ expectWord(patch,STRING_DRAW+0x48,branchWord(STRING_DRAW+0x48,ROW,14,true));
++ [branchWord(viewLanguage+0x48,SETTINGS,14,true),branchWord(viewLanguage+0x4c,LANGUAGE,14,true),0xe5903000,0xe5933008,0xe12fff33].forEach((w,i)=>expectWord(patch,viewLanguage+0x48+4*i,w));
++ // The row number is the program's; its text table must be the one of zh-CN.
++ const roots=new DataView(patch.readMapped(NATIVE_TEXT_ROOTS,LANGS.length*4).buffer),base=Math.min(...LANGS.map((_,l)=>roots.getUint32(l*4,true))),tables=Math.min(...NAME_TABLE_RTOS_OFFSETS);
++ if(roots.getUint32(ZH_CN_ROW*4,true)-base!==NAME_TABLE_RTOS_OFFSETS[LANGS.indexOf('zh-CN')]-tables)throw new Error('theme: Simplified Chinese is not text row '+ZH_CN_ROW);
++ const textRow=emit('camera_text_row',`push {r4,lr}
++  bl #${adrHex(0x532406a4)}; bl #${adrHex(0x5324216c)}; ldr r3,[r0]; ldr r3,[r3,#8]; mov lr,pc; bx r3
++  bl #${adrHex(0x53595ac8)}; pop {r4,pc}`);
++ return{textRow,rowsForLanguage:emit('rows_for_language',`push {r0,r1,r2,r3,ip,lr}
++  bl #${textRow}; cmp r0,#${ZH_CN_ROW}
++  pop {r0,r1,r2,r3,ip,lr}; movne r2,r3; bx lr`)};
++}
++/**
++ * The name of what an icon stands for: [icon, text number, its English]. The pairs are the camera's own: each settings function
++ * has a method value -> icon and one value -> text (focus 1.21 0x533908f0 / 0x5338f200, AF.C 0x53390b14 / 0x5338f3f0, metering
++ * 0x53390b78 / 0x5338f470, flash 0x53390bd8 / 0x5338f4b0, white balance 0x53390cc8 / 0x5338f570).
++ */
++export const CAPTION_TEXTS:readonly (readonly [number,number,string])[]=[
++ [356,48,'Auto-area AF'],[38,49,'Auto-area AF (Center)'],[87,50,'Zone Select AF'],[362,51,'Select AF'],[360,52,'Pinpoint AF'],
++ [364,53,'Tracking AF'],[357,54,'Continuous AF'],[355,57,'AF'],[359,55,'MF'],[363,56,'Snap'],[490,83,'Focus-priority'],
++ [599,120,'Multi-segment'],[597,121,'Center-weighted'],[600,122,'Spot'],[598,123,'Highlight-weighted'],
++ [337,134,'Flash On'],[339,135,'Flash On+Red-eye'],[206,136,'Slow-speed Sync'],[205,137,'Slow Sync+Red-eye'],
++ [213,166,'Auto White Balance'],[214,167,'Auto WB (Warmth Pri.)'],[215,168,'Auto WB (White Pri.)'],[219,169,'Daylight'],[225,170,'Shade'],
++ [216,171,'Cloudy'],[220,172,'Fl. - Daylight Color'],[222,173,'Fl. - Daylight White'],[223,174,'Fl. - Cool White'],[221,175,'Fl. - Warm White'],
++ [226,176,'Tungsten'],[224,178,'Manual White Balance'],[217,179,'Color Temperature'],
++];
++/** Icons that are a word: no text where the camera's name is that word ("MF MF"). */
++const WORDS:Record<number,string>={359:'MF',363:'Snap'};
++/** The two flash modes that Flash TTL renames (viewmenu.ts, TTL_FLASH_TEXTS): their number is checked, their words are the option's. */
++const RENAMED=new Set([135,137]);
++/** Text size, and where it starts from the icon's left edge (the pictograms' canvas is 40 wide). Japanese is 20: its font has no
++ * whole 優 (Auto WB, Warmth Priority) below that; every name of the other 20 languages is whole at 18. The neighbours' icons are drawn 2 px high on their canvas: so is their text. */
++export const CAPTION_FONT=18,CAPTION_FONT_JA=20,CAPTION_X=44,CAPTION_LIFT=2;
++/** The wheel's widest list with a text caption. The longest name, 赤目軽減スローシンクロ (220 px), needs 316. */
++export const CAPTION_LIST_WIDTH=320;
++const JA_ROW=0;
++export interface Captions {width:number;draw:number;table:number;count:number}
++/**
++ * caption_width: r0 = icon number -> r0 = the width of its name in the camera's language, 0 when it has none.
++ * caption_draw: r0 = the icon view, r1 = the surface, r2 = steps from the selected row: the name beside the icon, in the ink
++ * the wheel gives its text rows. The text is a StringView on the stack, as Handheld Night's (handnight.ts).
++ */
++export function installCaptions(patch:Patch,emit:Emit,textRow:number,textHelper:number):Captions{
++ const read=(row:number,id:number)=>{
++  const at=patch.word(patch.word(TEXT_CATALOG+row*4)+id*4);if(!at)return'';
++  const d=new DataView(patch.readMapped(at,8).buffer),n=(d.getUint32(0,true)&255)-1;
++  return new TextDecoder('utf-16le').decode(patch.readMapped(d.getUint32(4,true),2*n));
++ };
++ const rows=CAPTION_TEXTS.flatMap(([icon,id,english])=>{
++  if(!RENAMED.has(id)&&read(1,id)!==english)throw new Error(`theme: text ${id} is not "${english}"`);
++  let mask=0;for(let l=0;l<LANGS.length;l++)if(read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;
++  return[icon,id,mask>>>0];
++ });
++ const table=patch.append(u32le([...rows,0,0,0]),4);
++ // r0 = icon -> r0 = its text or 0, r3 = the size
++ const id=emit('caption_text',`push {r4,r5,r6,lr}; mov r4,r0; bl #${textRow}; mov r5,r0; mov r1,r0; movw r2,#${table&65535}; movt r2,#${table>>>16}
++  loop: ldr r3,[r2]; cmp r3,#0; beq none; cmp r3,r4; beq found; add r2,r2,#12; b loop
++  found: ldr r3,[r2,#8]; bit: cmp r1,#0; beq test; mov r3,r3,lsr #1; sub r1,r1,#1; b bit
++  test: tst r3,#1; beq none; ldr r0,[r2,#4]; cmp r5,#${JA_ROW}; moveq r3,#${CAPTION_FONT_JA}; movne r3,#${CAPTION_FONT}; pop {r4,r5,r6,pc}
++  none: mov r0,#0; pop {r4,r5,r6,pc}`);
++ // r0 = 0x110 bytes, r1 = text, r2 = ink, r3 = size -> r0 = its width
++ const view=emit('caption_view',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#8; mov r4,r0; mov r5,r1; mov r6,r2; mov r7,r3
++  mov r0,#${ICON_CANVAS_H}; str r0,[sp]; mov r0,r4; mov r1,#0; mov r2,#0; mov r3,#400; bl #${adrHex(0x53596018)}
++  strh r5,[r4,#0xea]; mov r0,r4; mov r1,r7; mov r2,r6; mov r3,#0; bl #${textHelper}
++  add sp,sp,#8; pop {r4,r5,r6,r7,ip,pc}`);
++ const width=emit('caption_width',`push {r4,lr}; bl #${id}; cmp r0,#0; beq end; mov r1,r0; sub sp,sp,#0x110; mov r0,sp; mov r2,#232; bl #${view}; add sp,sp,#0x110; end: pop {r4,pc}`);
++ const draw=emit('caption_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,r2; ldrb r0,[r4,#0x9e]; cmp r0,#0; beq end
++  ldrh r0,[r4,#0xea]; bl #${id}; cmp r0,#0; beq end; mov r1,r0; sub sp,sp,#0x110; mov r0,sp; cmp r6,#0; moveq r2,#241; addne r2,r6,#231; bl #${view}
++  ldr r0,[r4,#0x38]; subs r0,r0,#${CAPTION_X}; ble free; str r0,[sp,#0x38]
++  ldr r0,[r4,#0x30]; add r0,r0,#${CAPTION_X}; str r0,[sp,#0x30]; ldr r0,[r4,#0x34]; cmp r6,#0; subne r0,r0,#${CAPTION_LIFT}; str r0,[sp,#0x34]; ldr r0,[r4,#0x3c]; str r0,[sp,#0x3c]
++  ldr r0,[r4,#0x64]; str r0,[sp,#0x64]; ldr r0,[r4,#0x68]; str r0,[sp,#0x68]; ldr r0,[r4,#0x6c]; str r0,[sp,#0x6c]; ldr r0,[r4,#0x70]; str r0,[sp,#0x70]
++  mov r0,sp; mov r1,r5; bl #${adrHex(0x53596774)}
++  free: add sp,sp,#0x110; end: pop {r4,r5,r6,pc}`);
++ return{width,draw,table,count:rows.length/3};
++}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/design.json b/core/src/fw/gr4v120/aspect/uiskin/design.json
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/design.json
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,465 @@
 +{
 +  "schemaVersion": 1,
 +  "canvas": {
@@ -11237,7 +11379,8 @@ new file mode 100644
 +      "centerY": 318,
 +      "maximumAngle": 15,
 +      "assetX": 280,
-+      "assetY": 40
++      "assetY": 40,
++      "nativeGap": 10
 +    }
 +  },
 +  "direct": {
@@ -11317,7 +11460,7 @@ new file mode 100644
 +/** Fixed host validation. Visual data never supplies hooks, vtables or native field offsets. */
 +import raw from './design.json';
 +import {FirmwareError} from '../../../types';
-+const SPEC:Record<string,{type:string;min?:number;max?:number;length?:number}>={"schemaVersion":{"type":"integer","min":1,"max":1},"canvas.width":{"type":"integer","min":720,"max":720},"canvas.height":{"type":"integer","min":480,"max":480},"icons.alphaBytes.a75":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a50":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a32":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a18":{"type":"integer","min":0,"max":255},"icons.darkRGB":{"type":"array","length":3},"icons.darkRGB.0":{"type":"integer","min":0,"max":255},"icons.darkRGB.1":{"type":"integer","min":0,"max":255},"icons.darkRGB.2":{"type":"integer","min":0,"max":255},"icons.neutralTolerance":{"type":"integer","min":0,"max":255},"palette.colors":{"type":"array","length":17},"palette.colors.0":{"type":"color"},"palette.colors.1":{"type":"color"},"palette.colors.2":{"type":"color"},"palette.colors.3":{"type":"color"},"palette.colors.4":{"type":"color"},"palette.colors.5":{"type":"color"},"palette.colors.6":{"type":"color"},"palette.colors.7":{"type":"color"},"palette.colors.8":{"type":"color"},"palette.colors.9":{"type":"color"},"palette.colors.10":{"type":"color"},"palette.colors.11":{"type":"color"},"palette.colors.12":{"type":"color"},"palette.colors.13":{"type":"color"},"palette.colors.14":{"type":"color"},"palette.colors.15":{"type":"color"},"palette.colors.16":{"type":"color"},"palette.aaDarkBackground":{"type":"array","length":3},"palette.aaDarkBackground.0":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.1":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.2":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground":{"type":"array","length":3},"palette.aaWhiteBackground.0":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.1":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.2":{"type":"integer","min":0,"max":255},"assets.menu-bg":{"type":"asset"},"assets.menu-focus-row-inrow":{"type":"asset"},"assets.menu-focus-row-glass":{"type":"asset"},"assets.select-focus-row-inrow":{"type":"asset"},"assets.select-focus-row-glass":{"type":"asset"},"assets.select-message-panel":{"type":"asset"},"assets.menu-focus-outer-glow":{"type":"asset"},"assets.select-focus-outer-glow":{"type":"asset"},"assets.level-arc":{"type":"asset"},"assets.level-arc-level":{"type":"asset"},"assets.level-dot":{"type":"asset"},"assets.level-dot-level":{"type":"asset"},"assets.vf-capsule-left":{"type":"asset"},"assets.vf-capsule-mid":{"type":"asset"},"assets.vf-capsule-right":{"type":"asset"},"assets.vf-mode-circle":{"type":"asset"},"assets.select-current-dot":{"type":"asset"},"assets.wheel-current-dot-dark":{"type":"asset"},"assets.page-focus":{"type":"asset"},"assets.page-current":{"type":"asset"},"assets.page-normal":{"type":"asset"},"assets.switch-off":{"type":"asset"},"assets.switch-on":{"type":"asset"},"assets.menu-trailing-chevron":{"type":"asset"},"wheel.list.right":{"type":"integer","min":0,"max":720},"wheel.list.y":{"type":"integer","min":0,"max":480},"wheel.list.height":{"type":"integer","min":0,"max":480},"wheel.list.extraWidth":{"type":"integer","min":0,"max":255},"wheel.list.minWidth":{"type":"integer","min":0,"max":255},"wheel.list.maxWidth":{"type":"integer","min":0,"max":300},"wheel.list.measurePadding":{"type":"integer","min":0,"max":255},"wheel.row.selectedY":{"type":"integer","min":0,"max":480},"wheel.row.selectedHeight":{"type":"integer","min":0,"max":255},"wheel.row.height":{"type":"integer","min":0,"max":480},"wheel.row.gap":{"type":"integer","min":0,"max":255},"wheel.row.contentLeft":{"type":"integer","min":0,"max":255},"wheel.row.contentRight":{"type":"integer","min":0,"max":255},"wheel.row.maxContentHeight":{"type":"integer","min":0,"max":255},"wheel.row.markerRight":{"type":"integer","min":0,"max":255},"wheel.row.markerWidth":{"type":"integer","min":0,"max":255},"wheel.row.markerHeight":{"type":"integer","min":0,"max":255},"wheel.font.selected":{"type":"integer","min":8,"max":32},"wheel.font.normal":{"type":"integer","min":8,"max":32},"wheel.font.header":{"type":"integer","min":8,"max":32},"wheel.font.hint":{"type":"integer","min":8,"max":32},"wheel.font.page":{"type":"integer","min":8,"max":32},"wheel.header.y":{"type":"integer","min":0,"max":480},"wheel.header.height":{"type":"integer","min":0,"max":480},"wheel.header.reserveRight":{"type":"integer","min":0,"max":255},"wheel.header.minWidth":{"type":"integer","min":0,"max":255},"wheel.page.x":{"type":"integer","min":0,"max":720},"wheel.page.y":{"type":"integer","min":0,"max":480},"wheel.page.width":{"type":"integer","min":0,"max":720},"wheel.page.height":{"type":"integer","min":0,"max":480},"wheel.hints.right":{"type":"integer","min":0,"max":720},"wheel.hints.y":{"type":"integer","min":0,"max":480},"wheel.hints.height":{"type":"integer","min":0,"max":480},"wheel.hints.paddingX":{"type":"integer","min":0,"max":255},"wheel.hints.gap":{"type":"integer","min":0,"max":255},"wheel.hints.minLeft":{"type":"integer","min":0,"max":255},"wheel.hints.maxContentWidth":{"type":"integer","min":0,"max":580},"wheel.top.right":{"type":"integer","min":0,"max":720},"wheel.top.y":{"type":"integer","min":0,"max":480},"wheel.top.height":{"type":"integer","min":0,"max":480},"wheel.top.cellPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.minCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.maxCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.gap":{"type":"integer","min":0,"max":255},"wheel.top.outerPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.groupPaddingY":{"type":"integer","min":0,"max":255},"wheel.scroll.x":{"type":"integer","min":0,"max":720},"wheel.scroll.y":{"type":"integer","min":0,"max":480},"wheel.scroll.minHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.topHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.endHeights":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.name":{"type":"asset"},"wheel.pieces.focus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.name":{"type":"asset"},"wheel.pieces.focusGlow.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.radius":{"type":"integer","min":0,"max":320},"wheel.pieces.focusGlow.peakAlpha":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.logicalHeight":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.name":{"type":"asset"},"wheel.pieces.topGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.name":{"type":"asset"},"wheel.pieces.tabFocus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.name":{"type":"asset"},"wheel.pieces.hintGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.assets.adjBackground":{"type":"asset"},"wheel.assets.icBackground":{"type":"asset"},"wheel.assets.okKey":{"type":"asset"},"wheel.assets.scrollPrefix":{"type":"asset"},"wheel.assets.checkPrefix":{"type":"asset"},"wheel.background.x":{"type":"integer","min":0,"max":720},"wheel.background.adjY":{"type":"integer","min":0,"max":255},"wheel.background.icY":{"type":"integer","min":0,"max":255},"menu.title.xList":{"type":"integer","min":0,"max":720},"menu.title.xCategory":{"type":"integer","min":0,"max":720},"menu.title.y":{"type":"integer","min":0,"max":480},"menu.title.width":{"type":"integer","min":0,"max":720},"menu.title.height":{"type":"integer","min":0,"max":480},"menu.title.fontSize":{"type":"integer","min":8,"max":32},"menu.title.colorIndex":{"type":"integer","min":0,"max":255},"menu.title.outlineIndex":{"type":"integer","min":0,"max":255},"menu.sectionLabel.visible":{"type":"boolean"},"menu.sectionLabel.x":{"type":"integer","min":0,"max":720},"menu.sectionLabel.y":{"type":"integer","min":0,"max":480},"menu.sectionLabel.width":{"type":"integer","min":0,"max":720},"menu.sectionLabel.height":{"type":"integer","min":0,"max":480},"menu.glow.radius":{"type":"integer","min":0,"max":320},"menu.glow.peakAlpha":{"type":"integer","min":0,"max":255},"menu.glow.offsetX":{"type":"integer","min":0,"max":255},"menu.glow.offsetY":{"type":"integer","min":0,"max":255},"menu.glow.menuFrame":{"type":"array","length":2},"menu.glow.menuFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.menuFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape":{"type":"array","length":5},"menu.glow.menuShape.0":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.2":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.3":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.4":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame":{"type":"array","length":2},"menu.glow.selectFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape":{"type":"array","length":5},"menu.glow.selectShape.0":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.2":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.3":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.4":{"type":"integer","min":0,"max":768},"menu.glassInset":{"type":"integer","min":0,"max":255},"playback.top.fontSize":{"type":"integer","min":8,"max":24},"playback.top.color":{"type":"color"},"playback.top.marginX":{"type":"integer","min":0,"max":255},"playback.top.centerY":{"type":"integer","min":0,"max":480},"playback.top.gap":{"type":"integer","min":0,"max":255},"playback.top.minGap":{"type":"integer","min":0,"max":255},"playback.top.shadow":{"type":"array","length":2},"playback.top.shadow.0.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.color":{"type":"color"},"playback.top.shadow.1.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.color":{"type":"color"},"playback.bottom.fontSize":{"type":"integer","min":8,"max":32},"playback.bottom.color":{"type":"color"},"playback.bottom.gap":{"type":"integer","min":0,"max":255},"playback.bottom.isoGap":{"type":"integer","min":0,"max":255},"playback.bottom.marginBottom":{"type":"integer","min":0,"max":255},"viewfinder.top.fontSize":{"type":"integer","min":8,"max":32},"viewfinder.top.marginX":{"type":"integer","min":0,"max":255},"viewfinder.top.right":{"type":"integer","min":0,"max":720},"viewfinder.top.rowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.secondRowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.gap":{"type":"integer","min":0,"max":255},"viewfinder.top.minGap":{"type":"integer","min":0,"max":255},"viewfinder.top.usableWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.secondaryWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.itemOffsets":{"type":"array","length":18},"viewfinder.top.itemOffsets.0.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.0.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.y":{"type":"integer","min":-12,"max":12},"viewfinder.bottom.paddingX":{"type":"integer","min":0,"max":255},"viewfinder.bottom.extraWidth":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.innerGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupY":{"type":"integer","min":0,"max":419},"viewfinder.bottom.backdropY":{"type":"integer","min":0,"max":416},"viewfinder.bottom.modeCircleY":{"type":"integer","min":0,"max":422},"viewfinder.bottom.partCenterY":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupHeight":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMax":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMin":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontStep":{"type":"integer","min":0,"max":255},"viewfinder.bottom.textMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.level.radius":{"type":"integer","min":0,"max":320},"viewfinder.level.centerX":{"type":"integer","min":0,"max":720},"viewfinder.level.centerY":{"type":"integer","min":0,"max":480},"viewfinder.level.maximumAngle":{"type":"integer","min":15,"max":15},"viewfinder.level.assetX":{"type":"integer","min":0,"max":280},"viewfinder.level.assetY":{"type":"integer","min":0,"max":480},"direct.title.x":{"type":"integer","min":0,"max":720},"direct.title.y":{"type":"integer","min":0,"max":480},"direct.title.width":{"type":"integer","min":0,"max":720},"direct.title.height":{"type":"integer","min":0,"max":480},"direct.title.fontSize":{"type":"integer","min":8,"max":32},"direct.title.color":{"type":"integer","min":0,"max":255},"direct.title.shadowColor":{"type":"integer","min":0,"max":255},"direct.subtitle.x":{"type":"integer","min":0,"max":720},"direct.subtitle.y":{"type":"integer","min":0,"max":480},"direct.subtitle.width":{"type":"integer","min":0,"max":720},"direct.subtitle.height":{"type":"integer","min":0,"max":480},"direct.subtitle.fontSize":{"type":"integer","min":8,"max":32},"direct.subtitle.color":{"type":"integer","min":0,"max":255},"direct.subtitle.shadowColor":{"type":"integer","min":0,"max":255},"direct.hints.y":{"type":"integer","min":0,"max":480},"direct.hints.right":{"type":"integer","min":0,"max":720},"direct.hints.gap":{"type":"integer","min":0,"max":255},"direct.hints.height":{"type":"integer","min":0,"max":480},"direct.hints.padding":{"type":"integer","min":0,"max":255},"direct.focus.insetX":{"type":"integer","min":0,"max":255},"direct.focus.offsetY":{"type":"integer","min":0,"max":255},"direct.nativeList.x":{"type":"integer","min":0,"max":720},"direct.nativeList.y":{"type":"integer","min":0,"max":480},"direct.nativeList.width":{"type":"integer","min":0,"max":720},"direct.nativeList.height":{"type":"integer","min":0,"max":480},"direct.background.x":{"type":"integer","min":0,"max":720},"direct.background.y":{"type":"integer","min":0,"max":480},"direct.assets.background":{"type":"asset"},"direct.assets.hint":{"type":"asset"},"direct.row.fontSize":{"type":"integer","min":8,"max":32},"direct.row.focusFontSize":{"type":"integer","min":8,"max":32},"direct.row.color":{"type":"integer","min":0,"max":255},"direct.row.shadowColor":{"type":"integer","min":0,"max":255},"direct.row.focusColor":{"type":"integer","min":0,"max":255},"direct.driveAuxList.x":{"type":"integer","min":0,"max":720},"direct.driveAuxList.y":{"type":"integer","min":0,"max":480},"direct.driveAuxList.width":{"type":"integer","min":0,"max":720},"direct.driveAuxList.height":{"type":"integer","min":0,"max":480},"direct.info.x":{"type":"integer","min":0,"max":720},"direct.info.y":{"type":"integer","min":0,"max":480},"direct.info.width":{"type":"integer","min":0,"max":720},"direct.info.height":{"type":"integer","min":0,"max":480},"direct.info.fontSize":{"type":"integer","min":8,"max":32},"direct.info.color":{"type":"integer","min":0,"max":255},"direct.info.shadowColor":{"type":"integer","min":0,"max":255},"viewfinder.top.wbTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.counterTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.colorIndex":{"type":"integer","min":0,"max":255},"viewfinder.top.counterColorIndex":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxSecondY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.guideY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxAnchorOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxSecondOffset":{"type":"integer","min":0,"max":255},"menu.row.normalColor":{"type":"integer","min":0,"max":255},"menu.row.normalSecondaryColor":{"type":"integer","min":0,"max":255},"menu.row.focusColor":{"type":"integer","min":0,"max":255},"menu.row.focusSecondaryColor":{"type":"integer","min":0,"max":255}};
++const SPEC:Record<string,{type:string;min?:number;max?:number;length?:number}>={"schemaVersion":{"type":"integer","min":1,"max":1},"canvas.width":{"type":"integer","min":720,"max":720},"canvas.height":{"type":"integer","min":480,"max":480},"icons.alphaBytes.a75":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a50":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a32":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a18":{"type":"integer","min":0,"max":255},"icons.darkRGB":{"type":"array","length":3},"icons.darkRGB.0":{"type":"integer","min":0,"max":255},"icons.darkRGB.1":{"type":"integer","min":0,"max":255},"icons.darkRGB.2":{"type":"integer","min":0,"max":255},"icons.neutralTolerance":{"type":"integer","min":0,"max":255},"palette.colors":{"type":"array","length":17},"palette.colors.0":{"type":"color"},"palette.colors.1":{"type":"color"},"palette.colors.2":{"type":"color"},"palette.colors.3":{"type":"color"},"palette.colors.4":{"type":"color"},"palette.colors.5":{"type":"color"},"palette.colors.6":{"type":"color"},"palette.colors.7":{"type":"color"},"palette.colors.8":{"type":"color"},"palette.colors.9":{"type":"color"},"palette.colors.10":{"type":"color"},"palette.colors.11":{"type":"color"},"palette.colors.12":{"type":"color"},"palette.colors.13":{"type":"color"},"palette.colors.14":{"type":"color"},"palette.colors.15":{"type":"color"},"palette.colors.16":{"type":"color"},"palette.aaDarkBackground":{"type":"array","length":3},"palette.aaDarkBackground.0":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.1":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.2":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground":{"type":"array","length":3},"palette.aaWhiteBackground.0":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.1":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.2":{"type":"integer","min":0,"max":255},"assets.menu-bg":{"type":"asset"},"assets.menu-focus-row-inrow":{"type":"asset"},"assets.menu-focus-row-glass":{"type":"asset"},"assets.select-focus-row-inrow":{"type":"asset"},"assets.select-focus-row-glass":{"type":"asset"},"assets.select-message-panel":{"type":"asset"},"assets.menu-focus-outer-glow":{"type":"asset"},"assets.select-focus-outer-glow":{"type":"asset"},"assets.level-arc":{"type":"asset"},"assets.level-arc-level":{"type":"asset"},"assets.level-dot":{"type":"asset"},"assets.level-dot-level":{"type":"asset"},"assets.vf-capsule-left":{"type":"asset"},"assets.vf-capsule-mid":{"type":"asset"},"assets.vf-capsule-right":{"type":"asset"},"assets.vf-mode-circle":{"type":"asset"},"assets.select-current-dot":{"type":"asset"},"assets.wheel-current-dot-dark":{"type":"asset"},"assets.page-focus":{"type":"asset"},"assets.page-current":{"type":"asset"},"assets.page-normal":{"type":"asset"},"assets.switch-off":{"type":"asset"},"assets.switch-on":{"type":"asset"},"assets.menu-trailing-chevron":{"type":"asset"},"wheel.list.right":{"type":"integer","min":0,"max":720},"wheel.list.y":{"type":"integer","min":0,"max":480},"wheel.list.height":{"type":"integer","min":0,"max":480},"wheel.list.extraWidth":{"type":"integer","min":0,"max":255},"wheel.list.minWidth":{"type":"integer","min":0,"max":255},"wheel.list.maxWidth":{"type":"integer","min":0,"max":300},"wheel.list.measurePadding":{"type":"integer","min":0,"max":255},"wheel.row.selectedY":{"type":"integer","min":0,"max":480},"wheel.row.selectedHeight":{"type":"integer","min":0,"max":255},"wheel.row.height":{"type":"integer","min":0,"max":480},"wheel.row.gap":{"type":"integer","min":0,"max":255},"wheel.row.contentLeft":{"type":"integer","min":0,"max":255},"wheel.row.contentRight":{"type":"integer","min":0,"max":255},"wheel.row.maxContentHeight":{"type":"integer","min":0,"max":255},"wheel.row.markerRight":{"type":"integer","min":0,"max":255},"wheel.row.markerWidth":{"type":"integer","min":0,"max":255},"wheel.row.markerHeight":{"type":"integer","min":0,"max":255},"wheel.font.selected":{"type":"integer","min":8,"max":32},"wheel.font.normal":{"type":"integer","min":8,"max":32},"wheel.font.header":{"type":"integer","min":8,"max":32},"wheel.font.hint":{"type":"integer","min":8,"max":32},"wheel.font.page":{"type":"integer","min":8,"max":32},"wheel.header.y":{"type":"integer","min":0,"max":480},"wheel.header.height":{"type":"integer","min":0,"max":480},"wheel.header.reserveRight":{"type":"integer","min":0,"max":255},"wheel.header.minWidth":{"type":"integer","min":0,"max":255},"wheel.page.x":{"type":"integer","min":0,"max":720},"wheel.page.y":{"type":"integer","min":0,"max":480},"wheel.page.width":{"type":"integer","min":0,"max":720},"wheel.page.height":{"type":"integer","min":0,"max":480},"wheel.hints.right":{"type":"integer","min":0,"max":720},"wheel.hints.y":{"type":"integer","min":0,"max":480},"wheel.hints.height":{"type":"integer","min":0,"max":480},"wheel.hints.paddingX":{"type":"integer","min":0,"max":255},"wheel.hints.gap":{"type":"integer","min":0,"max":255},"wheel.hints.minLeft":{"type":"integer","min":0,"max":255},"wheel.hints.maxContentWidth":{"type":"integer","min":0,"max":580},"wheel.top.right":{"type":"integer","min":0,"max":720},"wheel.top.y":{"type":"integer","min":0,"max":480},"wheel.top.height":{"type":"integer","min":0,"max":480},"wheel.top.cellPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.minCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.maxCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.gap":{"type":"integer","min":0,"max":255},"wheel.top.outerPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.groupPaddingY":{"type":"integer","min":0,"max":255},"wheel.scroll.x":{"type":"integer","min":0,"max":720},"wheel.scroll.y":{"type":"integer","min":0,"max":480},"wheel.scroll.minHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.topHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.endHeights":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.name":{"type":"asset"},"wheel.pieces.focus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.name":{"type":"asset"},"wheel.pieces.focusGlow.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.radius":{"type":"integer","min":0,"max":320},"wheel.pieces.focusGlow.peakAlpha":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.logicalHeight":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.name":{"type":"asset"},"wheel.pieces.topGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.name":{"type":"asset"},"wheel.pieces.tabFocus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.name":{"type":"asset"},"wheel.pieces.hintGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.assets.adjBackground":{"type":"asset"},"wheel.assets.icBackground":{"type":"asset"},"wheel.assets.okKey":{"type":"asset"},"wheel.assets.scrollPrefix":{"type":"asset"},"wheel.assets.checkPrefix":{"type":"asset"},"wheel.background.x":{"type":"integer","min":0,"max":720},"wheel.background.adjY":{"type":"integer","min":0,"max":255},"wheel.background.icY":{"type":"integer","min":0,"max":255},"menu.title.xList":{"type":"integer","min":0,"max":720},"menu.title.xCategory":{"type":"integer","min":0,"max":720},"menu.title.y":{"type":"integer","min":0,"max":480},"menu.title.width":{"type":"integer","min":0,"max":720},"menu.title.height":{"type":"integer","min":0,"max":480},"menu.title.fontSize":{"type":"integer","min":8,"max":32},"menu.title.colorIndex":{"type":"integer","min":0,"max":255},"menu.title.outlineIndex":{"type":"integer","min":0,"max":255},"menu.sectionLabel.visible":{"type":"boolean"},"menu.sectionLabel.x":{"type":"integer","min":0,"max":720},"menu.sectionLabel.y":{"type":"integer","min":0,"max":480},"menu.sectionLabel.width":{"type":"integer","min":0,"max":720},"menu.sectionLabel.height":{"type":"integer","min":0,"max":480},"menu.glow.radius":{"type":"integer","min":0,"max":320},"menu.glow.peakAlpha":{"type":"integer","min":0,"max":255},"menu.glow.offsetX":{"type":"integer","min":0,"max":255},"menu.glow.offsetY":{"type":"integer","min":0,"max":255},"menu.glow.menuFrame":{"type":"array","length":2},"menu.glow.menuFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.menuFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape":{"type":"array","length":5},"menu.glow.menuShape.0":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.2":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.3":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.4":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame":{"type":"array","length":2},"menu.glow.selectFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape":{"type":"array","length":5},"menu.glow.selectShape.0":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.2":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.3":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.4":{"type":"integer","min":0,"max":768},"menu.glassInset":{"type":"integer","min":0,"max":255},"playback.top.fontSize":{"type":"integer","min":8,"max":24},"playback.top.color":{"type":"color"},"playback.top.marginX":{"type":"integer","min":0,"max":255},"playback.top.centerY":{"type":"integer","min":0,"max":480},"playback.top.gap":{"type":"integer","min":0,"max":255},"playback.top.minGap":{"type":"integer","min":0,"max":255},"playback.top.shadow":{"type":"array","length":2},"playback.top.shadow.0.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.color":{"type":"color"},"playback.top.shadow.1.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.color":{"type":"color"},"playback.bottom.fontSize":{"type":"integer","min":8,"max":32},"playback.bottom.color":{"type":"color"},"playback.bottom.gap":{"type":"integer","min":0,"max":255},"playback.bottom.isoGap":{"type":"integer","min":0,"max":255},"playback.bottom.marginBottom":{"type":"integer","min":0,"max":255},"viewfinder.top.fontSize":{"type":"integer","min":8,"max":32},"viewfinder.top.marginX":{"type":"integer","min":0,"max":255},"viewfinder.top.right":{"type":"integer","min":0,"max":720},"viewfinder.top.rowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.secondRowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.gap":{"type":"integer","min":0,"max":255},"viewfinder.top.minGap":{"type":"integer","min":0,"max":255},"viewfinder.top.usableWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.secondaryWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.itemOffsets":{"type":"array","length":18},"viewfinder.top.itemOffsets.0.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.0.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.y":{"type":"integer","min":-12,"max":12},"viewfinder.bottom.paddingX":{"type":"integer","min":0,"max":255},"viewfinder.bottom.extraWidth":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.innerGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupY":{"type":"integer","min":0,"max":419},"viewfinder.bottom.backdropY":{"type":"integer","min":0,"max":416},"viewfinder.bottom.modeCircleY":{"type":"integer","min":0,"max":422},"viewfinder.bottom.partCenterY":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupHeight":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMax":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMin":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontStep":{"type":"integer","min":0,"max":255},"viewfinder.bottom.textMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.level.radius":{"type":"integer","min":0,"max":320},"viewfinder.level.centerX":{"type":"integer","min":0,"max":720},"viewfinder.level.centerY":{"type":"integer","min":0,"max":480},"viewfinder.level.maximumAngle":{"type":"integer","min":15,"max":15},"viewfinder.level.assetX":{"type":"integer","min":0,"max":280},"viewfinder.level.assetY":{"type":"integer","min":0,"max":480},"viewfinder.level.nativeGap":{"type":"integer","min":0,"max":40},"direct.title.x":{"type":"integer","min":0,"max":720},"direct.title.y":{"type":"integer","min":0,"max":480},"direct.title.width":{"type":"integer","min":0,"max":720},"direct.title.height":{"type":"integer","min":0,"max":480},"direct.title.fontSize":{"type":"integer","min":8,"max":32},"direct.title.color":{"type":"integer","min":0,"max":255},"direct.title.shadowColor":{"type":"integer","min":0,"max":255},"direct.subtitle.x":{"type":"integer","min":0,"max":720},"direct.subtitle.y":{"type":"integer","min":0,"max":480},"direct.subtitle.width":{"type":"integer","min":0,"max":720},"direct.subtitle.height":{"type":"integer","min":0,"max":480},"direct.subtitle.fontSize":{"type":"integer","min":8,"max":32},"direct.subtitle.color":{"type":"integer","min":0,"max":255},"direct.subtitle.shadowColor":{"type":"integer","min":0,"max":255},"direct.hints.y":{"type":"integer","min":0,"max":480},"direct.hints.right":{"type":"integer","min":0,"max":720},"direct.hints.gap":{"type":"integer","min":0,"max":255},"direct.hints.height":{"type":"integer","min":0,"max":480},"direct.hints.padding":{"type":"integer","min":0,"max":255},"direct.focus.insetX":{"type":"integer","min":0,"max":255},"direct.focus.offsetY":{"type":"integer","min":0,"max":255},"direct.nativeList.x":{"type":"integer","min":0,"max":720},"direct.nativeList.y":{"type":"integer","min":0,"max":480},"direct.nativeList.width":{"type":"integer","min":0,"max":720},"direct.nativeList.height":{"type":"integer","min":0,"max":480},"direct.background.x":{"type":"integer","min":0,"max":720},"direct.background.y":{"type":"integer","min":0,"max":480},"direct.assets.background":{"type":"asset"},"direct.assets.hint":{"type":"asset"},"direct.row.fontSize":{"type":"integer","min":8,"max":32},"direct.row.focusFontSize":{"type":"integer","min":8,"max":32},"direct.row.color":{"type":"integer","min":0,"max":255},"direct.row.shadowColor":{"type":"integer","min":0,"max":255},"direct.row.focusColor":{"type":"integer","min":0,"max":255},"direct.driveAuxList.x":{"type":"integer","min":0,"max":720},"direct.driveAuxList.y":{"type":"integer","min":0,"max":480},"direct.driveAuxList.width":{"type":"integer","min":0,"max":720},"direct.driveAuxList.height":{"type":"integer","min":0,"max":480},"direct.info.x":{"type":"integer","min":0,"max":720},"direct.info.y":{"type":"integer","min":0,"max":480},"direct.info.width":{"type":"integer","min":0,"max":720},"direct.info.height":{"type":"integer","min":0,"max":480},"direct.info.fontSize":{"type":"integer","min":8,"max":32},"direct.info.color":{"type":"integer","min":0,"max":255},"direct.info.shadowColor":{"type":"integer","min":0,"max":255},"viewfinder.top.wbTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.counterTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.colorIndex":{"type":"integer","min":0,"max":255},"viewfinder.top.counterColorIndex":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxSecondY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.guideY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxAnchorOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxSecondOffset":{"type":"integer","min":0,"max":255},"menu.row.normalColor":{"type":"integer","min":0,"max":255},"menu.row.normalSecondaryColor":{"type":"integer","min":0,"max":255},"menu.row.focusColor":{"type":"integer","min":0,"max":255},"menu.row.focusSecondaryColor":{"type":"integer","min":0,"max":255}};
 +export function validateUiDesign(input:unknown):typeof raw{
 + const values=new Map<string,unknown>();
 + const visit=(v:unknown,p:string)=>{if(Array.isArray(v)){values.set(p,v);v.forEach((x,i)=>visit(x,`${p}.${i}`));}else if(v&&typeof v==='object'){for(const[k,x]of Object.entries(v))visit(x,p?`${p}.${k}`:k);}else values.set(p,v);};visit(input,'');
@@ -11692,7 +11835,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,142 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
@@ -11700,6 +11843,8 @@ new file mode 100644
 + */
 +import type {Patch} from '../build';
 +import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
++import {isBadgeImage,neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
++import {CAPTIONED,ICON_CANVAS_H} from './captions';
 +import {createSkinCatalog,type SkinCatalogReport} from './resources';
 +import {installUiSkinRuntime} from './runtime';
 +import {installUiSkinLiveView} from './liveview';
@@ -11725,16 +11870,28 @@ new file mode 100644
 +/** The images the last install registered (name -> resource number and size). */
 +export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
 +/**
++ * ratios: the added ratios' icon numbers and labels (Modern theme).
 + * handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images.
 + * appleLive: interface theme iOS Style, the live view in the style of the iPhone camera app (apple-live.ts, apple-panels.ts): its
 + * images (apple-data*.ts) are registered after all of the theme's, and its code installed after the theme's, so that a build
 + * without it is the Modern theme's byte for byte.
 + */
-+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
++export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;ratios?:readonly {icon:number;label:string}[];appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
 + const c=createSkinCatalog(patch,iconbin);
 + // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
 + const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
-+ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
++ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
++  const plain=options.appleLive?null:neutralMenuImage(a.n);
++  if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
++  // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
++  // a pictogram's is dropped, its name is drawn as text in every language (captions.ts).
++  // Its rows below the ink were cut off; with them it is centred as the pictogram alone is.
++  if(isBadgeImage(a.n)){
++   const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
++   c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
++  }
++  return c.register(a.n,id,plain.width,plain.height,plain.pixels,'caption-free '+a.n,plain.ink,replace,mirror);
++ };
 + // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
 + // installed before it may own numbers there (battery percent: 1100..1111): the block then starts after them, at the first
 + // number from which the whole block is free.
@@ -11791,9 +11948,14 @@ new file mode 100644
 + // iOS Style keeps the camera's MENU: its icons draw the camera's own pictures (their numbers here, the code at the end), and
 + // the theme's menu code is not called (runtime.ts)
 + const stockIcons=apple?prepareStockMenu(patch,c,before):null;
++ // The added ratios' icons in the states of the camera's own ratios (transparent, dark on the white bar, the wheel's steps).
++ for(const {icon,label} of options.ratios??[]){
++  if(!patch.word(c.catalogAddress+icon*4))throw new Error('theme: missing ratio icon '+icon);
++  for(const a of modernRatioImages(icon,label)){const own=a.name===`icon-${icon}-light`;c.register(a.name,own?icon:c.allocate(),a.width,a.height,a.pixels,'ratio '+a.name,a.ink,own,false);}
++ }
 + const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
 + if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
-+ installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple});
++ installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple,captions:!apple});
 +installUiSkinPlayback(patch,done.options);
 + // iOS Style: the drawing primitives first (the live view and the side panels call them), then the live view, then the panels
 + const blit=apple?installAppleBlit(patch,done.assets):null;
@@ -11874,7 +12036,7 @@ new file mode 100644
 +    report.regions.push({ name, address: at - 8, length: 0x108, purpose: 'Instance vtable; native RTTI and negative slots retained' });
 +    return at;
 +  };
-+  const top=installUiSkinTop(patch,assets,options),bottom=installUiSkinBottom(patch,assets,{...options,yellowPalette:248,inkTableAddress:top.symbols.top_ink_table});
++  const top=installUiSkinTop(patch,assets,options),bottom=installUiSkinBottom(patch,assets,{...options,yellowPalette:248,inkTableAddress:top.symbols.top_ink_table,placeLevel:!live.apple});
 +  Object.assign(report.symbols,top.symbols,bottom.symbols);
 +  report.regions.push(...top.regions,...bottom.regions);
 +  report.fallbacks.push(...top.fallbacks,...bottom.fallbacks);
@@ -12401,7 +12563,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/runtime.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/runtime.ts
-@@ -0,0 +1,435 @@
+@@ -0,0 +1,445 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Instance-scoped GR IV 1.20 skin. Pixels are registered verbatim by install.ts. */
 +import {UI_SKIN_DESIGN as D,rgbaWord,designAsset} from './design';
@@ -12413,6 +12575,7 @@ new file mode 100644
 +import {installUiSkinDirect} from './direct';
 +import { installUiSkinWheel } from './wheel';
 +import type {UiSkinWheelOptions} from './wheel';
++import {captionedAssets,installRowsForLanguage} from './captions';
 +import {adr,adrHex,byRelease} from '../../target';
 +/** The two factory instructions the palette hooks displace and replay: their immediates are table addresses that moved in
 + * 1.21 (factory palette 0x540781ec -> 0x540799dc, its first 52 words equal; factory glyph ramp 0x53de3aa4 -> 0x53de513c). */
@@ -12477,8 +12640,9 @@ new file mode 100644
 + * (the code is emitted all the same and only its call sites left as the camera's, so that the rest of the build is byte for byte as without;
 + * stockmenu.ts then calls the SelectMenu / SubMenu bindings for the pages opened away from the MENU: Fn, ADJ, the live view).
 + * Everything else (the direct pages, the wheels, ADJ, Image Control, playback) is the theme's, as without it. */
-+export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean}={}): UiSkinRuntimeReport {
-+  const stockMenu=!!scope.stockMenu;
++export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean;captions?:boolean}={}): UiSkinRuntimeReport {
++  // captions: the icons follow the camera's language and their names are drawn as text (captions.ts); off for iOS Style, whose code stays as it was.
++  const stockMenu=!!scope.stockMenu,withCaptions=scope.captions??true;
 +  const report: UiSkinRuntimeReport = { hooks: [], symbols: {}, fallbacks: [
 +    'White focus outer glow uses the native root clip; surface edges still clip.',
 +    'X3: retain native title; additional subtitle omitted',
@@ -12518,15 +12682,20 @@ new file mode 100644
 +  const adjCell = clone('adj_cell_vtable',adr(0x53ecec40)), pageIcon = clone('page_icon_vtable',adr(0x53ecec40)), messageIcon = clone('select_message_icon_vtable',adr(0x53ecec40));
 +
 +  // Exact native-ID pairs. Light IDs may alias their original catalog slot.
-+  const variants=Object.entries(assets).flatMap(([name,a])=>{
++  const variantRows=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{
 +    const m=/^icon-(\d+)-dark$/.exec(name);if(!m)return[];const old=Number(m[1]);
 +    const light=assets[`icon-${old}-menu-light`]??assets[`icon-${old}-light`];
 +    return light?[[old,light.id,a.id]]:[];
 +  }).sort((a,b)=>a[0]-b[0]);
-+  const variantTable=patch.append(u32le([...variants.flat(),0,0,0]),4);
++  // The captioned icons' rows first, then every row caption-free: a lookup starts by the camera's language (captions.ts).
++  const captioned=captionedAssets(assets),language=withCaptions?installRowsForLanguage(patch,emit):null;
++  const rowsFrom=(cn:number,all:number)=>language?`push {ip,lr}; ${addr('r2',cn)}; ${addr('r3',all)}; bl #${language.rowsForLanguage}; pop {ip,lr}`:addr('r2',all);
++  const variants=variantRows(assets),variantsCn=variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0]));
++  const variantTableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),0,0,0]),4),variantTable=variantTableCn+12*variantsCn.length;
 +  report.symbols.icon_variant_table=variantTable;report.symbols.icon_variant_count=variants.length;
++  report.symbols.icon_variant_cn_table=variantTableCn;report.symbols.icon_variant_cn_count=variantsCn.length;
 +  const variantLookup=emit('icon_variant_lookup',`
-+    ${addr('r2',variantTable)}
++    ${rowsFrom(variantTableCn,variantTable)}
 +    loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#12; b loop
 +    found: cmp r1,#0; ldreq r0,[r2,#4]; ldrne r0,[r2,#8]; bx lr
 +  `);
@@ -12541,10 +12710,13 @@ new file mode 100644
 +  patch.setWord(darkIcon+0x4c,valueIconDraw('dark_value_icon_draw',true),'uiSkin: exact white-focus icon instance uses dark variant');
 +  // Value-column variants (icon-N-value: white 60 %, 21 px high; icon-N-value-dark: ink 65 % on the white focus block); an icon without
 +  // them keeps the menu-light / dark pair (variant table above).
-+  const valueRows=Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-value$/.exec(name);if(!m)return[];const d=assets[`icon-${m[1]}-value-dark`];return d?[[Number(m[1]),a.id,d.id]]:[];}).sort((a,b)=>a[0]-b[0]);
-+  const valueTable=patch.append(u32le([...valueRows.flat(),0,0,0]),4);report.symbols.value_icon_table=valueTable;report.symbols.value_icon_count=valueRows.length;
++  const valueRowsOf=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-value$/.exec(name);if(!m)return[];const d=assets[`icon-${m[1]}-value-dark`];return d?[[Number(m[1]),a.id,d.id]]:[];}).sort((a,b)=>a[0]-b[0]);
++  const valueRows=valueRowsOf(assets),valueRowsCn=valueRowsOf(captioned.assets).filter(r=>captioned.icons.has(r[0]));
++  const valueTableCn=patch.append(u32le([...valueRowsCn.flat(),...valueRows.flat(),0,0,0]),4),valueTable=valueTableCn+12*valueRowsCn.length;
++  report.symbols.value_icon_table=valueTable;report.symbols.value_icon_count=valueRows.length;
++  report.symbols.value_icon_cn_table=valueTableCn;report.symbols.value_icon_cn_count=valueRowsCn.length;
 +  const valueLookup=emit('value_icon_lookup',`
-+    ${addr('r2',valueTable)}
++    ${rowsFrom(valueTableCn,valueTable)}
 +    loop: ldr r3,[r2]; cmp r3,#0; beq fallback; cmp r3,r0; beq found; add r2,r2,#12; b loop
 +    found: cmp r1,#0; ldreq r0,[r2,#4]; ldrne r0,[r2,#8]; bx lr
 +    fallback: b #${variantLookup}
@@ -12818,7 +12990,7 @@ new file mode 100644
 +  `);
 +  hook(adr(0x53594e08),sep,branchWord(adr(0x53594e08),adr(0x5323e1c0),14,true),'native row separator extents, scoped color');
 +
-+  const wheel05=installUiSkinWheel(patch,assets,options);
++  const wheel05=installUiSkinWheel(patch,assets,{...options,...(language??{})});
 +  report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
 +  const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
 +  // install=false (stockMenu): the code is still emitted, so that every other address of the build stays as without stockMenu.
@@ -13362,7 +13534,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/wheel.ts b/core/src/fw/gr4v120/as
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/wheel.ts
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,116 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Native list records, controller callbacks and hit testing retained; geometry is private to three controllers. */
 +import {UI_SKIN_DESIGN as D} from './design';
@@ -13370,9 +13542,10 @@ new file mode 100644
 +import {Patch,expectWord,u32le} from '../build';
 +import {assembleWords,branchWord} from '../arm';
 +import {installUiSkinPrivateFrame} from './privateframe';
++import {CAPTION_LIST_WIDTH,CAPTION_X,captionedAssets,installCaptions} from './captions';
 +import type {SkinAsset,UiSkinRuntimeReport} from './runtime';
 +import {adr,adrHex} from '../../target';
-+export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number}
++export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number;rowsForLanguage?:number;textRow?:number}
 +export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,options:UiSkinWheelOptions={}) {
 + const report:UiSkinRuntimeReport={hooks:[],symbols:{},fallbacks:[]};
 + const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
@@ -13401,10 +13574,14 @@ new file mode 100644
 + const noDraw=emit('no_draw',`b #${adrHex(0x535ab380)}`);for(const v of[noIcon,noLine,noString,noAscii])patch.setWord(v+0x4c,noDraw,'uiSkin private omitted duplicate/backing');
 + const scope=()=>lists.map(v=>`${addr('ip',v)}; cmp r2,ip; beq scoped`).join(';');
 + // Table covers arbitrary registered native IDs and alpha resources; no assumptions about catalog assignment.
-+ const variants=Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-light$/.exec(name);if(!m)return[];const n=+m[1],dark=assets[`icon-${n}-dark`],light=assets[`icon-${n}-menu-light`]??a;const alpha=[75,50,32,18].map(v=>assets[`icon-${n}-light-a${v}`]??light),family=[a,dark??a,light,...alpha];if(topNativeIDs.has(n)&&family.some(v=>v.width>180||v.height>80))throw Error('uiSkin wheel ADJ top icon-'+n+' exceeds source-over limit180x80');return[[n,light.id,dark?.id??a.id,...alpha.map(v=>v.id),Math.max(...family.map(v=>v.width)),Math.max(...family.map(v=>v.height))]];}).sort((a,b)=>a[0]-b[0]);
-+ const table=patch.append(u32le([...variants.flat(),...Array(9).fill(0)]),4);report.symbols.wheel05_variant_table=table;report.symbols.wheel05_variant_count=variants.length;
-+ const lookup=emit('variant_lookup',`${addr('r2',table)}; loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#36; b loop; found: add r2,r2,#4; ldr r0,[r2,r1,lsl #2]; bx lr`);
-+ const metric=emit('icon_width',`${addr('r2',table)}; loop: ldr r3,[r2]; cmp r3,#0; moveq r0,#40; bxeq lr; cmp r3,r0; ldreq r0,[r2,#28]; bxeq lr; add r2,r2,#36; b loop`);
++ const variantRows=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-light$/.exec(name);if(!m)return[];const n=+m[1],dark=assets[`icon-${n}-dark`],light=assets[`icon-${n}-menu-light`]??a;const alpha=[75,50,32,18].map(v=>assets[`icon-${n}-light-a${v}`]??light),family=[a,dark??a,light,...alpha];if(topNativeIDs.has(n)&&family.some(v=>v.width>180||v.height>80))throw Error('uiSkin wheel ADJ top icon-'+n+' exceeds source-over limit180x80');return[[n,light.id,dark?.id??a.id,...alpha.map(v=>v.id),Math.max(...family.map(v=>v.width)),Math.max(...family.map(v=>v.height))]];}).sort((a,b)=>a[0]-b[0]);
++ const captioned=captionedAssets(assets),variants=variantRows(assets),variantsCn=options.rowsForLanguage?variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0])):[];
++ // The captioned icons' rows first, then every row caption-free; r2 = where a lookup starts by the camera's language (captions.ts).
++ const tableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),...Array(9).fill(0)]),4),table=tableCn+36*variantsCn.length;
++ const rows=options.rowsForLanguage?`push {ip,lr}; ${addr('r2',tableCn)}; ${addr('r3',table)}; bl #${options.rowsForLanguage}; pop {ip,lr}`:addr('r2',table);
++ report.symbols.wheel05_variant_cn_table=tableCn;report.symbols.wheel05_variant_cn_count=variantsCn.length;report.symbols.wheel05_variant_table=table;report.symbols.wheel05_variant_count=variants.length;
++ const lookup=emit('variant_lookup',`${rows}; loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#36; b loop; found: add r2,r2,#4; ldr r0,[r2,r1,lsl #2]; bx lr`);
++ const metric=emit('icon_width',`${rows}; loop: ldr r3,[r2]; cmp r3,#0; moveq r0,#40; bxeq lr; cmp r3,r0; ldreq r0,[r2,#28]; bxeq lr; add r2,r2,#36; b loop`);
 + const state=emit('row_state',`ldr r2,[r0]; ${rowVts.map((v,i)=>`${addr('ip',v)}; cmp r2,ip; moveq r0,#${i}; bxeq lr`).join(';')}; mov r0,#1; bx lr`);
 + const draw=emit('draw_asset',`push {r4,r5,r6,r7,r8,lr}; sub sp,sp,#48; mov r4,r0; mov r5,r1; mov r6,r2; mov r7,r3; ldr r8,[sp,#72]; str r4,[sp]; str r5,[sp,#4]; str r6,[sp,#8]; ldr r0,[r7,#4]; str r0,[sp,#12]; add r0,r5,r0; ldr r1,[r7,#8]; str r1,[sp,#16]; add r1,r6,r1; ldr r2,[r8]; cmp r5,r2; movlt r5,r2; str r5,[sp,#20]; ldr r2,[r8,#4]; cmp r6,r2; movlt r6,r2; str r6,[sp,#24]; ldr r2,[r8]; ldr r3,[r8,#8]; add r2,r2,r3; cmp r0,r2; movgt r0,r2; ldr r2,[r8,#4]; ldr r3,[r8,#12]; add r2,r2,r3; cmp r1,r2; movgt r1,r2; sub r0,r0,r5; sub r1,r1,r6; cmp r0,#0; ble end; cmp r1,#0; ble end; str r0,[sp,#28]; str r1,[sp,#32]; ldr r0,[r7]; str r0,[sp,#36]; mov r0,#0; str r0,[sp,#40]; bl #${adrHex(0x5323d7f0)}; bl #${adrHex(0x5323da14)}; mov r1,sp; bl #${adrHex(0x53240038)}; end: add sp,sp,#48; pop {r4,r5,r6,r7,r8,pc}`);
 + // Native RGBA bitmap writer replaces pixels rather than composing them. These two helpers
@@ -13428,14 +13605,18 @@ new file mode 100644
 + // Font setter has one exact class-specific entry and preserves native localized strings. the emphasis
 + // byte (StringView +0xF0, AsciiView +0xEC) is always 0; set for the ink 241 it made the camera draw hollow, speckled letters.
 + const text=emit('text',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,r2; cmp r3,#0; bne ascii; mov r1,#1; mov r2,r5; mov r3,r5; bl #${adrHex(0x53595ca0)}; mov r0,#0; strb r0,[r4,#0xf0]; strb r6,[r4,#0xee]; mov r0,#1; strb r0,[r4,#0xf2]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xef]; mov r0,r4; bl #${adrHex(0x5359649c)}; pop {r4,r5,r6,pc}; ascii: mov r1,r5; mov r2,r5; bl #${adrHex(0x53590458)}; mov r0,#0; strb r0,[r4,#0xec]; strb r6,[r4,#0xea]; mov r0,#1; strb r0,[r4,#0xf5]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xeb]; mov r0,r4; bl #${adrHex(0x53590be0)}; pop {r4,r5,r6,pc}`);
-+ const iconDraw=emit('icon_draw',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; cmp r0,#0; moveq r1,#1; addne r1,r0,#1; mov r0,r5; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,r7,ip,pc}`);patch.setWord(iconVt+0x4c,iconDraw,'uiSkin exact wheel icon shade');
++ // The item's name beside the icon, in the camera's language.
++ const captions=options.textRow?installCaptions(patch,emit,options.textRow,text):null;
++ if(captions){report.symbols.wheel05_caption_table=captions.table;report.symbols.wheel05_caption_count=captions.count;}
++ const iconDraw=emit('icon_draw',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; ${captions?'mov r7,r0; ':''}cmp r0,#0; moveq r1,#1; addne r1,r0,#1; mov r0,r5; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; ${captions?`mov r0,r4; mov r1,r6; mov r2,r7; bl #${captions.draw}; `:''}pop {r4,r5,r6,r7,ip,pc}`);patch.setWord(iconVt+0x4c,iconDraw,'uiSkin exact wheel icon shade');
 + const checkTable=patch.append(u32le(checks),4);
 + const markDraw=emit('mark_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; ${addr('r2',checkTable)}; ldr r2,[r2,r0,lsl #2]; strh r2,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}`);patch.setWord(markVt+0x4c,markDraw,'uiSkin private wheel check');
 + // Measure each native item in place; selected text uses22, others20. Includes real new bitmap width.
-+ const measure=emit('measure_row',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r7,r1; cmp r7,#0; moveq r5,#${style.font.selected}; movne r5,#${style.font.normal}; moveq r6,#241; addne r6,r7,#231; ldr r0,[r4,#0xf0]; cmp r0,#0; beq string; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq string; ${addr('r2',iconVt)}; str r2,[r0]; ldrh r0,[r0,#0xea]; bl #${metric}; b end; string: ldr r0,[r4,#0xf4]; cmp r0,#0; beq ascii; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq ascii; mov r1,r5; mov r2,r6; mov r3,#0; bl #${text}; b end; ascii: ldr r0,[r4,#0xf8]; cmp r0,#0; moveq r0,#0; beq end; ldrb r2,[r0,#0x9e]; cmp r2,#0; moveq r0,#0; beq end; mov r1,r5; mov r2,r6; mov r3,#1; bl #${text}; end: pop {r4,r5,r6,r7,ip,pc}`);
++ // r1: the width includes a text caption, for which the list may be wider (CAPTION_LIST_WIDTH).
++ const measure=emit('measure_row',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r7,r1; cmp r7,#0; moveq r5,#${style.font.selected}; movne r5,#${style.font.normal}; moveq r6,#241; addne r6,r7,#231; ldr r0,[r4,#0xf0]; cmp r0,#0; beq string; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq string; ${addr('r2',iconVt)}; str r2,[r0]; ldrh r0,[r0,#0xea]; ${captions?`mov r5,r0; bl #${metric}; mov r6,r0; mov r0,r5; bl #${captions.width}; cmp r0,#0; moveq r0,r6; moveq r1,#0; addne r0,r0,#${CAPTION_X}; movne r1,#1; pop {r4,r5,r6,r7,ip,pc}`:`bl #${metric}; b end`}; string: ldr r0,[r4,#0xf4]; cmp r0,#0; beq ascii; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq ascii; mov r1,r5; mov r2,r6; mov r3,#0; bl #${text}; b end; ascii: ldr r0,[r4,#0xf8]; cmp r0,#0; moveq r0,#0; beq end; ldrb r2,[r0,#0x9e]; cmp r2,#0; moveq r0,#0; beq end; mov r1,r5; mov r2,r6; mov r3,#1; bl #${text}; end: ${captions?'mov r1,#0; ':''}pop {r4,r5,r6,r7,ip,pc}`);
 + const rowTable=patch.append(u32le(rowVts),4);
 + // Native pitch remains60 for the original scroll engine. Actual row bounds define both paint and hit regions.
-+ const listPre=emit('list_pre',`push {r4,r5,r6,r7,r8,r9,r10,r11,ip,lr}; sub sp,sp,#8; mov r4,r0; ldrb r0,[r4,#0x9e]; cmp r0,#0; beq end; ldr r5,[r4,#0xf4]; ldr r6,[r4,#0xf8]; add r0,r4,#0x100; ldrh r7,[r0,#0x10]; mov r0,#60; mul r1,r7,r0; sub r1,r1,#${Math.floor((style.list.height-60)/2)}; cmp r1,#0; movlt r1,#0; ldrb r2,[r4,#0x108]; mul r2,r2,r0; movw r3,#${style.list.height}; sub r2,r2,r3; cmp r2,#0; movlt r2,#0; cmp r1,r2; movgt r1,r2; str r1,[r4,#0x114]; str r1,[r4,#0x11c]; mov r0,#0; b offset_done; dragging: ldr r0,[r4,#0x114]; sub r0,r0,r1; cmp r0,#0; movge r8,#1; movlt r8,#0; rsblt r0,r0,#0; movw r1,#${style.row.height}; mul r0,r0,r1; mov r1,#60; bl #${adrHex(0x53154a70)}; cmp r8,#1; rsbeq r0,r0,#0; offset_done: str r0,[sp]; mov r8,#0; movw r9,#${style.list.minWidth}; measure_loop: cmp r5,r6; bhs measured; ldr r0,[r5]; ldr r0,[r0]; sub r1,r8,r7; cmp r1,#0; rsblt r1,r1,#0; cmp r1,#4; movgt r1,#4; bl #${measure}; add r0,r0,#${style.list.measurePadding}; cmp r9,r0; movlt r9,r0; add r5,r5,#4; add r8,r8,#1; b measure_loop; measured: movw ip,#${style.list.maxWidth}; cmp r9,ip; movgt r9,ip; mov r0,r4; movw ip,#${style.list.right}; sub r1,ip,r9; movw r2,#${style.list.y}; add r3,r9,#${style.list.extraWidth}; movw ip,#${style.list.height}; bl #${rect}; ldr r0,[r4,#0xec]; cmp r0,#0; movne r1,#0; strbne r1,[r0,#0x9e]; ldr r5,[r4,#0xf4]; mov r8,#0; layout_loop: cmp r5,r6; bhs children; ldr r0,[r5]; ldr r10,[r0]; ldrb r1,[r0,#4]; cmp r1,#0; beq hidden; sub r11,r8,r7; cmp r11,#0; rsblt r11,r11,#0; cmp r11,#4; movgt r11,#4; ${addr('r0',rowTable)}; ldr r0,[r0,r11,lsl #2]; str r0,[r10]; sub r0,r8,r7; cmn r0,#4; blt hidden; cmp r0,#4; bgt hidden; mov r1,#1; strb r1,[r10,#0x9e]; cmp r0,#0; movweq r2,#${style.row.selectedY}; moveq ip,#${style.row.selectedHeight}; beq rowrect; movwlt r1,#${style.row.height}; mullt r2,r0,r1; ${addr('r1',style.row.selectedY-style.row.gap)}; addlt r2,r2,r1; movwgt r1,#${style.row.height}; mulgt r2,r0,r1; ${addr('r1',style.row.selectedY+style.row.selectedHeight+style.row.gap-style.row.height)}; addgt r2,r2,r1; movw ip,#${style.row.height}; rowrect: ldr r0,[sp]; add r2,r2,r0; mov r0,r10; mov r1,#0; mov r3,r9; bl #${rect}; ldr r0,[r10,#0xec]; cmp r0,#0; beq content; ${addr('r1',markVt)}; str r1,[r0]; sub r1,r9,#${style.row.markerRight}; ldr r2,[r10,#0x2c]; sub r2,r2,#${style.row.markerHeight}; mov r2,r2,asr #1; movw r3,#${style.row.markerWidth}; movw ip,#${style.row.markerHeight}; bl #${rect}; content: mov r11,#0xf0; content_loop: ldr r0,[r10,r11]; cmp r0,#0; beq next_child; movw r1,#${style.row.contentLeft}; ldr r2,[r10,#0x2c]; mov ip,r2; cmp ip,#${style.row.maxContentHeight}; movgt ip,#${style.row.maxContentHeight}; sub r2,r2,ip; mov r2,r2,asr #1; sub r3,r9,#${style.row.contentLeft}; sub r3,r3,#${style.row.contentRight}; bl #${rect}; next_child: add r11,r11,#4; cmp r11,#0xfc; ble content_loop; b next; hidden: mov r0,#0; strb r0,[r10,#0x9e]; next: add r5,r5,#4; add r8,r8,#1; b layout_loop; children: mov r0,r4; bl #${adrHex(0x535aae50)}; mov r0,r4; bl #${adrHex(0x535aaf9c)}; end: add sp,sp,#8; pop {r4,r5,r6,r7,r8,r9,r10,r11,ip,pc}`);
++ const listPre=emit('list_pre',`push {r4,r5,r6,r7,r8,r9,r10,r11,ip,lr}; sub sp,sp,#8; mov r4,r0; ldrb r0,[r4,#0x9e]; cmp r0,#0; beq end; ldr r5,[r4,#0xf4]; ldr r6,[r4,#0xf8]; add r0,r4,#0x100; ldrh r7,[r0,#0x10]; mov r0,#60; mul r1,r7,r0; sub r1,r1,#${Math.floor((style.list.height-60)/2)}; cmp r1,#0; movlt r1,#0; ldrb r2,[r4,#0x108]; mul r2,r2,r0; movw r3,#${style.list.height}; sub r2,r2,r3; cmp r2,#0; movlt r2,#0; cmp r1,r2; movgt r1,r2; str r1,[r4,#0x114]; str r1,[r4,#0x11c]; mov r0,#0; b offset_done; dragging: ldr r0,[r4,#0x114]; sub r0,r0,r1; cmp r0,#0; movge r8,#1; movlt r8,#0; rsblt r0,r0,#0; movw r1,#${style.row.height}; mul r0,r0,r1; mov r1,#60; bl #${adrHex(0x53154a70)}; cmp r8,#1; rsbeq r0,r0,#0; offset_done: str r0,[sp]; mov r8,#0; ${captions?'str r8,[sp,#4]; ':''}movw r9,#${style.list.minWidth}; measure_loop: cmp r5,r6; bhs measured; ldr r0,[r5]; ldr r0,[r0]; sub r1,r8,r7; cmp r1,#0; rsblt r1,r1,#0; cmp r1,#4; movgt r1,#4; bl #${measure}; add r0,r0,#${style.list.measurePadding}; ${captions?'cmp r1,#0; beq width; ldr r1,[sp,#4]; cmp r0,r1; strgt r0,[sp,#4]; width: ':''}cmp r9,r0; movlt r9,r0; add r5,r5,#4; add r8,r8,#1; b measure_loop; measured: movw ip,#${style.list.maxWidth}; cmp r9,ip; movgt r9,ip; ${captions?`ldr r0,[sp,#4]; movw ip,#${CAPTION_LIST_WIDTH}; cmp r0,ip; movgt r0,ip; cmp r9,r0; movlt r9,r0; `:''}mov r0,r4; movw ip,#${style.list.right}; sub r1,ip,r9; movw r2,#${style.list.y}; add r3,r9,#${style.list.extraWidth}; movw ip,#${style.list.height}; bl #${rect}; ldr r0,[r4,#0xec]; cmp r0,#0; movne r1,#0; strbne r1,[r0,#0x9e]; ldr r5,[r4,#0xf4]; mov r8,#0; layout_loop: cmp r5,r6; bhs children; ldr r0,[r5]; ldr r10,[r0]; ldrb r1,[r0,#4]; cmp r1,#0; beq hidden; sub r11,r8,r7; cmp r11,#0; rsblt r11,r11,#0; cmp r11,#4; movgt r11,#4; ${addr('r0',rowTable)}; ldr r0,[r0,r11,lsl #2]; str r0,[r10]; sub r0,r8,r7; cmn r0,#4; blt hidden; cmp r0,#4; bgt hidden; mov r1,#1; strb r1,[r10,#0x9e]; cmp r0,#0; movweq r2,#${style.row.selectedY}; moveq ip,#${style.row.selectedHeight}; beq rowrect; movwlt r1,#${style.row.height}; mullt r2,r0,r1; ${addr('r1',style.row.selectedY-style.row.gap)}; addlt r2,r2,r1; movwgt r1,#${style.row.height}; mulgt r2,r0,r1; ${addr('r1',style.row.selectedY+style.row.selectedHeight+style.row.gap-style.row.height)}; addgt r2,r2,r1; movw ip,#${style.row.height}; rowrect: ldr r0,[sp]; add r2,r2,r0; mov r0,r10; mov r1,#0; mov r3,r9; bl #${rect}; ldr r0,[r10,#0xec]; cmp r0,#0; beq content; ${addr('r1',markVt)}; str r1,[r0]; sub r1,r9,#${style.row.markerRight}; ldr r2,[r10,#0x2c]; sub r2,r2,#${style.row.markerHeight}; mov r2,r2,asr #1; movw r3,#${style.row.markerWidth}; movw ip,#${style.row.markerHeight}; bl #${rect}; content: mov r11,#0xf0; content_loop: ldr r0,[r10,r11]; cmp r0,#0; beq next_child; movw r1,#${style.row.contentLeft}; ldr r2,[r10,#0x2c]; mov ip,r2; cmp ip,#${style.row.maxContentHeight}; movgt ip,#${style.row.maxContentHeight}; sub r2,r2,ip; mov r2,r2,asr #1; sub r3,r9,#${style.row.contentLeft}; sub r3,r3,#${style.row.contentRight}; bl #${rect}; next_child: add r11,r11,#4; cmp r11,#0xfc; ble content_loop; b next; hidden: mov r0,#0; strb r0,[r10,#0x9e]; next: add r5,r5,#4; add r8,r8,#1; b layout_loop; children: mov r0,r4; bl #${adrHex(0x535aae50)}; mov r0,r4; bl #${adrHex(0x535aaf9c)}; end: add sp,sp,#8; pop {r4,r5,r6,r7,r8,r9,r10,r11,ip,pc}`);
 + for(const v of lists)patch.setWord(v+0x48,listPre,'uiSkin real centered native row geometry');
 + const listDraw=emit('list_draw',`push {r4,r5,r6,r7,r8,r9,ip,lr}; sub sp,sp,#8; mov r4,r0; mov r5,r1; add r0,r4,#0x100; ldrh r6,[r0,#0x10]; ldrb r0,[r4,#0x108]; cmp r6,r0; bhs rows; ldr r0,[r4,#0xf4]; ldr r0,[r0,r6,lsl #2]; ldr r6,[r0]; ldr r0,[r4,#4]; cmp r0,#0; moveq r0,r4; add r0,r0,#0x64; str r0,[sp]; mov r0,r5; ldr r1,[r6,#0x30]; ldr r2,[r6,#0x34]; ldr r3,[r6,#0x38]; bl #${paintFocus}; rows: mov r0,r4; mov r1,r5; bl #${adrHex(0x535ab380)}; ldrb r6,[r4,#0x108]; cmp r6,#0; beq end; movw r0,#${style.list.height}; cmp r6,#9; ble full; mov r1,#9; mul r0,r0,r1; mov r1,r6; bl #${adrHex(0x53154a70)}; full: cmp r0,#${style.scroll.minHeight}; movlt r0,#${style.scroll.minHeight}; mov r7,r0; add r0,r4,#0x100; ldrh r0,[r0,#0x10]; sub r0,r0,#4; cmp r0,#0; movlt r0,#0; sub r1,r6,#9; cmp r1,#0; movlt r1,#0; cmp r0,r1; movgt r0,r1; movw r1,#${style.list.height}; mul r0,r0,r1; mov r1,r6; bl #${adrHex(0x53154a70)}; add r8,r0,#${style.scroll.y}; add r0,r4,#0x64; str r0,[sp]; mov r0,r5; movw r1,#${style.scroll.x}; mov r2,r8; ${addr('r3',scroll[0])}; bl #${draw}; add r8,r8,#${style.scroll.topHeight}; sub r7,r7,#${style.scroll.endHeights}; thumb: cmp r7,#0; ble bottom; mov r0,r5; movw r1,#${style.scroll.x}; mov r2,r8; ${addr('r3',scroll[1])}; bl #${draw}; add r8,r8,#1; sub r7,r7,#1; b thumb; bottom: mov r0,r5; movw r1,#${style.scroll.x}; mov r2,r8; ${addr('r3',scroll[2])}; bl #${draw}; end: add sp,sp,#8; pop {r4,r5,r6,r7,r8,r9,ip,pc}`);
 + for(const v of lists)patch.setWord(v+0x4c,listDraw,'uiSkin private wheel focus and constant thumb');

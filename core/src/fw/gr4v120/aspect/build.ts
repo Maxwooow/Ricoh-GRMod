@@ -25,7 +25,7 @@ import { assembleWords, branchTarget, branchWord, movImmediate, movWord, wordsTo
 import { FACTORY, MAG_BITS } from './facts';
 import { playbackRectangles, planRatio, sourceRectangles } from './geometry';
 import type { RatioGeometry } from './geometry';
-import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon } from './icon';
+import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon, ratioLabel } from './icon';
 import { linkNative } from './native-link';
 import { installAdjSoftFocus } from './softfocus';
 import { installDirectFlash } from './directflash';
@@ -1420,7 +1420,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     const std = standardColour(patch);
     return slots.map((x) => appleAddedTile(x, std.matrixQ13, x.hueQ10 ? std.hueQ10 : undefined));
   })() : [];
-  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : {};
+  // The Modern theme's icons follow the camera's language (uiskin/captions.ts) and the added ratios get its own; iOS 27 Camera Style is without.
+  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : { ratios: ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) })) };
   if (features.handheldNight && themed) {
     icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
     installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);

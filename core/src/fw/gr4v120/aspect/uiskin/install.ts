@@ -5,6 +5,8 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
+import {isBadgeImage,neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
+import {CAPTIONED,ICON_CANVAS_H} from './captions';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
 import {installUiSkinLiveView} from './liveview';
@@ -30,16 +32,28 @@ export let UI_SKIN_LAST_ASSET_BASE=1100;
 /** The images the last install registered (name -> resource number and size). */
 export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
 /**
+ * ratios: the added ratios' icon numbers and labels (Modern theme).
  * handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images.
  * appleLive: interface theme iOS Style, the live view in the style of the iPhone camera app (apple-live.ts, apple-panels.ts): its
  * images (apple-data*.ts) are registered after all of the theme's, and its code installed after the theme's, so that a build
  * without it is the Modern theme's byte for byte.
  */
-export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;ratios?:readonly {icon:number;label:string}[];appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
  const c=createSkinCatalog(patch,iconbin);
  // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
  const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
- const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
+ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
+  const plain=options.appleLive?null:neutralMenuImage(a.n);
+  if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
+  // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
+  // a pictogram's is dropped, its name is drawn as text in every language (captions.ts).
+  // Its rows below the ink were cut off; with them it is centred as the pictogram alone is.
+  if(isBadgeImage(a.n)){
+   const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
+   c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
+  }
+  return c.register(a.n,id,plain.width,plain.height,plain.pixels,'caption-free '+a.n,plain.ink,replace,mirror);
+ };
  // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
  // installed before it may own numbers there (battery percent: 1100..1111): the block then starts after them, at the first
  // number from which the whole block is free.
@@ -96,9 +110,14 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  // iOS Style keeps the camera's MENU: its icons draw the camera's own pictures (their numbers here, the code at the end), and
  // the theme's menu code is not called (runtime.ts)
  const stockIcons=apple?prepareStockMenu(patch,c,before):null;
+ // The added ratios' icons in the states of the camera's own ratios (transparent, dark on the white bar, the wheel's steps).
+ for(const {icon,label} of options.ratios??[]){
+  if(!patch.word(c.catalogAddress+icon*4))throw new Error('theme: missing ratio icon '+icon);
+  for(const a of modernRatioImages(icon,label)){const own=a.name===`icon-${icon}-light`;c.register(a.name,own?icon:c.allocate(),a.width,a.height,a.pixels,'ratio '+a.name,a.ink,own,false);}
+ }
  const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
  if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
- installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple});
+ installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple,captions:!apple});
 installUiSkinPlayback(patch,done.options);
  // iOS Style: the drawing primitives first (the live view and the side panels call them), then the live view, then the panels
  const blit=apple?installAppleBlit(patch,done.assets):null;

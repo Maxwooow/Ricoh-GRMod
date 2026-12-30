@@ -51,7 +51,7 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
     report.regions.push({ name, address: at - 8, length: 0x108, purpose: 'Instance vtable; native RTTI and negative slots retained' });
     return at;
   };
-  const top=installUiSkinTop(patch,assets,options),bottom=installUiSkinBottom(patch,assets,{...options,yellowPalette:248,inkTableAddress:top.symbols.top_ink_table});
+  const top=installUiSkinTop(patch,assets,options),bottom=installUiSkinBottom(patch,assets,{...options,yellowPalette:248,inkTableAddress:top.symbols.top_ink_table,placeLevel:!live.apple});
   Object.assign(report.symbols,top.symbols,bottom.symbols);
   report.regions.push(...top.regions,...bottom.regions);
   report.fallbacks.push(...top.fallbacks,...bottom.fallbacks);
