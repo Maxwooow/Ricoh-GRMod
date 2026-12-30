@@ -3,7 +3,7 @@
 import {UI_SKIN_DESIGN as D,rgbaWord,designAsset} from './design';
 import {checkedUiVtable} from './vtable';
 import { Patch, expectWord, u32le } from '../build';
-import {branchWord} from '../arm';
+import {branchTarget,branchWord} from '../arm';
 import {assembleVisualWords as assembleWords} from './visual-arm';
 import { installUiSkinPrivateFrame } from './privateframe';
 import {installUiSkinDirect} from './direct';
@@ -74,7 +74,7 @@ export function installUiSkinPalette(patch: Patch): UiSkinRuntimeReport {
  * (the code is emitted all the same and only its call sites left as the camera's, so that the rest of the build is byte for byte as without;
  * stockmenu.ts then calls the SelectMenu / SubMenu bindings for the pages opened away from the MENU: Fn, ADJ, the live view).
  * Everything else (the direct pages, the wheels, ADJ, Image Control, playback) is the theme's, as without it. */
-export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean;captions?:boolean}={}): UiSkinRuntimeReport {
+export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean;captions?:boolean;adjSlots?:number}={}): UiSkinRuntimeReport {
   // captions: the icons follow the camera's language and their names are drawn as text (captions.ts); off for iOS Style, whose code stays as it was.
   const stockMenu=!!scope.stockMenu,withCaptions=scope.captions??true;
   const report: UiSkinRuntimeReport = { hooks: [], symbols: {}, fallbacks: [
@@ -424,16 +424,18 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   `);
   hook(adr(0x53594e08),sep,branchWord(adr(0x53594e08),adr(0x5323e1c0),14,true),'native row separator extents, scoped color');
 
-  const wheel05=installUiSkinWheel(patch,assets,{...options,...(language??{})});
+  const wheel05=installUiSkinWheel(patch,assets,{...options,...(language??{}),adjSlots:scope.adjSlots});
   report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
   const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
   // install=false (stockMenu): the code is still emitted, so that every other address of the build stays as without stockMenu.
-  const bind=(name:string,site:number,body:string,install=true):void=>{
-    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
-    if(install)hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
+  const bind=(name:string,site:number,body:string,install=true,native=adr(0x53184428)):void=>{
+    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${'0x'+native.toString(16)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
+    if(install)hook(site,f,branchWord(site,native,14,true),`${name}: tag exact bound instances`);
   };
   bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'),!stockMenu);
-  bind('bind_adj',adr(0x531c1a60),[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'));
+  // With more ADJ slots (adjslots.ts, installed before the theme) the controller's views are bound by that addition's code, which this one calls instead.
+  const adjBind=adr(0x531c1a60),adjNative=(scope.adjSlots??5)>5?branchTarget(adjBind,patch.word(adjBind)):adr(0x53184428);
+  bind('bind_adj',adjBind,[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'),true,adjNative);
   bind('bind_ic',adr(0x531c7384),tag(7,icList)+`; mov r0,r5; mov r1,r4; bl #${wheel05.bindIc}`);
   bind('bind_playback',adr(0x53191330),tag(109,transparentLine));
   report.fallbacks.push('Playback: remove only confirmed WLAN-status fill (#109), keep children; other bottom/top fill and unbound star/shadow consumers retain native behavior');

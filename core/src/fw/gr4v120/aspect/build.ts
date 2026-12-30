@@ -1211,7 +1211,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
   if (features.modernTheme !== undefined && typeof features.modernTheme !== 'boolean') fail('bad-edit', 'modernTheme must be boolean');
   // The theme draws the ADJ lever's strip for the camera's five slots and binds its views at the call that adjslots.ts also takes.
-  if ((features.modernTheme || features.iosStyle) && adjSlots > 0) fail('bad-edit', 'the Modern theme and iOS 27 Camera Style cannot be combined with more than five ADJ slots yet');
+  if (features.iosStyle && adjSlots > 0) fail('bad-edit', 'iOS 27 Camera Style cannot be combined with more than five ADJ slots yet');
   if (features.shadowLearn !== undefined && typeof features.shadowLearn !== 'boolean') fail('bad-edit', 'shadowLearn must be boolean');
   // Its two RAM words are those of the diagnostics of Direct Flash and halation and the HDR gain map's counters (test builds).
   if (features.shadowLearn && (test.directFlashDiag || test.hdrDiag || test.halationDiag)) fail('internal', 'the learned shadow correction cannot be built with diagnostics');
@@ -1421,7 +1421,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     return slots.map((x) => appleAddedTile(x, std.matrixQ13, x.hueQ10 ? std.hueQ10 : undefined));
   })() : [];
   // The Modern theme's icons follow the camera's language (uiskin/captions.ts) and the added ratios get its own; iOS 27 Camera Style is without.
-  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : { ratios: ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) })) };
+  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : { ratios: ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) })), ...(adjSlots > 0 ? { adjSlots } : {}) };
   if (features.handheldNight && themed) {
     icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
     installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
