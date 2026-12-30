@@ -17,6 +17,7 @@ import {APPLE2_IMAGES} from './apple-data2';
 import {APPLE_TILE_SOURCE} from './apple-tiles';
 import {extraIconId} from '../slots';
 import {APPLE3_IMAGES} from './apple-data3';
+import {APPLE3K_IMAGES} from './apple-data-3k';
 import {installAppleBlit} from './apple-blit';
 import {installApplePanels} from './apple-panels';
 import {prepareStockMenu,installStockMenu,type StockMenuReport} from './stockmenu';
@@ -34,7 +35,7 @@ export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
  * images (apple-data*.ts) are registered after all of the theme's, and its code installed after the theme's, so that a build
  * without it is the Modern theme's byte for byte.
  */
-export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[]}={}):Uint8Array{
+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
  const c=createSkinCatalog(patch,iconbin);
  // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
  const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
@@ -78,7 +79,7 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  // iOS Style: its images (apple-data.ts: the live view; apple-data2.ts: the side panels, buttons, vertical fonts; apple-data3.ts: the
  // mode button, the left column's readings, the exposure panel's titles, the quick grid)
  const apple=!!options.appleLive;
- if(apple)for(const [tag,set] of [['apple',APPLE_IMAGES],['apple2',APPLE2_IMAGES],['apple3',APPLE3_IMAGES]] as const)for(const a of set){
+ if(apple)for(const [tag,set] of [['apple',APPLE_IMAGES],['apple2',APPLE2_IMAGES],['apple3',APPLE3_IMAGES],...(options.movie3k?[['apple3',APPLE3K_IMAGES] as const]:[])] as const)for(const a of set){
   if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);
   const rgba=unzlibSync(Uint8Array.from(atob(a.z),ch=>ch.charCodeAt(0)));if(rgba.length!==a.w*a.h*4)throw new Error('theme: apple image size '+a.n);
   c.register(a.n,c.allocate(),a.w,a.h,rgba,tag+' '+a.n,[0,0,a.w,a.h]);

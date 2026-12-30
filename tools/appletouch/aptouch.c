@@ -300,7 +300,11 @@ struct ctx {
                                        R_DRAG_OFF the offset it starts from, R_DRAG_Y the tick it started */
 #define SETTLE_US 200000u
 #define R2_CELLS 932               /* struct r2: offset of cell[], size (apple-touch.ts writes the same) */
+#ifdef MOVIE_3K                     /* a second module, for builds with 3K movies (movie3k.ts): gen.py builds both */
+#define R2_BYTES 6404
+#else
 #define R2_BYTES 6380
+#endif
 #define SLIDER_STEP 96              /* apple-touch.ts SLIDER_STEP */
 
 #define OPEN_NONE 0
@@ -323,6 +327,10 @@ struct ctx {
 #define M_FPS 0x772                 /* settings object + : the frame rate (0 60p, 1 30p, 2 24p) */
 #define M_BITS 0x775                /* movie4k.ts MOVIE_BYTE: the 4K bit (2) */
 #define M_4K 2u
+#ifdef MOVIE_3K
+#define M_3K 4u                     /* movie4k.ts MOVIE_3K_BIT; counts before the 4K bit, as there */
+#define L_3K 0x40u                  /* movie4k.ts LATCH_3K_BIT: this live view is 3K */
+#endif
 #define M_SOUND 0x773               /* MovieRecordVolume: 0x15 Auto, 0 "0" */
 #define SOUND_AUTO 0x15u
 #define YELLOW 0xff42d1f5u          /* #F5D142, RGBA word */
@@ -539,6 +547,9 @@ struct r2 {
     struct img sl_track, sl_knob, sl_on[2];     /* at their place: the track, the knob (photo), the yellow PHOTO / VIDEO */
     s32 sl_step;                    /* the knob's way down to video: SLIDER_STEP */
     struct img nd_label;            /* the HDF cell's label on a GR IV with an ND filter: ND */
+#ifdef MOVIE_3K
+    struct img res3k;               /* 3K (apple-ic-3k): the value line, as res[] */
+#endif
 };
 
 /* the grid's cells (struct gcell.kind) */
@@ -1040,6 +1051,9 @@ static u32 movie_item(const struct ctx *c, u32 num)
     fps = settings[M_FPS];
     if (fps > 2) return 0;
     /* 60p is FHD whatever the latch says (the camera's own code records it so; movie4k.ts) */
+#ifdef MOVIE_3K
+    if (c->latch && (*c->latch & 1) && (*c->latch & L_3K) && fps) return 1u + fps + 0x20u;
+#endif
     return 1u + fps + ((c->latch && (*c->latch & 1) && fps) ? 0x10u : 0u);
 }
 static void draw_movie_item(const struct ctx *c, const struct r2 *d, u8 *s, u32 num, s32 cy)
@@ -1051,6 +1065,9 @@ static void draw_movie_item(const struct ctx *c, const struct r2 *d, u8 *s, u32 
     if (num == V_SOUND) image(c, s, &d->snd, d->col_x + d->snd.x, cy + d->snd.y, 0);
     else {
         v = &d->res[m >> 4 & 1];
+#ifdef MOVIE_3K
+        if (m & 0x20u) v = &d->res3k;
+#endif
         l = &d->fps[(m & 15) - 1];
         image(c, s, v, d->col_x + v->x, cy + v->y, 0);
         image(c, s, l, d->col_x + l->x, cy + l->y, 0);
@@ -1322,11 +1339,14 @@ static const struct gcell *grid_cells(const struct ctx *c, const struct r2 *d, u
     *n = 12;
     return d->cell;
 }
-/* the quality: the frame rate + 4 with 4K (as movie4k.ts's Resolution list's current: 4K only at 30p / 24p); 0xff unknown */
+/* the quality: the frame rate + 4 with 4K, + 8 with 3K (as movie4k.ts's Resolution list's current: only at 30p / 24p); 0xff unknown */
 static u32 quality_of(const u8 *settings)
 {
     u32 r = settings[M_FPS];
     if (r > 2) return 0xffu;
+#ifdef MOVIE_3K
+    if ((settings[M_BITS] & M_3K) && r) return r | 8u;
+#endif
     return r | ((settings[M_BITS] & M_4K) && r ? 4u : 0u);
 }
 static u32 msr_of(const struct ctx *c)
@@ -1449,7 +1469,11 @@ static void lv_restart_for(const struct ctx *c, u32 uhd)
 {
     u8 *sm;
     u32 f1[4], f2[4], i;
+#ifdef MOVIE_3K                         /* uhd: 0 FHD, 4 4K, 8 3K; the live view's is what the latch says */
+    if (!c->latch || !c->lv_stop || !c->lv_start || (!(*c->latch & 1u) ? 0u : (*c->latch & L_3K) ? 8u : 4u) == uhd) return;
+#else
     if (!c->latch || !c->lv_stop || !c->lv_start || ((*c->latch & 1u) != 0) == (uhd != 0)) return;
+#endif
     sm = c->shooting(c->app());
     if (!sm || !ram_ok((u32)sm, 0x10) || sm[8] != 2 || sm[9] || sm[0xa]) return;
     for (i = 0; i < 4; i++) { f1[i] = 0; f2[i] = 0; }
@@ -1474,9 +1498,17 @@ static void strip_set(const struct ctx *c, const struct r2 *d, u32 w, u8 *settin
     if (w == 3) c->sr_set(0, v);
     else if (w == 2) {      /* as the movie menu: 4K after a frame rate that has it, FHD before the frame rate (movie4k.ts) */
         u32 r = v & 3;
+#ifdef MOVIE_3K                         /* the Resolution list's rows with 3K: FHD, 3K, 4K */
+        if (v & 12) { if (settings[M_FPS] != r) c->frame_set(settings, r); if (c->res_set) c->res_set(0, v & 8 ? 1 : 2); }
+#else
         if (v & 4) { if (settings[M_FPS] != r) c->frame_set(settings, r); if (c->res_set) c->res_set(0, 1); }
+#endif
         else { if (c->res_set) c->res_set(0, 0); if (settings[M_FPS] != r) c->frame_set(settings, r); }
+#ifdef MOVIE_3K
+        lv_restart_for(c, v & 12);
+#else
         lv_restart_for(c, v & 4);
+#endif
     } else f(settings, v);
     c->ram[R_GEN]++;
 }

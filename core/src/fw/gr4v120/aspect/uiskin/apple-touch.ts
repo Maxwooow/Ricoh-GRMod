@@ -72,10 +72,12 @@ import {placeStockMenuFlag} from './stockmenu';
 import {APPLE_RIGHT,APPLE_LIVE_COLUMN,APPLE_LIVE_READING,APPLE_LEVEL,APPLE_FOCAL} from './apple-live';
 import {APPLE_FONTS} from './apple-data';
 import {APPLE2_PLACE,APPLE2_VFONTS,APPLE2_GEOMETRY} from './apple-data2';
+import {APPLE3K_PLACE} from './apple-data-3k';
 import {APPLE3_PLACE,APPLE3_HFONTS,APPLE3_LAYOUT,APPLE3_GRID_VALUES} from './apple-data3';
 import {APPLE_BLIT_LAST,APPLE_BLIT_DIAG,appleRgbaWord,placeAppleBlitDiag} from './apple-blit';
 import {appleTextStyles} from './apple-text';
 import {APTOUCH_CODE,APTOUCH_CODE_LENGTH} from './apple-touch-code';
+import {APTOUCH_3K_CODE,APTOUCH_3K_CODE_LENGTH} from './apple-touch-3k-code';
 
 /** The one switch for the probe, a test build only (records every touch and the first shot's thumbnail clues, written to C:\ATppppnn.BIN at
  * the JPEG encoder step). Off in every build the app makes. */
@@ -95,10 +97,11 @@ export interface AppleTouchOptions{ratios:readonly {id:number;ratio:string}[];hn
  latch:number;
  /** the added slots' names (styles 38 ..), the Customize page's titles for them */
  slotNames?:readonly string[];
- /** the movie grid's quality and movie SR cells: movie4k.ts's Resolution list's set (this, row: 0 FHD, 1 4K) and
+ /** the movie grid's quality and movie SR cells: movie4k.ts's Resolution list's set (this, row: 0 FHD, 1 4K; with 3K in the build,
+  *  res3k, 1 3K and 2 4K: the module built for that, apple-touch-3k-code.ts) and
   *  moviesr.ts's Movie SR list's set / current (this, row: 0 Off, 1 Sensor Shift, 2 Electronic); 0 when the build has none;
   *  srElectronic: Movie SR's list has its Electronic row (false with the movie AF, moviesr.ts: Off and Sensor Shift only) */
- movie?:{resSet:number;srSet:number;srCurrent:number;srElectronic?:boolean}}
+ movie?:{resSet:number;res3k?:boolean;res4k?:boolean;srSet:number;srCurrent:number;srElectronic?:boolean}}
 export let APPLE_TOUCH_LAST_REPORT:AppleTouchReport|null=null;
 
 const fail=(m:string):never=>{throw new Error('appleTouch: '+m);};
@@ -108,7 +111,7 @@ const movwOf=(w:number):number|undefined=>((w&0x0fb00000)===0x03000000?((w>>>4)&
 // ---- the drawing data (struct r2 in aptouch.c: every field as it is declared there; the C asserts the offsets) ----
 export const APPLE_TOUCH_R2_MAGIC=0x44325241; // "AR2D"
 const ND_KEY=0x10;   // aptouch.c C_ND
-const R2_CELLS=932,R2_BYTES=6380,SLIDER_STEP=96;   // + the photo / video switch (aptouch.c SLIDER_STEP)
+const R2_CELLS=932,R2_BYTES_BASE=6380,R2_BYTES_3K=6404,SLIDER_STEP=96;   // + the photo / video switch (aptouch.c SLIDER_STEP)
 /** The movie page's left column (its "4K / 30" item): the value's
  *  centre 6 px above the slot's centre, the frame rate's small label's centre 8 px under it (LAB_BASE - 4); the speaker on it. */
 const MOVIE_VALUE_DY=-6,MOVIE_LABEL_DY=8;
@@ -146,7 +149,7 @@ type Item=readonly (string|number)[];
 export function appleTouchDrawing(assets:Record<string,{id:number;width:number;height:number}>,blit:{panel:(kind:string,width:number)=>number;vstyles:Record<string,number>},
  opts:AppleTouchOptions):{bytes:Uint8Array;states:number[]}{
  const asset=(n:string)=>{const a=assets[n]??fail('asset '+n+' is not registered');return a;};
- const place3=(n:string)=>{const P=APPLE3_PLACE[n]??fail('no place for '+n);const a=asset(n);if(a.width!==P.w||a.height!==P.h)fail(`${n}: registered ${a.width}x${a.height}, placed ${P.w}x${P.h}`);return P;};
+ const place3=(n:string)=>{const P=APPLE3_PLACE[n]??APPLE3K_PLACE[n]??fail('no place for '+n);const a=asset(n);if(a.width!==P.w||a.height!==P.h)fail(`${n}: registered ${a.width}x${a.height}, placed ${P.w}x${P.h}`);return P;};
  // an image of apple-data3.ts's set: x / y its fixed place, or (dx, dy) + an offset from its reference
  const img3=(n:string,ox=0,oy=0,fixed=false):Img=>{const P=place3(n);
   if(fixed!==(P.x!==undefined))fail(`${n}: ${fixed?'no fixed place':'a fixed place, not a reference'}`);
@@ -155,6 +158,7 @@ export function appleTouchDrawing(assets:Record<string,{id:number;width:number;h
  // the exposure panel's buttons (the white balance panel's: blended at their reference + dx / dy)
  const img2=(n:string,rx:number,ry:number):Img=>{const P=APPLE2_PLACE[n]??fail('no place for '+n);if(P.dx===undefined||P.dy===undefined)fail(n+': no reference offset');
   return {id:asset(n).id,did:0,x:rx+P.dx!,y:ry+P.dy!,op:P.op,dop:P.dop,write:0};};
+ const with3k=!!opts.movie?.res3k,with4k=!with3k||!!opts.movie?.res4k,R2_BYTES=with3k?R2_BYTES_3K:R2_BYTES_BASE;
  const NONE:Img={id:0,did:0,x:0,y:0,op:0,dop:0,write:0};
  const L=APPLE3_LAYOUT,G=L.grid,E=L.exposure,live=L.live;
  const fills=E.fills as Record<string,readonly number[]>;
@@ -233,7 +237,9 @@ export function appleTouchDrawing(assets:Record<string,{id:number;width:number;h
  // the movie grid's own two cells' states (key: the frame rate 0 60p / 1 30p / 2 24p, + 4 with 4K; Off / Sensor Shift / Electronic)
  const mstates:GState[][]=[
   [st(0,byValue('quality','FHD 60p')),st(1,byValue('quality','FHD 30p')),st(2,byValue('quality','FHD 24p')),
-   st(5,byValue('quality','4K 30p')),st(6,byValue('quality','4K 24p'))],
+   st(5,byValue('quality','4K 30p')),st(6,byValue('quality','4K 24p')),
+   // with 3K in the build: + 8, drawn as 4K's with its own word
+   ...(with3k?[30,24].map((f,i)=>st(9+i,[['word','3k','y','two1'],['text','small',String(f),'y','two2']])):[])],
   [st(0,byValue('msr','Off')),st(1,byValue('msr','Sensor Shift')),st(2,byValue('msr','Electronic'))],
  ];
  if(Object.keys(APPLE3_GRID_VALUES).slice(CELLS.length).join()!=='quality,msr')fail('the movie grid\'s cells are not the manifest\'s');
@@ -366,7 +372,9 @@ export function appleTouchDrawing(assets:Record<string,{id:number;width:number;h
   I(img3('apple-g-lab-'+c.label));W(stateOf[k]);W(n);
  });
  // the quality and movie SR pages (struct r2 mstrip: values as cell_key's), as the focus / flash pages
- strip('QUALITY',[[0,['hd60'],'FHD 60P'],[1,['hd30'],'FHD 30P'],[2,['hd24'],'FHD 24P'],[5,['4k30'],'4K 30P'],[6,['4k24'],'4K 24P']],k=>`apple-s-w-${k}-w`);
+ strip('QUALITY',[[0,['hd60'],'FHD 60P'],[1,['hd30'],'FHD 30P'],[2,['hd24'],'FHD 24P'],
+  ...(with3k?[[9,['3k30'],'3K 30P'],[10,['3k24'],'3K 24P']] as [number,string[],string][]:[]),
+  ...(with4k?[[5,['4k30'],'4K 30P'],[6,['4k24'],'4K 24P']] as [number,string[],string][]:[])],k=>`apple-s-w-${k}-w`);
  // (without Electronic, as moviesr.ts's list with the movie AF: Off and Sensor Shift)
  strip('MOVIE SR',[[0,['off'],'OFF'],[1,['on'],'SENSOR SHIFT'],...(opts.movie?.srElectronic===false?[]:[[2,['e'],'ELECTRONIC']] as [number,string[],string][])],k=>`apple-s-msr-${k}-w`);
  // the photo / video switch the module draws so its knob slides (struct r2 sl_*): the track at the static
@@ -377,6 +385,8 @@ export function appleTouchDrawing(assets:Record<string,{id:number;width:number;h
   I(tr);I(kn);I(img3('apple-r-sl-on-photo',0,0,true));I(img3('apple-r-sl-on-video',0,0,true));W(SLIDER_STEP);}
  // the HDF cell's label on a GR IV with an ND filter (struct r2 nd_label)
  I(img3('apple-g-lab-nd'));
+ // the column's 3K (struct r2 res3k)
+ if(with3k)I(centred('apple-ic-3k',MOVIE_VALUE_DY));
  if(head.length!==R2_BYTES)fail(`internal: struct r2 is ${head.length} bytes, not ${R2_BYTES} (aptouch.c)`);
  for(const s of [...states,...mstates])for(const x of s){
   W(x.key,tail);W(x.any?1:0,tail);W(x.parts.length,tail);
@@ -553,8 +563,9 @@ export function installAppleTouch(p:Patch,opts:AppleTouchOptions):AppleTouchRepo
  if(p.word(levelLcdPtr)!==0)fail('apple_level_lcd_ptr placed twice');
  p.setWord(levelLcdPtr,ram+35*4,'iOS Style level: the address of the "on the LCD layouts" word (the touch\'s RAM)');
  // ---- the module and its context (struct ctx in aptouch.c) ----
- const module=Uint8Array.from(atob(APTOUCH_CODE),c=>c.charCodeAt(0));
- if(module.length!==APTOUCH_CODE_LENGTH)fail('embedded module length');
+ const with3k=!!opts.movie?.res3k;
+ const module=Uint8Array.from(atob(with3k?APTOUCH_3K_CODE:APTOUCH_CODE),c=>c.charCodeAt(0));
+ if(module.length!==(with3k?APTOUCH_3K_CODE_LENGTH:APTOUCH_CODE_LENGTH))fail('embedded module length');
  // the drawing data, and the hard-float shim the module calls the AE's range getters through (fn(arg) -> s0's bits)
  if(APPLE_LIVE_COLUMN.word!==16||APPLE_LIVE_COLUMN.max!==14||APPLE_LIVE_READING.aperture!==100||APPLE_LIVE_READING.shutter!==101||APPLE_LIVE_READING.iso!==104)fail('apple-live.ts\'s column table is not aptouch.c\'s');
  const drawing=appleTouchDrawing(UI_SKIN_LAST_ASSETS,blit,opts),r2=p.append(drawing.bytes,16);

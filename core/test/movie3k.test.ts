@@ -27,7 +27,7 @@ describe.skipIf(files.length === 0)('3K movies', () => {
     const eng = await Engine.open(new Uint8Array(readFileSync(path)));
     expect(eng.info.features).toMatchObject({ movie3k: true, movie4k: true });
     const all = { movieSr: true, videoAf: true, hlgPhoto: true, batteryPercent: true, movieExposure: true, hdrGainMap: true, directFlash: true } as const;
-    for (const options of [{ movie3k: true }, { movie3k: true, movie4k: true }, { movie3k: true, movie4k: true, videoAf: true, movieSr: true }, { ...all, movie3k: true }, { ...all, movie3k: true, movie4k: true }]) {
+    for (const options of [{ movie3k: true }, { theme: 'ios' as const, movie3k: true }, { movie3k: true, movie4k: true }, { movie3k: true, movie4k: true, videoAf: true, movieSr: true }, { theme: 'ios' as const, movie3k: true, movie4k: true }, { theme: 'modern' as const, movie3k: true, movie4k: true }, { ...all, movie3k: true }, { ...all, movie3k: true, movie4k: true }]) {
       const b = await eng.buildFirmware([], [], [], options);
       expect(Object.values(b.checks).every((v) => v === true)).toBe(true);
       const s = await eng.inspect(b.file);

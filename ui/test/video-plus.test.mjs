@@ -162,7 +162,7 @@ describe('Video Recording Enhancements', () => {
     store.answerConfirm(true);
     await out;
     const opts = mocks.engine.build.mock.calls[0][3];
-    expect(opts).toMatchObject({ videoAf: true, movie4k: true, movieSr: true });
+    expect(opts).toMatchObject({ videoAf: true, movie4k: true, movie3k: true, movieSr: true });
     // switching it off clears whatever was saved
     store.setVideoPlus(false);
     expect(three()).toEqual([false, false, false]);
@@ -172,7 +172,7 @@ describe('Video Recording Enhancements', () => {
     store.setVideoPlus(true);
     await flush();
     const saved = JSON.parse(new TextDecoder().decode(mocks.files.get('project.json')));
-    expect(saved).toMatchObject({ videoAf: true, movie4k: true, movieSr: true });
+    expect(saved).toMatchObject({ videoAf: true, movie4k: true, movie3k: true, movieSr: true });
     vi.resetModules();
     store = await import('../src/store');
     i18n = await import('../src/i18n');
@@ -188,7 +188,7 @@ describe('Video Recording Enhancements', () => {
     store.answerConfirm(true);
     await out;
     expect(mocks.engine.build).toHaveBeenCalledTimes(1);
-    expect(mocks.engine.build.mock.calls[0][3]).toMatchObject({ videoAf: true, movie4k: true, movieSr: true });
+    expect(mocks.engine.build.mock.calls[0][3]).toMatchObject({ videoAf: true, movie4k: true, movie3k: true, movieSr: true });
   });
 
   it('a firmware on a card is described by one line when it holds the three, by its parts otherwise', () => {
