@@ -381,6 +381,8 @@
       "auxFirstY": 395,
       "auxSecondY": 379,
       "guideY": 369,
+      "guideAuxY": 329,
+      "guideStep": 50,
       "auxAnchorOffset": 20,
       "auxFirstOffset": 16,
       "auxSecondOffset": 20
