@@ -80,7 +80,18 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
     ['HLG photo', () => [[], [], [], { hlgPhoto: true }]],
     ['HLG photo with HDR gain map and added slot', () => [[], [], [], { hlgPhoto: true, hdrGainMap: true, extraSlots: [slot('A1')] }]],
     ...(eng.info.features.modernTheme ? themeRecipes() : []),
+    ...(eng.info.features.movie3k ? movie3kRecipes() : []),
   ];
+
+  /** 3K movies (1.20 / 1.21) as the app builds them, with 4K, the movie AF and Movie SR: alone, and in the themes' recipes with every addition. */
+  function movie3kRecipes(): [string, () => Args][] {
+    const with3k = (args: Args): Args => [args[0], args[1], args[2], { ...args[3], movie3k: true }];
+    return [
+      ['3K and 4K movies, movie AF, Movie SR', () => [[], [], [], { movie3k: true, movie4k: true, videoAf: true, movieSr: true }]],
+      ['iOS Style, 3K and 4K movies, movie AF, Movie SR', () => [[], [], [], { theme: 'ios', movie3k: true, movie4k: true, videoAf: true, movieSr: true }]],
+      ...themeRecipes().filter(([name]) => name.includes('every addition')).map(([name, args]): [string, () => Args] => [name + ', 3K movies', () => with3k(args())]),
+    ];
+  }
 
   /** The Modern theme and iOS Style (1.20 / 1.21): each alone, and with every addition that can go with it (all but ADJ slots 6-8; iOS Style
    *  also without the shutdown pictures, which take it over the size limit). */
