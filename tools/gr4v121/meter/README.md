@@ -38,10 +38,30 @@ module inside a built firmware, in unicorn, against meter_core on the computer: 
     python3 tools/gr4v121/meter/gen.py                                # needs ziglang, capstone
     python3 tools/gr4v121/meter/test_view.py BUILT_RTOS.bin RECORD.BIN [RECORD2.BIN]   # needs unicorn; OUT.bin.rtos of tools/testfw/build.ts {"meterView":true}
 
-On a camera (test firmware 173, GR IV 1.21, 2026-12-30): the zones show, follow a half-press and the dials, stay after
-a picture; pictures, playback and the menus work. 30 state files: every message posted was answered, nothing skipped,
-the surface is 736 x 480 words (format 5). Two faults, mended in version 2 of the module: the values stayed on the
-screen in playback (now drawn only under the controller of the half-press that showed them, and taken off the
-surface under another), and the live view's gain and aperture were read from fields that are not the frame's while
-a half-press is held with the lens stopped down (`tools/gr4v121/meterlog/README.md`). Version 2 has not run on a
-camera yet.
+On a camera (test firmware 173, then 174, GR IV 1.21, 2026-12-30): the zones show, follow a half-press and the
+dials, stay after a picture; pictures, playback and the menus work. 173 had two faults: the values stayed on the
+screen in playback, and the live view's gain and aperture were read from fields that are not the frame's while a
+half-press is held with the lens stopped down (`tools/gr4v121/meterlog/README.md`). 174 (version 2 of the module)
+mended both, confirmed by its 11 state files: the same wall reads 16.55 to 16.73 at f/8 in every state (held or
+not, exposure preview on or off, where the live view runs at f/2.8), the values are taken off in playback and come
+back. The surface is 736 x 480 words (format 5).
+
+## Settings (version 3 of the module; the camera menu is the next step)
+
+What the owner asked for (2026-12-31), and where it is kept (two padding bytes of the user settings, 0x78A and
+0x78B, `meterview.ts`):
+
+| Setting | Values | Kept in | Done |
+|---|---|---|---|
+| Zone metering display | Off / On; also a function of the Fn buttons and the ADJ lever, as Constant Light | byte 0 bit 0 | module |
+| Style | the alpha-7's hexagons / squares (odd numbers a side, one in the middle of the picture) | byte 0 bit 6 | module |
+| Zones | coarse / medium / fine: 14 / 33 / 67 hexagons, 15 / 35 / 77 squares | byte 0 bits 1..2 | module |
+| Show values from | 0, 0.3 .. 2.3 EV (1 EV as the alpha-7 is the default) | byte 1 bits 0..2, stored ^ 3 | module |
+| Only zones with a value | Off / On: a zone without a value is not drawn at all | byte 0 bit 3 | module |
+| Imprint on the picture (JPEG) | Off / On | byte 0 bit 4 | not yet (step 4) |
+| Shutter release takes a picture | On / Off | byte 0 bit 5 | not yet |
+
+A value under 1 EV (a lower threshold) gets a grey tint and light text. A change of style or of the number of
+zones drops the values kept on the screen. The camera menu (a line of the still menu opening a submenu of these
+lines, as Date Imprint's, `datestamp-menu.ts`) and the Fn / ADJ function (as `lamp.ts`) are not written yet:
+until then every camera has the display switched off (the bytes are 0).

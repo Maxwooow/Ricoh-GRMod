@@ -3,8 +3,17 @@
 #include "meter_core.h"
 
 /* rows, long row's zones, r, hw = round(r * 0.8660254), zones, digit scale */
-void meter_layout(u32 density, struct layout *l)
+void meter_layout(u32 density, u32 style, struct layout *l)
 {
+    l->cell = 0; l->spare = 0;
+    if (style) {
+        if (density == 0) { l->rows = 3; l->n = 5; l->cell = 144; l->scale = 4; }
+        else if (density == 1) { l->rows = 5; l->n = 7; l->cell = 96; l->scale = 3; }
+        else { l->rows = 7; l->n = 11; l->cell = 65; l->scale = 2; }
+        l->r = l->hw = (u16)(l->cell / 2u);
+        l->zones = (u16)(l->n * l->rows);
+        return;
+    }
     if (density == 0) { l->rows = 3; l->n = 5; l->r = 83; l->hw = 72; l->scale = 4; }
     else if (density == 1) { l->rows = 5; l->n = 7; l->r = 59; l->hw = 51; l->scale = 3; }
     else { l->rows = 7; l->n = 10; l->r = 41; l->hw = 36; l->scale = 2; }
@@ -27,6 +36,12 @@ void meter_centre(const struct layout *l, u32 zone, s32 *x, s32 *y)
 {
     u32 pair = 2u * l->n - 1u, q = meter_udiv(zone, pair), j = 2u * q, i = zone - q * pair, k = l->n;
     s32 total = (s32)(3u * l->r * (l->rows - 1u) / 2u + 2u * l->r);
+    if (l->cell) {
+        q = meter_udiv(zone, l->n);
+        *x = (SCREEN_W - (s32)(l->n * l->cell)) / 2 + (s32)(l->cell / 2u) + (s32)((zone - q * l->n) * l->cell);
+        *y = (SCREEN_H - (s32)(l->rows * l->cell)) / 2 + (s32)(l->cell / 2u) + (s32)(q * l->cell);
+        return;
+    }
     if (i >= l->n) { i -= l->n; j++; k = l->n - 1u; }
     *x = (SCREEN_W - (s32)(2u * l->hw * k)) / 2 + (s32)l->hw + (s32)(2u * l->hw * i);
     *y = (SCREEN_H - total) / 2 + (s32)l->r + (s32)(3u * l->r * j / 2u);
@@ -63,6 +78,15 @@ void meter_map(const struct layout *l, u32 columns, u32 rows, u32 crop, u8 *map,
         s32 sy = block_pixel(row, rows, SCREEN_H, crop);
         for (col = 0; col < columns; col++) m[col] = 0xff;
         if (sy < 0 || sy >= SCREEN_H) continue;
+        if (l->cell) {
+            s32 x0 = (SCREEN_W - (s32)(l->n * l->cell)) / 2, y0 = (SCREEN_H - (s32)(l->rows * l->cell)) / 2;
+            u32 j;
+            if (sy < y0 || sy >= y0 + (s32)(l->rows * l->cell)) continue;
+            j = meter_udiv((u32)(sy - y0), l->cell);
+            for (col = 0; col < columns; col++)
+                if (sx[col] >= x0 && sx[col] < x0 + (s32)(l->n * l->cell)) m[col] = (u8)(j * l->n + meter_udiv((u32)(sx[col] - x0), l->cell));
+            continue;
+        }
         for (z = 0; z < l->zones; z++) {
             s32 half = hex_half(l->r, l->hw, sy - cy[z]);
             if (half <= 0) continue;
@@ -142,16 +166,15 @@ s32 meter_thirds(s32 q8)
     return q8 < 0 ? -t : t;
 }
 
-u32 meter_label(s32 thirds, char *out)
+u32 meter_label(s32 thirds, u32 threshold, char *out)
 {
     u32 n = 0, a = (u32)(thirds < 0 ? -thirds : thirds);
-    if (a >= 3) {
-        out[n++] = thirds > 0 ? '+' : '-';
+    if (a >= threshold) {
+        if (a) out[n++] = thirds > 0 ? '+' : '-';
         if (a <= 9) {
-            u32 whole = a >= 9 ? 3u : a >= 6 ? 2u : 1u, third = a - 3u * whole;
+            u32 whole = a >= 9 ? 3u : a >= 6 ? 2u : a >= 3 ? 1u : 0u, third = a - 3u * whole;
             out[n++] = (char)('0' + whole);
-            out[n++] = '.';
-            out[n++] = third == 0 ? '0' : third == 1 ? '3' : '7';
+            if (a) { out[n++] = '.'; out[n++] = third == 0 ? '0' : third == 1 ? '3' : '7'; }
         }
     }
     out[n] = 0;
@@ -196,15 +219,26 @@ static void text(const struct layout *l, s32 cx, s32 cy, const char *s, u32 n, u
     }
 }
 
-void meter_draw_zone(const struct layout *l, u32 zone, s32 thirds, fill_fn fill, void *user)
+void meter_draw_zone(const struct layout *l, u32 zone, s32 thirds, u32 threshold, u32 bare, fill_fn fill, void *user)
 {
     /* The hexagon is drawn INSET pixels inside its cell, its outline LINE pixels wide; the slanted sides in steps of
        STEP rows (a rectangle fill is all there is), each piece wide enough to meet the next. */
     enum { INSET = 2, LINE = 2, STEP = 2 };
     s32 cx, cy, dy, r = (s32)l->r - INSET, hw = (s32)l->hw - INSET;
     char s[6];
-    u32 n, tint = thirds >= 3 ? C_BRIGHT : thirds <= -3 ? C_DARK : C_OUTLINE;
+    u32 n = meter_label(thirds, threshold, s), tint = !n ? C_OUTLINE : thirds >= 3 ? C_BRIGHT : thirds <= -3 ? C_DARK : C_GREY;
+    if (!n && bare) return;
     meter_centre(l, zone, &cx, &cy);
+    if (l->cell) {
+        s32 side = (s32)l->cell - 2 * INSET, x = cx - (s32)(l->cell / 2u) + INSET, y = cy - (s32)(l->cell / 2u) + INSET;
+        if (tint != C_OUTLINE) fill(user, x + LINE, y + LINE, side - 2 * LINE, side - 2 * LINE, tint);
+        fill(user, x, y, side, LINE, C_OUTLINE);
+        fill(user, x, y + side - LINE, side, LINE, C_OUTLINE);
+        fill(user, x, y + LINE, LINE, side - 2 * LINE, C_OUTLINE);
+        fill(user, x + side - LINE, y + LINE, LINE, side - 2 * LINE, C_OUTLINE);
+        text(l, cx, cy, s, n, thirds >= 3 ? C_TEXT_DARK : C_TEXT_LIGHT, fill, user);
+        return;
+    }
     for (dy = -r; dy < r; ) {
         s32 h, half, piece;
         if (2 * dy >= -r && 2 * dy < r) { h = r - (r + 1) / 2 - dy; if (h < 1) h = 1; half = hw; piece = LINE; }   /* the straight sides: one piece */
@@ -218,6 +252,5 @@ void meter_draw_zone(const struct layout *l, u32 zone, s32 thirds, fill_fn fill,
         }
         dy += h;
     }
-    n = meter_label(thirds, s);
     text(l, cx, cy, s, n, thirds >= 3 ? C_TEXT_DARK : C_TEXT_LIGHT, fill, user);
 }

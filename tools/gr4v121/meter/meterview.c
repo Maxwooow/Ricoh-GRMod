@@ -4,7 +4,9 @@
  * While the release is half pressed, the scene's brightness by zone against the exposure set is drawn over the live
  * view (meter_core.c: hexagons, a number from 1 EV off, as the alpha-7's rear display).  After a picture the last
  * values stay on the screen until the next half-press, and follow the exposure set (the dials, the compensation).
- * No menu yet: each picture taken moves on to the next of the three layouts (14, 33, 67 zones).
+ * Its settings are two bytes of the user settings (SET_* below): on / off, hexagons or squares, how many, the least
+ * difference that gets a value, whether zones without a value are drawn.  The camera menu that sets them is
+ * core/src/fw/gr4v121/aspect/metermenu.ts.
  *
  * Four entries, `meterview(ctx, which, a, b)`:
  *   0  the frame hook in the live view AE's task (a = the live view exposure object, [r4 + 0x34] there): every 4th
@@ -35,12 +37,23 @@
 typedef u32 uptr;
 typedef short s16;
 #define MAGIC 0x564d5247u /* "GRMV" */
-#define VERSION 2u
+#define VERSION 3u
 #define EVERY 4u
 #define MAX_DUMPS 30u
 #define NONE (-32768)
 #define PENDING_FRAMES 120u
 #define JUMP 128 /* q8 EV: a whole frame this far from the one before is not taken at once */
+/* The settings (two padding bytes of the user settings, 0 on every camera, kept with them):
+   byte 0: SET_ON; SET_ZONES the layout, 0 coarse, 1 medium, 2 fine (3 as 0); SET_BARE zones without a value are not
+   drawn; SET_BURN, SET_NO_PICTURE: for later steps, not read here; SET_SQUARE squares (15 / 35 / 77, one in the
+   middle of the picture) instead of the alpha-7's hexagons (14 / 33 / 67).
+   byte 1: the least difference shown, in thirds of an EV, stored ^ 3 in bits 0..2 (so 0 is 1 EV, the alpha-7's). */
+#define SET_ON 1u
+#define SET_ZONES_SHIFT 1
+#define SET_BARE 8u
+#define SET_BURN 16u
+#define SET_NO_PICTURE 32u
+#define SET_SQUARE 64u
 
 struct ctx {
     uptr magic;
@@ -57,7 +70,8 @@ struct ctx {
     u8 *(*timer_holder)(void);                      /* + 0xC: the elapsed timer */
     u32 (*tick)(void *);
     u8 *(*current)(u8 *);                           /* the application's current controller */
-    u32 colours[COLOURS];                           /* ARGB: outline, bright tint, dark tint, light text, dark text */
+    u32 colours[COLOURS];                           /* ARGB: outline, bright tint, dark tint, light text, dark text, grey tint */
+    const volatile u8 *settings;                    /* two bytes of the user settings: SET_* below, and the threshold */
 };
 
 struct state {
@@ -73,7 +87,8 @@ struct state {
     u32 surface[4];                                 /* as last seen: format, width, height, buffer */
     u8 *root;
     u8 *map;
-    u8 *ctrl, *seen;                                /* the controller while a half-press showed values; the one at the last render */
+    u8 *ctrl, *seen;
+    u32 style;                                      /* the settings the values on the screen were drawn with */                                /* the controller while a half-press showed values; the one at the last render */
     s16 scene[MAX_ZONES], older[MAX_ZONES], fresh[MAX_ZONES], falloff[MAX_ZONES];
     signed char shown[MAX_ZONES], next[MAX_ZONES];
     u32 sum[MAX_ZONES];
@@ -193,7 +208,7 @@ static void frame(const struct ctx *c, const u8 *object)
     struct layout l;
     const s16 *src;
     u8 *holder, *rec;
-    u32 z, differ = 0;
+    u32 z, differ = 0, style, density;
 
     if (!s) {
         u8 *timer, *th = c->timer_holder();
@@ -214,12 +229,18 @@ static void frame(const struct ctx *c, const u8 *object)
         s->dump = 0;
         if (s->dumps < MAX_DUMPS) write_out(c, s);
     }
-    if (!s->half && !s->frozen) {
+    style = (u32)c->settings[0] | (u32)c->settings[1] << 8;
+    density = (style >> SET_ZONES_SHIFT) & 3u;
+    if (density >= DENSITIES) density = 0;
+    if (style & SET_SQUARE) density |= 4u;          /* s->density: bits 0..1 the density, bit 2 squares */
+    if (density != s->density) { s->density = (u8)density; s->have = 0; s->frozen = 0; }   /* kept values were another layout's */
+    if (!(style & SET_ON)) s->frozen = 0;
+    if (!(style & SET_ON) || (!s->half && !s->frozen) || (!s->have && !s->half)) {
         if (s->show) { s->show = 0; notify(c, s); }
         return;
     }
     if (s->frames % EVERY) return;
-    meter_layout(s->density, &l);
+    meter_layout(s->density & 3u, s->density >> 2, &l);
     if (s->half && !s->full && sane(object)) compute(s, &l, object);
     if (!s->have) return;
     holder = c->ae_holder();
@@ -238,8 +259,9 @@ static void frame(const struct ctx *c, const u8 *object)
         s->next[z] = (signed char)t;
         if (s->shown[z] != s->next[z]) differ = 1;
     }
-    if (differ || !s->show) {
+    if (differ || !s->show || style != s->style) {
         for (z = 0; z < l.zones; z++) s->shown[z] = s->next[z];
+        s->style = style;
         s->show = 1;
         notify(c, s);
     }
@@ -253,7 +275,6 @@ static void key(const struct ctx *c, u32 sw, const u32 *event)
     kind = event[0] & 0xffu;
     if (sw == 2) {
         if (kind == 2 && !s->half) {
-            if (s->full) s->density = (u8)(s->density >= DENSITIES - 1 ? 0 : s->density + 1);   /* a picture was taken: the next layout */
             s->full = 0; s->frozen = 0; s->have = 0; s->jump = 0;
             s->half = 1; s->keys++;
         } else if (kind == 1 && s->half) {
@@ -269,7 +290,7 @@ static void fill(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour)
 {
     const struct canvas *cv = (const struct canvas *)user;
     const u32 *k = cv->colours;
-    u32 argb = k[colour], a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24;
+    u32 argb = k[colour], a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24, a5 = k[5] >> 24;
     s32 i, j;
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
@@ -280,7 +301,7 @@ static void fill(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour)
         u32 *p = cv->buffer + (u32)(y + j) * (u32)cv->width + (u32)x;
         for (i = 0; i < w; i++) {
             u32 a = p[i] >> 24;
-            if (!a || a == a0 || a == a1 || a == a2 || a == a3 || a == a4) p[i] = argb;
+            if (!a || a == a0 || a == a1 || a == a2 || a == a3 || a == a4 || a == a5) p[i] = argb;
         }
     }
 }
@@ -314,18 +335,18 @@ static void rendered(const struct ctx *c, u8 *root)
     if (format != 5 || !cv.buffer || ((uptr)cv.buffer & 3u) || width < SCREEN_W || height < SCREEN_H) { s->skipped++; return; }
     if (shooting && on) {
         s->surface[0] = format; s->surface[1] = width; s->surface[2] = height; s->surface[3] = (u32)(uptr)cv.buffer;
-        meter_layout(s->density, &l);
-        for (z = 0; z < l.zones; z++) meter_draw_zone(&l, z, s->shown[z], fill, &cv);
+        meter_layout(s->density & 3u, s->density >> 2, &l);
+        for (z = 0; z < l.zones; z++) meter_draw_zone(&l, z, s->shown[z], ((s->style >> 8) & 7u) ^ 3u, s->style & SET_BARE, fill, &cv);
         s->draws++; s->drawn = 1;
     } else if ((u32)(uptr)cv.buffer == s->surface[3]) {
         /* Its own pixels are still on this surface and do not belong there any more: taken off. */
         const u32 *k = c->colours;
-        u32 a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24, i, j;
+        u32 a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24, a5 = k[5] >> 24, i, j;
         for (j = 0; j < SCREEN_H; j++) {
             u32 *p = cv.buffer + j * width;
             for (i = 0; i < SCREEN_W; i++) {
                 u32 a = p[i] >> 24;
-                if (a && (a == a0 || a == a1 || a == a2 || a == a3 || a == a4)) p[i] = 0;
+                if (a && (a == a0 || a == a1 || a == a2 || a == a3 || a == a4 || a == a5)) p[i] = 0;
             }
         }
         s->erased++; s->drawn = 0;

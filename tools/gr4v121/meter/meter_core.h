@@ -20,16 +20,22 @@ typedef int s32;
 #define MAX_GRID 64
 #define DENSITIES 3
 
-/* A layout: pointy-top hexagons in `rows` rows of alternately `n` and `n - 1` zones, centred on the screen. */
+/* A layout, centred on the screen.  Style 0 (the alpha-7's): pointy-top hexagons in `rows` rows of alternately `n`
+   and `n - 1` zones.  Style 1: squares of `cell` pixels in `rows` rows of `n`, both odd, so one square is the
+   middle of the picture. */
 struct layout {
     u16 rows, n;
-    u16 r;          /* centre to a top or bottom corner */
-    u16 hw;         /* centre to a left or right side: round(r * sqrt(3) / 2) */
+    u16 r;          /* hexagons: centre to a top or bottom corner; squares: half a cell */
+    u16 hw;         /* hexagons: centre to a left or right side, round(r * sqrt(3) / 2); squares: half a cell */
     u16 zones;
     u16 scale;      /* the digits' pixel size */
+    u16 cell;       /* squares: the side; 0 for hexagons */
+    u16 spare;
 };
+#define STYLES 2
 
-void meter_layout(u32 density, struct layout *l);                      /* 0 coarse (14), 1 medium (33), 2 fine (67) */
+/* density 0 coarse, 1 medium, 2 fine: 14 / 33 / 67 hexagons, 15 (5 x 3) / 35 (7 x 5) / 77 (11 x 7) squares */
+void meter_layout(u32 density, u32 style, struct layout *l);
 void meter_centre(const struct layout *l, u32 zone, s32 *x, s32 *y);
 /* a / b, b > 0 (the camera's processor is not asked to divide). */
 u32 meter_udiv(u32 a, u32 b);
@@ -57,15 +63,15 @@ s32 meter_log2(u32 x);
 s32 meter_float_q8(u32 bits);
 /* q8 EV to thirds, rounded half away from zero. */
 s32 meter_thirds(s32 q8);
-/* As the alpha-7 does: nothing within 1 EV of the exposure set, "+1.0" .. "+3.0" / "-1.0" .. "-3.0", beyond 3 EV
-   "+" or "-" alone.  -> length, text in out[6]. */
-u32 meter_label(s32 thirds, char *out);
+/* Nothing nearer to the exposure set than `threshold` thirds (the alpha-7: 3, 1 EV); else "0", "+0.3" .. "+3.0" /
+   "-0.3" .. "-3.0", beyond 3 EV "+" or "-" alone.  -> length, text in out[6]. */
+u32 meter_label(s32 thirds, u32 threshold, char *out);
 
 /* Drawing: every rectangle goes to `fill`.  Colours are roles, the caller maps them to its palette. */
-enum { C_OUTLINE, C_BRIGHT, C_DARK, C_TEXT_LIGHT, C_TEXT_DARK, COLOURS };
+enum { C_OUTLINE, C_BRIGHT, C_DARK, C_TEXT_LIGHT, C_TEXT_DARK, C_GREY, COLOURS };
 typedef void (*fill_fn)(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour);
-/* One zone: its outline, and from 1 EV off the exposure set its tint (bright or dark) and its label (dark on the
-   bright tint, light on the dark one). */
-void meter_draw_zone(const struct layout *l, u32 zone, s32 thirds, fill_fn fill, void *user);
+/* One zone: its outline; with a label (meter_label) also a tint: bright from +1 EV (dark text), dark from -1 EV,
+   grey between (light text).  bare: a zone without a label is not drawn at all. */
+void meter_draw_zone(const struct layout *l, u32 zone, s32 thirds, u32 threshold, u32 bare, fill_fn fill, void *user);
 
 #endif

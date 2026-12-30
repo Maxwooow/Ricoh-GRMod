@@ -28,8 +28,16 @@ import { adr } from '../target';
 
 export const METERVIEW_MAGIC = 0x564d5247; // "GRMV" (bytes)
 /** ARGB on the 32-bit layer over the live view: the outline, the bright and the dark tint, the light and the dark text.
- * Their alphas mark the module's own pixels: none is one the UI palette has (checked at the build). */
-export const METERVIEW_COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000] as const;
+ * and the grey tint of a value under 1 EV. Their alphas mark the module's own pixels: none is one the UI palette has (checked at the build). */
+export const METERVIEW_COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000, 0x7e606060] as const;
+/**
+ * The settings: bytes 0x78A and 0x78B of the user settings (CURRENT() + 4 + ..), padding the factory-defaults
+ * initialiser (UserDataInitValue, emulated on its 30 records) never writes and no other addition uses: 0 on every
+ * camera, saved, loaded and copied to U1..U3 with the settings. Their bits: `tools/gr4v120/meter/meterview.c`.
+ */
+export const METER_BYTE = adr(0x550832a8) + 4 + 0x78a;
+export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_NO_PICTURE = 32;
+export const METER_THRESHOLD_BYTE = METER_BYTE + 1;
 
 function places() {
   const render = adr(0x535910ac);
@@ -114,7 +122,7 @@ export function installMeterView(p: Patch): MeterViewLayout {
   extendZeroFill(p);
   const module = meterViewModule();
   const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
-  const ctx = p.append(u32le([METERVIEW_MAGIC, flashTtlSlot(), a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, 0]), 16);
+  const ctx = p.append(u32le([METERVIEW_MAGIC, flashTtlSlot(), a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE]), 16);
   const code = p.append(module, 16);
   const entry = code + METERVIEW_ENTRY;
   const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;

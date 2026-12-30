@@ -13,7 +13,7 @@ subprocess.run(['gcc', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
 L = ctypes.CDLL(lib)
 
 class Layout(ctypes.Structure):
-    _fields_ = [(k, ctypes.c_uint16) for k in ('rows', 'n', 'r', 'hw', 'zones', 'scale')]
+    _fields_ = [(k, ctypes.c_uint16) for k in ('rows', 'n', 'r', 'hw', 'zones', 'scale', 'cell', 'spare')]
 FILL = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32)
 L.meter_log2.restype = ctypes.c_int32; L.meter_falloff.restype = ctypes.c_int32; L.meter_scene.restype = ctypes.c_int32; L.meter_udiv.restype = ctypes.c_uint32; L.meter_crop.restype = ctypes.c_uint32; L.meter_float_q8.restype = ctypes.c_int32; L.meter_thirds.restype = ctypes.c_int32; L.meter_label.restype = ctypes.c_uint32
 W, H = 720, 480
@@ -22,12 +22,12 @@ def check(name, ok):
     global fails
     print(('PASS ' if ok else 'FAIL ') + name); fails += not ok
 
-def layout(d):
-    l = Layout(); L.meter_layout(d, ctypes.byref(l)); return l
+def layout(d, style=0):
+    l = Layout(); L.meter_layout(d, style, ctypes.byref(l)); return l
 def centre(l, z):
     x, y = ctypes.c_int32(), ctypes.c_int32(); L.meter_centre(ctypes.byref(l), z, ctypes.byref(x), ctypes.byref(y)); return x.value, y.value
-def label(t):
-    b = ctypes.create_string_buffer(6); n = L.meter_label(t, b); return b.value.decode(), n
+def label(t, threshold=3):
+    b = ctypes.create_string_buffer(6); n = L.meter_label(t, threshold, b); return b.value.decode(), n
 def block_map(l, columns, rows, crop=65536):
     m = (ctypes.c_uint8 * (rows * columns))(); L.meter_map(ctypes.byref(l), columns, rows, crop, m, (ctypes.c_int32 * 224)()); return m
 def zones(l, lum, columns, rows, crop=65536):
@@ -37,10 +37,10 @@ def zones(l, lum, columns, rows, crop=65536):
     s = (ctypes.c_uint32 * 80)(); c = (ctypes.c_uint16 * 80)()
     L.meter_zones(ctypes.byref(l), block_map(l, columns, rows, crop), raw, columns, rows, s, c)
     return list(s)[:l.zones], list(c)[:l.zones]
-def rects(l, z, t):
+def rects(l, z, t, threshold=3, bare=0):
     out = []
     cb = FILL(lambda u, x, y, w, h, c: out.append((x, y, w, h, c)))
-    L.meter_draw_zone(ctypes.byref(l), z, t, cb, None)
+    L.meter_draw_zone(ctypes.byref(l), z, t, threshold, bare, cb, None)
     return out
 
 # 1. the layouts
@@ -53,6 +53,25 @@ for d, (n, rows, long_) in want.items():
     ys = sorted(set(y for _, y in cs)); ok &= len(ys) == rows and [sum(1 for _, y in cs if y == v) for v in ys] == [long_ - (k % 2) for k in range(rows)]
     check(f'layout {d}: {n} zones in {rows} rows of {long_} and {long_ - 1}, radius {l.r}, inside the screen and centred', ok)
 
+# 1b. the squares: odd numbers of columns and rows, the middle square on the middle of the screen, every block of a
+# flat frame in the square drawn over it, the drawing inside the cell
+for d, (cols, rows) in enumerate(((5, 3), (7, 5), (11, 7))):
+    l = layout(d, 1); cs = [centre(l, z) for z in range(l.zones)]
+    ok = l.zones == cols * rows and l.cell * cols <= W and l.cell * rows <= H and len(set(cs)) == l.zones
+    mx, my = cs[l.zones // 2]; ok &= abs(mx - W / 2) <= 1 and abs(my - H / 2) <= 1
+    s_, c = zones(l, [[1600] * 64 for _ in range(64)], 64, 64); ok &= all(s_[z] == c[z] * 100 and c[z] > 0 for z in range(l.zones)) and max(c) - min(c) <= max(c) * 0.35
+    m = block_map(l, 64, 64)
+    for j in range(64):
+        for i in range(64):
+            z = m[j * 64 + i]
+            if z != 0xff: ok &= abs((i + .5) * W / 64 - cs[z][0]) <= l.cell / 2 + 1 and abs((j + .5) * H / 64 - cs[z][1]) <= l.cell / 2 + 1
+    for z in range(l.zones):
+        for t, thr, bare in ((0, 3, 0), (4, 3, 0), (-12, 3, 0), (1, 0, 0), (0, 3, 1)):
+            rs = rects(l, z, t, thr, bare)
+            ok &= all(w > 0 and h > 0 and abs(x - cs[z][0]) <= l.cell / 2 + 1 and abs(x + w - cs[z][0]) <= l.cell / 2 + 1 and abs(y - cs[z][1]) <= l.cell / 2 + 1 and abs(y + h - cs[z][1]) <= l.cell / 2 + 1 for x, y, w, h, c_ in rs)
+            ok &= (rs == []) == (t == 0 and thr == 3 and bare == 1)
+    check(f'squares {d}: {cols} x {rows} of {l.cell} pixels, the middle one on the middle of the screen, blocks and drawing inside their cells', ok)
+
 # 2. log2, floats, thirds, labels
 worst = max(abs(L.meter_log2(x) - 256 * math.log2(x)) for x in list(range(1, 70000)) + [2 ** k + j for k in range(17, 32) for j in (0, 1, 12345, 2 ** k - 1)])
 check(f'log2 * 256 within {worst:.2f} of the true value (1 .. 2^32 - 1): under 0.006 EV', worst <= 1.5)
@@ -61,6 +80,7 @@ vals = [0.0, 1.0, -1.0, 3.0, 5.0, 5.406, 7.594, -2.3333, 0.3333, 9.96578, 0.001,
 check('floats to q8: rounded to 1/256, clamped at 128', all(L.meter_float_q8(f(v)) == max(-32767, min(32767, int(math.floor(abs(struct.unpack('<f', struct.pack('<f', v))[0]) * 256 + .5)) * (1 if v >= 0 else -1))) for v in vals))
 check('thirds: rounded half away from zero', [L.meter_thirds(q) for q in (0, 42, 43, 85, 128, 213, 214, 256, -42, -43, -256, 768, -810)] == [0, 0, 1, 1, 2, 2, 3, 3, 0, -1, -3, 9, -9])
 check('labels: none within 1 EV, the sign alone beyond 3 EV', [label(t)[0] for t in (0, 1, 2, 3, 4, 5, 6, 8, 9, 10, -1, -2, -3, -7, -9, -10, 30)] == ['', '', '', '+1.0', '+1.3', '+1.7', '+2.0', '+2.7', '+3.0', '+', '', '', '-1.0', '-2.3', '-3.0', '-', '+'])
+check('labels with another threshold: 0 shows every zone ("0" too), 2 EV hides up to +-1.7', [label(t, 0)[0] for t in (0, 1, -2, 3, -10)] == ['0', '+0.3', '-0.7', '+1.0', '-'] and [label(t, 6)[0] for t in (0, 3, 5, 6, -6, -7, 12)] == ['', '', '', '+2.0', '-2.0', '-2.3', '+'] and [label(t, 1)[0] for t in (0, 1, -1)] == ['', '+0.3', '-0.3'])
 import random
 random.seed(1)
 pairs = [(0, 1), (1, 1), (5, 7), (7, 5), (0xffffffff, 1), (0xffffffff, 0xffffffff), (0x80000000, 3), (123456789, 1000)] + [(random.getrandbits(random.randint(1, 32)), random.getrandbits(random.randint(1, 32)) or 1) for _ in range(20000)]
@@ -110,6 +130,15 @@ check(f'zero point: the spot-metered wall of test firmware 170 reads {d0 / 256:+
 d2 = L.meter_scene(int(2305.0 * 96 / 16 * 64), 64, 179104, 16111, 16652, q(3.0), 0) - (q(5.0) + q(3.0) - q(7.567) + 5 * 256) - 2214
 check(f'the same wall at +2 EV of compensation (multi-segment metering) reads {d2 / 256:+.2f} EV', abs(d2 / 256 - 2.52) < 0.05)
 
+# 3d. a value under 1 EV (a lower threshold): a grey tint with light text; `bare`: a zone without a value is not drawn
+for d in range(3):
+    l = layout(d); ok = True
+    for z in range(l.zones):
+        rs = rects(l, z, 2, 1); ok &= {r[4] for r in rs} == {0, 5, 3}
+        rs = rects(l, z, 0, 0); ok &= {r[4] for r in rs} == {0, 5, 3}
+        ok &= rects(l, z, 2, 3, 1) == [] and rects(l, z, 4, 6, 1) == [] and {r[4] for r in rects(l, z, 4, 6, 0)} == {0} and rects(l, z, -4, 3, 1) == rects(l, z, -4, 3, 0) != []
+    check(f'layout {d}: under 1 EV a grey tint and light text; a zone without a value: its outline, or nothing when bare', ok)
+
 # 4. the drawing: rectangles inside the zone's hexagon and the screen, no overlap between the tint and the outline, the label centred
 for d in range(3):
     l = layout(d); ok = True; most = 0
@@ -140,7 +169,7 @@ def picture(path, out):
     lum = [[w[j * 5 * columns + i] for i in range(columns)] for j in range(rows)]
     exposure = q(tv) + q(av) - q(sv) + 5 * 256
     top = max(map(max, lum))
-    colours = {0: (255, 255, 255, 179), 1: (255, 255, 255, 114), 2: (0, 0, 0, 141), 3: (255, 255, 255, 253), 4: (0, 0, 0, 253)}
+    colours = {0: (255, 255, 255, 179), 1: (255, 255, 255, 114), 2: (0, 0, 0, 141), 3: (255, 255, 255, 253), 4: (0, 0, 0, 253), 5: (96, 96, 96, 126)}
     sheet = Image.new('RGB', (W, 3 * H + 20), (20, 20, 20))
     for dn in range(3):
         l = layout(dn); s, c = zones(l, lum, columns, rows, crop)

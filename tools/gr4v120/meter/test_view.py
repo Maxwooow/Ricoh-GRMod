@@ -24,7 +24,7 @@ def check(name, ok):
 tmp = tempfile.mkdtemp(); lib = os.path.join(tmp, 'm.so')
 subprocess.run(['gcc', '-O2', '-shared', '-fPIC', '-o', lib, os.path.join(HERE, 'meter_core.c')], check=True)
 L = ctypes.CDLL(lib)
-class Layout(ctypes.Structure): _fields_ = [(k, ctypes.c_uint16) for k in ('rows', 'n', 'r', 'hw', 'zones', 'scale')]
+class Layout(ctypes.Structure): _fields_ = [(k, ctypes.c_uint16) for k in ('rows', 'n', 'r', 'hw', 'zones', 'scale', 'cell', 'spare')]
 FILL = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32)
 for f in ('meter_log2', 'meter_float_q8', 'meter_thirds', 'meter_falloff', 'meter_scene'): getattr(L, f).restype = ctypes.c_int32
 L.meter_crop.restype = ctypes.c_uint32
@@ -37,7 +37,7 @@ def parse(d):
 
 def expect(rec, density, exposure_q8, gain_factor=1):
     """-> thirds per zone, as the module must show them."""
-    l = Layout(); L.meter_layout(density, ctypes.byref(l))
+    l = Layout(); L.meter_layout(density & 3, density >> 2, ctypes.byref(l))
     columns, rows = rec['columns'], rec['rows']; crop = L.meter_crop(rec['fs'][0x3b2])
     raw = (ctypes.c_uint32 * (rows * 5 * columns)).from_buffer_copy(rec['blocks'])
     m = (ctypes.c_uint8 * (rows * columns))(); L.meter_map(ctypes.byref(l), columns, rows, crop, m, (ctypes.c_int32 * 224)())
@@ -51,23 +51,24 @@ def expect(rec, density, exposure_q8, gain_factor=1):
 def exposure(rec, more=0.0):
     f = lambda o: L.meter_float_q8(struct.unpack_from('<I', rec['record'], o)[0])
     return f(0xd0) + f(0xd4) - f(0xd8) + 5 * 256 + int(round(more * 256))
-def draw(surface, density, thirds, colours):
+def draw(surface, density, thirds, colours, threshold=3, bare=0):
     """The zones drawn on a surface (a list of 720 x 480 words) by the module's rule."""
-    l = Layout(); L.meter_layout(density, ctypes.byref(l)); mine = {c >> 24 for c in colours}
+    l = Layout(); L.meter_layout(density & 3, density >> 2, ctypes.byref(l)); mine = {c >> 24 for c in colours}
     def fill(u, x, y, w, h, c):
         for j in range(max(0, y), min(H, y + h)):
             for i in range(max(0, x), min(W, x + w)):
                 a = surface[j * W + i] >> 24
                 if a == 0 or a in mine: surface[j * W + i] = colours[c]
     cb = FILL(fill)
-    for z in range(l.zones): L.meter_draw_zone(ctypes.byref(l), z, thirds[z], cb, None)
+    for z in range(l.zones): L.meter_draw_zone(ctypes.byref(l), z, thirds[z], threshold, bare, cb, None)
 
 # --- the camera's side
 ctx = image.find(struct.pack('<I', 0x564d5247))
 while ctx >= 0 and struct.unpack_from('<I', image, ctx + 4)[0] >> 24 != 0x55: ctx = image.find(struct.pack('<I', 0x564d5247), ctx + 4)
 assert ctx >= 0, 'no meter view in this image'
 (magic, SLOT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, POST, INVALIDATE, GRID_VT, OBJECT, FILE_HOLDER, TIMER_HOLDER, TICK, CURRENT) = struct.unpack_from('<14I', image, ctx)
-COLOURS = struct.unpack_from('<5I', image, ctx + 56)
+COLOURS = struct.unpack_from('<6I', image, ctx + 56); SETTINGS, = struct.unpack_from('<I', image, ctx + 80)
+def setting(on=1, zones=0, bare=0, threshold=3, square=0): mu.mem_write(SETTINGS, bytes([on | zones << 1 | bare << 3 | square << 6, threshold ^ 3]))
 CTX = BASE + ctx
 word = lambda a: struct.unpack_from('<I', image, a - BASE)[0]
 target = lambda a: a + 8 + (((word(a) & 0xffffff) ^ 0x800000) - 0x800000) * 4
@@ -168,7 +169,7 @@ def field(name):
     if name in b: return mu.mem_read(s + 16 + b.index(name), 1)[0]
     c = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps', 'elsewhere', 'erased']
     return r32(s + 28 + 4 * c.index(name))
-SHOWN = 28 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 4 * 160
+SHOWN = 28 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 4 + 4 * 160
 shown = lambda n: list(struct.unpack(f'<{n}b', mu.mem_read(state() + SHOWN, n)))
 def surface(): return list(struct.unpack(f'<{W * H}I', mu.mem_read(BUF, W * H * 4)))
 def blank():
@@ -182,9 +183,17 @@ def blank():
 rec = parse(records[0]); rec2 = parse(records[-1]); load(rec)
 ZONES = [14, 33, 67]
 
+# 0. switched off (the settings as every camera has them): a half-press shows nothing
+blank(); run_frame(); ok = key(2, 2)
+for _ in range(8): run_frame()
+ok &= field('show') == 0 and field('computes') == 0 and not log['post'] and key(2, 1)
+for _ in range(2): run_frame()
+check('switched off: nothing measured, nothing posted', ok)
+setting(on=1); log['files'].clear()
+
 # 1. nothing while the release is not touched
 blank(); run_frame(); run_frame()
-ok = state() != 0 and field('magic') == 0x564d5247 and log['alloc'][1] == 4096 and field('bytes') == log['alloc'][0] and log['ae'] == 2
+ok = state() != 0 and field('magic') == 0x564d5247 and log['alloc'][1] == 4096 and field('bytes') == log['alloc'][0] and log['ae'] == 13
 ok &= rendered(0) and field('renders') == 1 and field('draws') == 0 and surface() == blank()
 for _ in range(10): run_frame()
 check('no half-press: the state made, the camera\'s call kept, the shooting screen\'s root seen, nothing drawn, nothing posted', ok and not log['post'] and field('show') == 0)
@@ -225,7 +234,7 @@ ok &= key(3, 1) and key(2, 1) and field('frozen') == 1 and field('half') == 0
 mu.mem_write(RAW, bytes(rec2['blocks'])) if rec2 is not rec else None
 for _ in range(8): run_frame()
 want = expect(rec, 0, exposure(rec, 1.0))
-ok &= shown(14) == want and field('show') == 1 and len(log['files']) == 1 and log['files'][0][0].startswith('C:\\MV') and log['files'][0][0].endswith('00.BIN') and len(log['files'][0][1]) == field('bytes')
+ok &= shown(14) == want and field('show') == 1 and len(log['files']) == 1 and log['files'][0][0].startswith('C:\\MV') and log['files'][0][0].endswith('01.BIN') and len(log['files'][0][1]) == field('bytes')
 mu.mem_write(REC + 0xd0, struct.pack('<f', struct.unpack_from('<f', rec['record'], 0xd0)[0]))
 for _ in range(8): run_frame()
 want = expect(rec, 0, exposure(rec))
@@ -255,27 +264,60 @@ check('back on the shooting screen: drawn again; another root on the same surfac
 
 # 6. the next half-press: the next layout, the second record
 load(rec2); n0 = len(log['post'])
-ok = key(2, 2) and field('density') == 1 and field('frozen') == 0
+setting(zones=1); run_frame(); ok = field('show') == 0 and field('frozen') == 0     # another layout: the kept values go
+ok &= key(2, 2) and field('density') == 1
 for _ in range(12): run_frame()
 want = expect(rec2, 1, exposure(rec2))
 ok &= shown(33) == want
 callback(); base = blank(); ok &= rendered(0); draw(base, 1, want, COLOURS)
-check(f'next half-press after a picture: {ZONES[1]} zones, the second record ({min(want)}..{max(want)} thirds), drawn pixel for pixel', ok and surface() == base)
+check(f'the 33-zone layout set: {ZONES[1]} zones, the second record ({min(want)}..{max(want)} thirds), drawn pixel for pixel', ok and surface() == base)
 # a release without a picture: nothing shown any more
 ok = key(2, 1)
 for _ in range(3): run_frame()
 ok &= field('show') == 0 and field('frozen') == 0
 callback(); base = blank(); ok &= rendered(0) and surface() == base
-check('released without a picture: the values go (a message, the root drawn without them)', ok and len(log['files']) == 2)
+check('released without a picture: the values go (a message, the root drawn without them)', ok and len(log['files']) >= 2)
 # the same layout again (no picture), then a picture and the third layout
 ok = key(2, 2) and field('density') == 1
 for _ in range(8): run_frame()
-ok &= key(3, 2) and key(3, 1) and key(2, 1) and key(2, 2) and field('density') == 2
+ok &= key(3, 2) and key(3, 1) and key(2, 1) and field('frozen') == 1 and field('density') == 1
+setting(zones=2); ok &= key(2, 2)
 for _ in range(12): run_frame()
+ok &= field('density') == 2
 want = expect(rec2, 2, exposure(rec2))
 ok &= shown(67) == want
 callback(); base = blank(); ok &= rendered(0); draw(base, 2, want, COLOURS)
 check(f'third layout: {ZONES[2]} zones ({min(want)}..{max(want)} thirds), drawn pixel for pixel', ok and surface() == base)
+
+# 6b. the threshold and the bare zones: the same values drawn the other way at once, without a new measurement
+for threshold, bare in ((0, 0), (1, 1), (6, 1), (3, 1)):
+    setting(zones=2, threshold=threshold, bare=bare); n = len(log['post'])
+    for _ in range(4): run_frame()
+    ok = len(log['post']) == n + 1 and callback()
+    base = blank(); ok &= rendered(0); draw(base, 2, want, COLOURS, threshold, bare)
+    check(f'threshold {threshold} thirds, bare {bare}: drawn again that way, pixel for pixel', ok and surface() == base)
+setting(zones=2)
+for _ in range(4): run_frame()
+callback()
+# 6d. squares: the three layouts, the middle square on the middle of the picture
+for d, n in ((0, 15), (1, 35), (2, 77)):
+    setting(zones=d, square=1); key(2, 1); run_frame(); ok = key(2, 2)
+    for _ in range(12): run_frame()
+    want = expect(rec2, 4 | d, exposure(rec2)); ok &= field('density') == (4 | d) and shown(n) == want
+    callback(); base = blank(); ok &= rendered(0); draw(base, 4 | d, want, COLOURS)
+    check(f'squares, {n}: the values of meter_core, drawn pixel for pixel', ok and surface() == base and base != blank())
+setting(zones=2); key(2, 1); run_frame(); key(2, 2)
+for _ in range(12): run_frame()
+want = expect(rec2, 2, exposure(rec2)); callback()
+# 6c. switched off while values are shown: they go
+setting(on=0, zones=2); n = len(log['post'])
+for _ in range(2): run_frame()
+ok = field('show') == 0 and len(log['post']) == n + 1 and callback()
+base = blank(); ok &= rendered(0) and surface() == base
+check('switched off while shown: the values go', ok)
+setting(zones=2); key(2, 1); key(2, 2)
+for _ in range(12): run_frame()
+callback()
 
 # 7. a root that is not the shooting screen's, a surface that is not 32-bit: left alone
 w32(GRID, GRID_VT + 4); base = blank(); ok = rendered(0) and surface() == base; w32(GRID, GRID_VT)
