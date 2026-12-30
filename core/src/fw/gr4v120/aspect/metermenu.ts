@@ -15,11 +15,17 @@
  * On/Off line shows its value in the submenu (the camera's icons); the others have no value icon there (their
  * value-draw function is 0, as lines of the camera's own records 12, 13, 16 and 17), and their lists' rows are text
  * alone: the row is set with the camera's function and its icon then hidden.
- * The Fn / ADJ function that switches the display is not written yet.
+ *
+ * And an Fn function, 0x2F "Zone Metering Display" (`installFnToggle` of `lamp.ts`, as Constant Light's): offered
+ * for the Fn buttons and the Movie button (pressed, held); a press switches the display on or off (bit 0 of the
+ * first byte, the same the menu sets). Its icon is a hexagon on the tile of the camera's Fn icons. The ADJ lever's
+ * function is not written yet.
  */
 import { FirmwareError } from '../../types';
 import { assembleWords } from './arm';
-import { LANGUAGES, Patch, expectWord, widenTextRows } from './build';
+import { ICON_CATALOG, LANGUAGES, LOOKUP_BOUNDS, Patch, concat, expectWord, u16le, u32le, widenTextRows } from './build';
+import { assembleWords as asm, movImmediate, movWord } from './arm';
+import { installFnToggle } from './lamp';
 import {
   DATESTAMP_ON_OFF_NAMES, DATESTAMP_STYLE_NAMES, ICON_OFF, ICON_ON, LIST_CONTROLLER_ID, LIST_SET_ITEM, StillLine, SUBMENU_CONTROLLER_ID, SUB_SET_ICON, TEXT_OFF, TEXT_ON,
   TOP_SET_TITLE, addListRecords, addSubmenuRecord, hookControllerFactory, installTexts, listTemplate, submenuTemplate,
@@ -33,12 +39,18 @@ export const METER_LIST_IDS = { on: 0x020001f1, style: 0x020001f2, zones: 0x0200
 export const METER_TEXT = { name: 1060, onOff: 1061, style: 1062, zones: 1063, from: 1064, shown: 1065, hexagons: 1066, squares: 1067, count: 1068, ev: 1074, all: 1082, valued: 1083 } as const;
 /** Link Exposure and Focus Point: the last line of the Exposure Settings page (the new line follows it). */
 const LINK_AE_AF_ID = 0x02000081;
+/** The Fn function: above the function switches' bound 0x2D (sensor shift's is 0x2E). */
+export const FN_METER = 0x2f;
+/** Identity 25 of the ratio icon numbers, never given out (as 734..740). */
+export const METER_ICON_ID = 741;
 const TOP_SET_ICON = adr(0x5359d6f4); // (menu line, icon)
 const SET_VISIBLE = adr(0x535acd84); // (view, visible)
 /** A list row's icon view (the camera's row setter 0x5359E1BC shows it and gives it the icon). */
 const ROW_ICON = 0xf0;
 
 // In the camera's order of languages: cs da en fi fr de el hu it ja ko nl pl pt ru zh-CN es sv th zh-TW tr.
+// Only characters the camera's own texts of the language have (core/test/metermenu.test.ts): hence "Standard" for the
+// hexagons in Chinese and "honeycomb" in Japanese and Korean, and "lower limit" for the least difference shown.
 export const METER_NAMES: readonly string[] = [
   'Zónové měření na displeji', 'Zonemåling på skærm', 'Zone Metering Display', 'Vyöhykemittauksen näyttö', 'Affichage mesure par zones', 'Zonenmessanzeige', 'Προβολή μέτρησης ζωνών',
   'Zónamérés kijelzése', 'Display misurazione a zone', 'ゾーン測光表示', '존 측광 표시', 'Zonemeting weergeven', 'Wyświetlanie pomiaru stref', 'Exibição de medição por zonas',
@@ -51,8 +63,8 @@ export const METER_ZONES_NAMES: readonly string[] = [
 ];
 export const METER_FROM_NAMES: readonly string[] = [
   'Zobrazit hodnoty od', 'Vis værdier fra', 'Show Values From', 'Näytä arvot alkaen', 'Afficher les valeurs à partir de', 'Werte anzeigen ab', 'Εμφάνιση τιμών από',
-  'Értékek megjelenítése ettől', 'Mostra valori da', '数値を表示する差', '수치 표시 시작', 'Waarden tonen vanaf', 'Pokaż wartości od', 'Mostrar valores a partir de',
-  'Показывать значения от', '数值显示起点', 'Mostrar valores desde', 'Visa värden från', 'แสดงค่าตั้งแต่', '數值顯示起點', 'Değerleri göstermeye başla',
+  'Értékek megjelenítése ettől', 'Mostra valori da', '数値表示の下限', '수치 표시 시작', 'Waarden tonen vanaf', 'Pokaż wartości od', 'Mostrar valores a partir de',
+  'Показывать значения от', '数值显示下限', 'Mostrar valores desde', 'Visa värden från', 'แสดงค่าตั้งแต่', '數值顯示下限', 'Değerleri göstermeye başla',
 ];
 export const METER_SHOWN_NAMES: readonly string[] = [
   'Zobrazené zóny', 'Viste zoner', 'Zones Shown', 'Näytettävät vyöhykkeet', 'Zones affichées', 'Angezeigte Zonen', 'Εμφανιζόμενες ζώνες',
@@ -61,8 +73,8 @@ export const METER_SHOWN_NAMES: readonly string[] = [
 ];
 export const METER_HEXAGONS_NAMES: readonly string[] = [
   'Šestiúhelníky', 'Sekskanter', 'Hexagons', 'Kuusikulmiot', 'Hexagones', 'Sechsecke', 'Εξάγωνα',
-  'Hatszögek', 'Esagoni', '六角形', '육각형', 'Zeshoeken', 'Sześciokąty', 'Hexágonos',
-  'Шестиугольники', '六边形', 'Hexágonos', 'Hexagoner', 'หกเหลี่ยม', '六邊形', 'Altıgenler',
+  'Hatszögek', 'Esagoni', 'ハニカム', '벌집', 'Zeshoeken', 'Sześciokąty', 'Hexágonos',
+  'Шестиугольники', '标准', 'Hexágonos', 'Hexagoner', 'หกเหลี่ยม', '標準', 'Altıgenler',
 ];
 export const METER_SQUARES_NAMES: readonly string[] = [
   'Čtverce', 'Kvadrater', 'Squares', 'Neliöt', 'Carrés', 'Quadrate', 'Τετράγωνα',
@@ -77,7 +89,7 @@ export const METER_ALL_NAMES: readonly string[] = [
 export const METER_VALUED_NAMES: readonly string[] = [
   'Jen s hodnotou', 'Kun med værdi', 'Only With a Value', 'Vain arvolliset', 'Avec valeur uniquement', 'Nur mit Wert', 'Μόνο με τιμή',
   'Csak értékkel', 'Solo con valore', '数値のあるゾーンのみ', '수치가 있는 존만', 'Alleen met waarde', 'Tylko z wartością', 'Só com valor',
-  'Только со значением', '起点以内不显示', 'Solo con valor', 'Endast med värde', 'เฉพาะที่มีค่า', '起點以內不顯示', 'Yalnızca değerli',
+  'Только со значением', '下限以内不显示', 'Solo con valor', 'Endast med värde', 'เฉพาะที่มีค่า', '下限以內不顯示', 'Yalnızca değerli',
 ];
 /** The same in every language: the numbers of zones (hexagons, then squares) and the differences. */
 export const METER_COUNT_TEXTS = ['14', '33', '67', '15 (5 x 3)', '35 (7 x 5)', '77 (11 x 7)'] as const;
@@ -104,6 +116,52 @@ export function installMeterTexts(patch: Patch): void {
   if (entries.some((e) => e.names.length !== LANGUAGES) || new Set(entries.map((e) => e.id)).size !== entries.length) fail('texts');
   widenTextRows(patch, Math.max(...entries.map((e) => e.id)));
   installTexts(patch, entries);
+}
+
+/** The 40 x 40 icon: a pointy-top hexagon's outline on the tile of the camera's ADJ and Fn icons (as `drawLampIcon`). */
+export function drawMeterIcon(): Uint8Array {
+  const px = new Uint8Array(40 * 40 * 4);
+  // Distance to the centre in "hexagon radii": 1 on the outline of a pointy-top hexagon with corner distance r.
+  const hex = (x: number, y: number, r: number): number => {
+    const dx = Math.abs(x - 20), dy = Math.abs(y - 20);
+    return Math.max(dx / (r * 0.8660254), (dx * 0.5 + dy * 0.8660254) / (r * 0.8660254));
+  };
+  const cover = (x: number, y: number): number => (hex(x, y, 14) <= 1 && hex(x, y, 11) > 1) || hex(x, y, 3.2) <= 1 ? 1 : 0;
+  for (let y = 0; y < 40; y++) {
+    for (let x = 0; x < 40; x++) {
+      const i = (y * 40 + x) * 4;
+      if (x < 1 || y < 1 || x > 38 || y > 38) px.set([255, 255, 255, 0], i);
+      else if (x === 1 || y === 1 || x === 38 || y === 38) px.set([128, 128, 128, 255], i);
+      else {
+        let sum = 0;
+        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) sum += cover(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4);
+        const v = sum / 16;
+        px.set([Math.round(53 + (255 - 53) * v), Math.round(53 + (255 - 53) * v), Math.round(54 + (255 - 54) * v), 255], i);
+      }
+    }
+  }
+  return px;
+}
+
+/** The Fn function's icon (once, before the menus use it). Returns ICONBIN with the icon appended. */
+export function installMeterIcon(patch: Patch, iconbin: Uint8Array): Uint8Array {
+  if (patch.word(ICON_CATALOG + METER_ICON_ID * 4) !== 0) throw new FirmwareError('unexpected-layout', 'icon number already in use');
+  const pad = (4 - (iconbin.length % 4)) % 4;
+  const offset = iconbin.length + pad;
+  const descriptor = patch.append(concat([u16le([1, 40, 40, 0]), u32le([offset / 4])]), 16);
+  patch.write(ICON_CATALOG + METER_ICON_ID * 4, u32le([descriptor]));
+  for (const [site, register] of LOOKUP_BOUNDS) {
+    if ((patch.word(site) & 0xfff0f000) >>> 0 !== (0xe3000000 | (register << 12)) >>> 0) throw new FirmwareError('unexpected-layout', 'icon bound is not a MOVW');
+    patch.setWord(site, movWord(register, Math.max(METER_ICON_ID, movImmediate(patch.word(site)))), 'icon upper bound');
+  }
+  return concat([iconbin, new Uint8Array(pad), drawMeterIcon()]);
+}
+
+/** The Fn function (after Constant Light's, before sensor shift's): a press switches the display over. */
+export function installMeterFn(patch: Patch): number {
+  const toggle = patch.append((at) => asm(`${LOAD}; eor r3, r3, #${METER_ON}; strb r3, [r2]; bx lr`, at), 16);
+  installFnToggle(patch, FN_METER, METER_TEXT.name, METER_ICON_ID, toggle, 'zone metering');
+  return toggle;
 }
 
 /** The still-menu line (its draw function; before the still menu is built): On or Off, and the name. */

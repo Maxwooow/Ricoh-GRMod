@@ -169,7 +169,7 @@ def field(name):
     if name in b: return mu.mem_read(s + 16 + b.index(name), 1)[0]
     c = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps', 'elsewhere', 'erased']
     return r32(s + 28 + 4 * c.index(name))
-SHOWN = 28 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 4 + 4 * 160
+SHOWN = 28 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 8 + 4 * 160
 shown = lambda n: list(struct.unpack(f'<{n}b', mu.mem_read(state() + SHOWN, n)))
 def surface(): return list(struct.unpack(f'<{W * H}I', mu.mem_read(BUF, W * H * 4)))
 def blank():

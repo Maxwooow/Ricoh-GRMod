@@ -37,7 +37,7 @@
 typedef u32 uptr;
 typedef short s16;
 #define MAGIC 0x564d5247u /* "GRMV" */
-#define VERSION 3u
+#define VERSION 4u
 #define EVERY 4u
 #define MAX_DUMPS 30u
 #define NONE (-32768)
@@ -88,7 +88,8 @@ struct state {
     u8 *root;
     u8 *map;
     u8 *ctrl, *seen;
-    u32 style;                                      /* the settings the values on the screen were drawn with */                                /* the controller while a half-press showed values; the one at the last render */
+    u32 style;                                      /* the settings the values on the screen were drawn with */
+    u32 settings;                                   /* the two setting bytes at the last frame */                                /* the controller while a half-press showed values; the one at the last render */
     s16 scene[MAX_ZONES], older[MAX_ZONES], fresh[MAX_ZONES], falloff[MAX_ZONES];
     signed char shown[MAX_ZONES], next[MAX_ZONES];
     u32 sum[MAX_ZONES];
@@ -230,6 +231,7 @@ static void frame(const struct ctx *c, const u8 *object)
         if (s->dumps < MAX_DUMPS) write_out(c, s);
     }
     style = (u32)c->settings[0] | (u32)c->settings[1] << 8;
+    s->settings = style;
     density = (style >> SET_ZONES_SHIFT) & 3u;
     if (density >= DENSITIES) density = 0;
     if (style & SET_SQUARE) density |= 4u;          /* s->density: bits 0..1 the density, bit 2 squares */

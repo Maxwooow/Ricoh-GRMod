@@ -131,5 +131,83 @@ def factory(i):
 ok = len(hook) >= 1 and factory(MENU) == (0x020000d0, 0x1234) and all(factory(i) == (0x02000094, 0x1234) for i in LISTS)
 ok &= all(factory(i) == (i, 0x1234) for i in (MENU - 1, LISTS[-1] + 1, 0x02000081, 0x020000d0, 0, 0xffffffff, 0x020001d2))
 check('controller factory: the submenu controller for the line, the list controller for its five lists, every other id as it was', ok)
+
+# --- the Fn function 0x2F (installFnToggle, lamp.ts)
+FN, ICON = 0x2f, 741
+def find(*words):
+    return [BASE + o for o in range(OFFICIAL - BASE, len(image) - 4 * len(words), 4) if all(w is None or u32(BASE + o + 4 * k) == w for k, w in enumerate(words))]
+def leave(pc, regs, steps=400):
+    """Run added code from pc until it goes back to the camera's code (or returns to STOP): -> (where, registers by name)."""
+    names = dict(r0=UC_ARM_REG_R0, r1=UC_ARM_REG_R1, r2=UC_ARM_REG_R2, r3=UC_ARM_REG_R3, r6=UC_ARM_REG_R6, sl=UC_ARM_REG_R10, fp=UC_ARM_REG_R11, sp=UC_ARM_REG_SP, lr=UC_ARM_REG_LR)
+    for k, v in dict(sp=0x5f080000, lr=STOP, **regs).items(): mu.reg_write(names[k], v)
+    for _ in range(steps):
+        mu.emu_start(pc, 0, count=1); pc = mu.reg_read(UC_ARM_REG_PC)
+        if pc < OFFICIAL: break
+    return pc, {k: mu.reg_read(v) for k, v in names.items()}, mu.reg_read(UC_ARM_REG_CPSR) >> 28
+movw = lambda rd, v: 0xe3000000 | rd << 12 | (v & 0xfff) | (v & 0xf000) << 4
+name = find(0xe3510000 | FN, 0x03000000 | movw(0, T['name']) & 0x00ffffff, 0x012fff1e)
+ok = len(name) == 1
+if ok:
+    where, r, _ = leave(name[0], dict(r1=FN, r0=0x77)); ok &= where == STOP and r['r0'] == T['name']
+    where, r, _ = leave(name[0], dict(r1=5, r0=0x77)); ok &= where != STOP and r['r0'] == 0x77 and r['r1'] == 5
+    entry = [BASE + o for o in range(0, OFFICIAL - BASE, 4) if image[o + 3] == 0xea and BASE + o + 8 + (((u32(BASE + o) & 0xffffff) ^ 0x800000) - 0x800000) * 4 == name[0]]
+    ok &= len(entry) == 1 and where in (entry[0] + 4,)
+check('Fn function name: 0x2F is "Zone Metering Display"; any other number goes on to the camera\'s lookup (or the earlier addition\'s), nothing changed', ok)
+icon = find(0xe3510000 | FN, None, 0xe3520000, 0x13a00000, 0x03000000 | movw(0, ICON) & 0x00ffffff, 0xe12fff1e)
+ok = len(icon) == 1
+if ok:
+    ok &= leave(icon[0], dict(r1=FN, r2=0, r0=9))[:2][1]['r0'] == ICON and leave(icon[0], dict(r1=FN, r2=1, r0=9))[1]['r0'] == 0
+    where, r, _ = leave(icon[0], dict(r1=0x29, r2=0, r0=9)); ok &= where != STOP or r['r0'] != ICON
+check('Fn function icon: 0x2F is the new icon (none for the second variant); another number is not', ok)
+toggle = find(None, None, 0xe5d23000, 0xe2233001, 0xe5c23000, 0xe12fff1e)
+put(0x44); ok = len(toggle) == 1 and leave(toggle[0], {})[0] == STOP and byte() == 0x45 and leave(toggle[0], {})[0] == STOP and byte() == 0x44
+check('the switch-over: bit 0 of the first setting byte, nothing else', ok)
+# the lists: the camera's Fn list (39 functions) and the Movie button's two, each with 0x2F last (after Constant Light's 0x29 when it is built)
+official = bytes([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x2d, 0x2c, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x2b, 0x23, 0x24])
+movie = bytes([0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x2d, 0x2c, 0x1e, 0x1f, 0x20, 0x22, 0x2b, 0x23, 0x24])
+added = image[OFFICIAL - BASE:]
+ok = all(added.count(l + bytes([FN, 0])) + added.count(l + bytes([0x29, FN, 0])) == 1 for l in (official, movie, movie + bytes([0x25, 0x26])))
+check('the Fn buttons\' list and the Movie button\'s two: each once with 0x2F last', ok)
+# the buttons' switch: a press that will be carried out switches over; a release, or a question (the key guide, the timers), does not
+press = find(0xe3520000 | FN, None, 0xe3560000)
+ok = len(press) == 1
+if ok:
+    st = press[0]; posters = []
+    for a in range(st, st + 0x80, 4):
+        w0, w1, w3 = u32(a), u32(a + 4), u32(a + 12)
+        if w0 & 0xfff0f000 == 0xe3001000 and w1 & 0xfff0f000 == 0xe3401000:
+            imm = lambda w: (w >> 4) & 0xf000 | w & 0xfff
+            posters.append((imm(w0) | imm(w1) << 16, imm(w3)))
+    ok &= len(posters) == 3
+    F1, F2, F3 = 0x58010000, 0x58020000, 0x58030000
+    def pressed(fn, released, ret):
+        for a, v in ((F1 - 0xc, F2), (F2 - 0xc, F3), (F3 - 0xc, 0x58040000), (0x58040000 - 4, ret)): mu.mem_write(a, struct.pack('<I', v))
+        put(0x40); where, r, flags = leave(st, dict(r2=fn, r6=released, fp=F1 + 0), 200) if False else leave(st, dict(r2=fn, r6=released, fp=F1))
+        return where, byte() == 0x41, r, flags
+    mu.mem_write(F1 - 0xc, struct.pack('<I', F2))
+    ends = set()
+    for start, length in posters:
+        for ret in (start, start + length - 4):
+            where, switched, r, _ = pressed(FN, 0, ret); ok &= switched; ends.add(where)
+        for ret in (start - 4, start + length):
+            where, switched, r, _ = pressed(FN, 0, ret); ok &= not switched or any(s2 <= ret < s2 + l2 for s2, l2 in posters); ends.add(where)
+        where, switched, r, _ = pressed(FN, 1, start); ok &= not switched; ends.add(where)
+    ok &= len(ends) == 1 and u32(list(ends)[0]) == 0xe3560000                       # the switch's common end: cmp r6, #0
+    where, switched, r, flags = pressed(5, 0, posters[0][0]); ok &= not switched and r['r2'] == 5 and where not in ends
+    where2, switched, r, flags = pressed(0x2e, 0, posters[0][0]); ok &= not switched
+check('the buttons\' function switch: 0x2F switches over at a press that is carried out (the caller chain returns into one of the three functions that post), not at a release, not for a question; then the switch\'s end; other functions go on as before', ok)
+mv = find(0xe35a0000 | FN, None, None, None)
+mv = [a for a in mv if u32(a + 8) >> 24 == 0xeb]
+ok = len(mv) == 1
+if ok:
+    put(0); where, r, _ = leave(mv[0], dict(sl=FN)); ok &= byte() == 1 and u32(where) == 0xe51b2030              # the Movie switch's end: ldr r2, [fp, #-0x30]
+    put(0); where3, r, _ = leave(mv[0], dict(sl=7)); ok &= byte() == 0 and where3 != where
+held = find(0xe3500000 | FN, None)
+held = [a for a in held if u32(a + 4) >> 24 == 0x0a]
+ok &= len(held) == 1
+if ok:
+    put(0); w1, r, _ = leave(held[0], dict(r0=FN)); ok &= byte() == 0 and u32(w1) == 0xe51b2030
+    w2, r, _ = leave(held[0], dict(r0=7)); ok &= w2 != w1 and r['r0'] == 7
+check('the Movie button: pressed or held it switches over, then the switch\'s end; the end of a hold does nothing; other functions go on as before', ok)
 print('ALL PASS' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

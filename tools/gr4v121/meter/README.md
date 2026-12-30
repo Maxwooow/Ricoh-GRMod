@@ -68,8 +68,13 @@ The camera menu is `core/src/fw/gr4v121/aspect/metermenu.ts` (2026-12-31, as the
 "zones shown" as two lines): a line "Zone Metering Display" last on the still menu's Exposure Settings page, opening
 a submenu of five lines (On/Off, Style, Number of Zones, Show Values From, Zones Shown), each a list. Checked by
 `test_menu.py` in a built firmware (every list function, the submenu's value line, the still menu's line, the
-controller factory). Not written yet: the Fn / ADJ function that switches the display (as `lamp.ts`), the imprint
-on the picture, the release without a picture. Until a camera's menu switches it on, the display is off (the bytes
-are 0).
+controller factory, the Fn function). On a camera (test firmware 176, 2026-12-31): the menu and every setting
+work; its state files show the squares, 77 zones and the bare zones drawn, nothing failed.
+
+An Fn function, 0x2F (`installFnToggle` in `lamp.ts`, modelled on Constant Light's and chained after it as sensor
+shift's is): offered for the Fn buttons and the Movie button, a press switches the display on or off. Texts: only
+characters the camera's own texts of a language have (`core/test/metermenu.test.ts`), so the hexagons are
+"Standard" in Chinese. Not written yet: the ADJ lever's function, the imprint on the picture, the release without
+a picture. Until a camera's menu switches it on, the display is off (the bytes are 0).
 
     python3 tools/gr4v121/meter/test_menu.py BUILT_RTOS.bin OFFICIAL_RTOS_LENGTH   # 0x140b600 (1.20), 0x140ce00 (1.21)

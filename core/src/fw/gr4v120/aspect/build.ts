@@ -68,7 +68,7 @@ import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
 import { installMeterView } from './meterview';
-import { installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
+import { installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
@@ -1272,6 +1272,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   // The zone metering display (test builds): its texts and its line, last of the Exposure Settings page.
   if (test.meterView) {
     installMeterTexts(patch);
+    icons = installMeterIcon(patch, icons);
     stillLines.push(meterStillLine(patch));
   }
   // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
@@ -1355,6 +1356,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   // Constant Light on the ADJ lever (one more function, after exposure preview's) and as an Fn function.
   const lampTable = lamp ? installLampAdj(patch, lamp, lampAdjFunction(!!ep)) : epTable;
   if (lamp) installLampFn(patch, lamp);
+  if (test.meterView) installMeterFn(patch);
   // Sensor Shift on the ADJ lever (one more function, the last) and as an Fn function (after Constant Light's, which copies the lists first).
   const adjTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
   if (shift) installShiftFn(patch, shift);

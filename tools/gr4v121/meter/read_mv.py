@@ -4,7 +4,7 @@
     read_mv.py FILE.BIN ...     per file: the keys' state, the counters of every step, what was measured and what was shown"""
 import struct, sys
 
-ZONES = [14, 33, 67]
+ZONES = [14, 33, 67, 0, 15, 35, 77, 0]    # by `density`: bits 0..1 the density, bit 2 squares (version 3)
 BYTES = ['half', 'full', 'frozen', 'show', 'density', 'crop', 'map_density', 'map_crop', 'dump', 'jump', 'have', 'drawn']
 COUNTS = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps', 'elsewhere', 'erased']
 INPUTS = ['columns', 'rows', 'gain', 'base', 'time_us', 'lv_av_bits', 'tv_bits', 'av_bits', 'sv_bits', 'gain_9c', 'av_1488_bits']
@@ -12,17 +12,19 @@ INPUTS = ['columns', 'rows', 'gain', 'base', 'time_us', 'lv_av_bits', 'tv_bits',
 
 def parse(d):
     magic, version, size, boot = struct.unpack_from('<4I', d, 0)
-    if magic != 0x564d5247 or (version, size) not in ((1, 2340), (2, 2364)) or len(d) < size: raise ValueError('not a meter view state of version 1 or 2')
+    if magic != 0x564d5247 or (version, size) not in ((1, 2340), (2, 2364), (3, 2368), (4, 2372)) or len(d) < size: raise ValueError('not a meter view state of version 1 to 4')
     r = dict(boot=boot, version=version)
     counts, inputs = (COUNTS[:17], INPUTS[:9]) if version == 1 else (COUNTS, INPUTS)
     o = 28 + 4 * len(counts)
-    r.update(dict.fromkeys(COUNTS + INPUTS, 0)); r.update(ctrl=0, seen=0)
+    r.update(dict.fromkeys(COUNTS + INPUTS, 0)); r.update(ctrl=0, seen=0, style=0, settings=None)
     r.update(zip(BYTES, d[16:28])); r.update(zip(counts, struct.unpack_from(f'<{len(counts)}I', d, 28))); r.update(zip(inputs, struct.unpack_from(f'<{len(inputs)}I', d, o)))
     o += 4 * len(inputs)
     r['exposure'], r['mean'] = struct.unpack_from('<2i', d, o)
     r['surface'] = struct.unpack_from('<4I', d, o + 8); r['root'], r['map'] = struct.unpack_from('<2I', d, o + 24)
     o += 32
     if version >= 2: r['ctrl'], r['seen'] = struct.unpack_from('<2I', d, o); o += 8
+    if version >= 3: r['style'], = struct.unpack_from('<I', d, o); o += 4     # the two setting bytes the values were drawn with
+    if version >= 4: r['settings'], = struct.unpack_from('<I', d, o); o += 4  # and as they were at the last frame
     for k, name in enumerate(('scene', 'older', 'fresh', 'falloff')): r[name] = struct.unpack_from('<80h', d, o + 160 * k)
     o += 640
     r['shown'] = struct.unpack_from('<80b', d, o); r['next'] = struct.unpack_from('<80b', d, o + 80)
@@ -34,7 +36,7 @@ def parse(d):
 
 def main(argv):
     for path in argv:
-        r = parse(open(path, 'rb').read()); n = ZONES[r['density']] if r['density'] < 3 else 0
+        r = parse(open(path, 'rb').read()); n = ZONES[r['density'] & 7]
         print(f"{path}: boot {r['boot']:08x}  layout {r['density']} ({n} zones)  crop {r['crop']}  keys: half {r['half']} full {r['full']} frozen {r['frozen']} shown {r['show']}")
         print('  ' + '  '.join(f"{k} {r[k]}" for k in COUNTS))
         print(f"  blocks {r['columns']} x {r['rows']}  live view: gain {r['gain']} / {r['base']}, {r['time_us']} us, Av {r['lv_av']:.2f}  set: Tv {r['tv']:.3f} Av {r['av']:.3f} Sv {r['sv']:.3f} -> {r['exposure'] / 256:.3f}  frame mean {r['mean'] / 256:.3f}")
