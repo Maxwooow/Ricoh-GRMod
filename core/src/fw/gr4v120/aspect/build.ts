@@ -67,7 +67,7 @@ import { GRID_SELECT, shadeSetting, installGridStyleMenu, installShadeList, inst
 import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
-import { installMeterView } from './meterview';
+import { installMeterView, installMeterViewModule, installMeterViewRam } from './meterview';
 import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
@@ -1303,6 +1303,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     if (!fixed) icons = installDateStampMenu(patch, icons, stillLines);
     if (look && slots.length === 0) installLookStash(patch);
   }
+  // The zone metering display's module and its place at the JPEG step: after the date imprint, before halation and the HDR gain map.
+  const meter = test.meterView ? installMeterViewModule(patch) : null;
   if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : test.meterView ? 'zone metering' : 'handheld night');
   // Halation: added slots that have it, Cinema slots with a preset that are asked to; with halationAll
   // (halation-all.ts) every look, the factory ones and the added ones.
@@ -1359,7 +1361,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (test.meterView) installMeterFn(patch);
   // Sensor Shift on the ADJ lever (one more function, the last) and as an Fn function (after Constant Light's, which copies the lists first).
   const shiftTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
-  // The zone metering display on the ADJ lever (test builds; the last function: not in one build with Sensor Shift).
+  // The zone metering display on the ADJ lever (test builds; the last function, after Sensor Shift's).
   const adjTable = test.meterView ? installMeterAdj(patch, lastAdj) : shiftTable;
   if (shift) installShiftFn(patch, shift);
   // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
@@ -1396,11 +1398,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   }
   if (test.meterView) {
     if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
-    if (features.flashTtl) fail('bad-edit', 'the meter view cannot be built together with flash TTL (the same call)');
-    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics (same RAM word)');
-    if (features.sensorShift) fail('bad-edit', 'the meter view cannot be built together with sensor shift (the same hook of the keys)');
-    if (features.ratioShade) fail('bad-edit', 'the meter view cannot be built together with the live-view shade (the same two ends of the layer render)');
-    installMeterView(patch);
+    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics');
+    installMeterView(patch, meter!);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
   // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
@@ -1435,6 +1434,9 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
     if (features.modernTheme) icons = installUiSkin(patch, icons);
   }
+  // The zone metering display's state word: after the additions that move the heap's start from where the camera has it,
+  // before the one that takes what follows wherever it starts.
+  if (test.meterView) installMeterViewRam(patch);
   // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
   if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
   if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');

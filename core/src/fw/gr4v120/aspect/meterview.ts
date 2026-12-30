@@ -21,18 +21,36 @@
  * 0x53183BC8), and the UI's dispatcher (0x5325E4DC) calls the object's first virtual function in the UI's task for
  * that message without telling the current controller. The object is a word here that points at a one-entry table
  * with a stub that enters the module.
- * The state pointer is in flash TTL's RAM word (FLTTL_SLOT).
+ *
+ * With other additions (it is installed after them): each of the three places may already be another addition's.
+ *  - the frame call is flash TTL's (`flttl.ts`: its stub does the camera's call and comes back): this stub calls that
+ *    stub in place of the camera's function;
+ *  - SwitchModel::Notify's entry is sensor shift's (`shift.ts`: its stub may use the event up): this stub goes on to
+ *    that stub, so the display sees every event first and changes none;
+ *  - the render's two ends are the live-view shade's (`shade.ts`: its stubs go over the bands once more and go on to
+ *    the render's end): those stubs' last branch is turned to this stub, so the bands are whole before the zones are
+ *    drawn. A band's pixels have the band's alpha or more, never 0 and none of the module's own, so no zone is drawn
+ *    on a band (and the shade, which puts pixels of less alpha "under" the band, never meets one of the module's).
+ *
+ * The state pointer has a RAM word of its own, METERVIEW_SLOT: the words before the heap are all taken (the 44 bytes
+ * the zero fill is extended over, `lookstash.ts`; the sbrk arena, `battery.ts`; subject recognition's 512 bytes;
+ * handheld night's word at 0x55839280), so `installMeterViewRam`, the very last of the additions, makes the heap
+ * start at 0x55839300 (as handheld night does, whether that is built or not) and the start-up zero fill reach it.
  */
 import { FirmwareError } from '../../types';
 import { assembleWords, branchTarget, branchWord } from './arm';
 import { Patch, expectWord, u32le } from './build';
 import { METERVIEW_CODE, METERVIEW_CODE_LENGTH, METERVIEW_ENTRY } from './meterview-code';
-import { extendZeroFill } from './lookstash';
-import { flashTtlSlot } from './flttl';
+import { movWord } from './arm';
 import { adr, byRelease } from '../target';
 import { JPEG_EXECUTE } from './datestamp';
 
 export const METERVIEW_MAGIC = 0x564d5247; // "GRMV" (bytes)
+/** The state pointer: the word after handheld night's (0x55839280), before the heap once that starts at 0x55839300. */
+export const METERVIEW_SLOT = adr(0x55839280) + 4;
+const HEAP_START = adr(0x53ad3684); // movw r3 / movt r3: the heap's first block
+const ZERO_FILL_END = adr(0x53000460); // literal: the end of the start-up zero fill
+const HEAP_AFTER = adr(0x55839300);
 /** ARGB on the 32-bit layer over the live view: the outline, the bright and the dark tint, the light and the dark text.
  * and the grey tint of a value under 1 EV. Their alphas mark the module's own pixels: none is one the UI palette has (checked at the build). */
 export const METERVIEW_COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000, 0x7e606060] as const;
@@ -85,22 +103,81 @@ export function meterViewModule(): Uint8Array {
   return module;
 }
 
-export interface MeterViewLayout { ctx: number; code: number; entry: number; object: number; frameStub: number; keyStub: number; renderStub: number; callbackStub: number; jpegStub: number }
+export interface MeterViewModule { ctx: number; code: number; entry: number; object: number; jpegStub: number }
+export interface MeterViewLayout extends MeterViewModule { frameStub: number; keyStub: number; renderStub: number; callbackStub: number }
 
-export function installMeterView(p: Patch): MeterViewLayout {
+/**
+ * The module with its context, and its place at the JPEG step: right after the date imprint is installed and before
+ * the other additions that take the step's first word (halation, the HDR gain map: `slots.ts`, `hdrgain.ts`), each of
+ * which runs before what was there. So a picture is worked on in this order: halation's glow, the zones, the date
+ * (on top of them), and the film grain (its place is the step's second word) over all of it. Drawn before halation,
+ * the white of the zones would get a glow of its own.
+ */
+export function installMeterViewModule(p: Patch): MeterViewModule {
   const a = places();
+  const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
+  // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
+  expectWord(p, JPEG_EXECUTE + 4, 0xe92ddff0); // push {r4-r12, lr, pc}
+  expectWord(p, JPEG_EXECUTE + 0x18, 0xe5914008); // ldr r4, [r1, #8]  (the configuration)
+  const jpegFirst = p.word(JPEG_EXECUTE);
+  if (jpegFirst !== 0xe1a0c00d && jpegFirst >>> 24 !== 0xea) fail('JPEG encode step');
+  expectWord(p, a.cache, byRelease({ '1.20': 0xe30206c4, '1.21': 0xe30206cc }));
+  expectWord(p, a.cacheOut, 0xe1a00001);
+  expectWord(p, a.cacheIn, 0xe1a0c00d);
+
+  const module = meterViewModule();
+  const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
+  const ctx = p.append(u32le([METERVIEW_MAGIC, METERVIEW_SLOT, a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
+  const code = p.append(module, 16);
+  const entry = code + METERVIEW_ENTRY;
+  const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
+  // The JPEG step's entry: the module (which 4, the configuration), then the camera's first instruction, or the
+  // date imprint's stub when that is there.
+  const jpegStub = p.append((at) => assembleWords(
+    `push {r0,r1,r2,r3,ip,lr}
+     ldr r2,[r1,#8]
+     ${load}
+     mov r1,#4
+     bl #${entry}
+     pop {r0,r1,r2,r3,ip,lr}
+     ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
+  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
+  return { ctx, code, entry, object: tableAt, jpegStub };
+}
+
+
+/** The rest: the hooks of the live view, the keys and the screen (after the other additions that take the same places). */
+export function installMeterView(p: Patch, m: MeterViewModule): MeterViewLayout {
+  const a = places();
+  const { ctx, entry, object: tableAt } = m;
+  const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
   const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
   // The frame hook's place, as the meter log checks it.
   expectWord(p, a.frameCall - 4, 0xe5940034); // ldr r0, [r4, #0x34]
   const call = p.word(a.frameCall);
-  if (call >>> 24 !== 0xeb || branchTarget(a.frameCall, call) !== a.frameAe) fail('live view AE call');
+  if (call >>> 24 !== 0xeb) fail('live view AE call');
+  // The camera's function, or flash TTL's stub: push {r4, lr}; bl the camera's function; ..; pop {r4, pc}.
+  const frameNext = branchTarget(a.frameCall, call);
+  if (frameNext !== a.frameAe && (p.word(frameNext) !== 0xe92d4010 || p.word(frameNext + 4) !== branchWord(frameNext + 4, a.frameAe, 14, true))) fail("live view AE call (another addition's)");
   expectWord(p, a.frameCall + 4, 0xe5940040); // ldr r0, [r4, #0x40]
-  expectWord(p, a.notify, 0xe5903760); // ldr r3, [r0, #0x760]
+  // SwitchModel::Notify's first word, or sensor shift's branch to its stub (push {r0-r3, ip, lr} first, and that word before it goes on).
+  const notifyFirst = p.word(a.notify);
+  const notifyNext = notifyFirst >>> 24 === 0xea ? branchTarget(a.notify, notifyFirst) : 0;
+  if (notifyNext ? p.word(notifyNext) !== 0xe92d500f : notifyFirst !== 0xe5903760) fail('SwitchModel::Notify');
   expectWord(p, a.notify + 4, 0xe1a0c00d); // mov ip, sp
   // The layer render: the surface of the root, and its two ends.
   expectWord(p, a.render + 0xc4, 0xe59410ec); // ldr r1, [r4, #0xec]
   expectWord(p, a.render + 0xec, 0xe59410ec);
-  for (const at of a.renderDone) if (p.word(at) !== branchWord(at, a.renderEnd)) fail('layer render');
+  // Each end: the camera's branch to the common end, or the live-view shade's stub, whose last word is that branch.
+  const renderLast = a.renderDone.map((at) => {
+    const w = p.word(at);
+    if (w === branchWord(at, a.renderEnd)) return at;
+    if (w >>> 24 !== 0xea) fail('layer render');
+    const stub = branchTarget(at, w);
+    if (p.word(stub) !== 0xe92d500f) fail("layer render (another addition's)");
+    for (let k = 1; k < 12; k++) if (p.word(stub + 4 * k) === branchWord(stub + 4 * k, a.renderEnd)) return stub + 4 * k;
+    return fail("layer render (another addition's)");
+  });
   expectWord(p, a.renderEnd, 0xe51b2020); // ldr r2, [fp, #-0x20]
   // The message task gets the application as the module will, and posts 0x17D with an object.
   for (const [k, to] of [[0x10, a.system], [0x14, a.appOf]] as const) {
@@ -130,25 +207,9 @@ export function installMeterView(p: Patch): MeterViewLayout {
   // The palette is 48 colours (text follows it in the image).
   for (let k = 0; k < 48; k++) if (alphas.has(p.word(paletteAt + 4 * k) >>> 24)) fail(`UI palette colour ${k} (its alpha is one of the meter view's)`);
 
-  // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
-  expectWord(p, JPEG_EXECUTE + 4, 0xe92ddff0); // push {r4-r12, lr, pc}
-  expectWord(p, JPEG_EXECUTE + 0x18, 0xe5914008); // ldr r4, [r1, #8]  (the configuration)
-  const jpegFirst = p.word(JPEG_EXECUTE);
-  if (jpegFirst !== 0xe1a0c00d && jpegFirst >>> 24 !== 0xea) fail('JPEG encode step');
-  expectWord(p, a.cache, byRelease({ '1.20': 0xe30206c4, '1.21': 0xe30206cc }));
-  expectWord(p, a.cacheOut, 0xe1a00001);
-  expectWord(p, a.cacheIn, 0xe1a0c00d);
-
-  extendZeroFill(p);
-  const module = meterViewModule();
-  const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
-  const ctx = p.append(u32le([METERVIEW_MAGIC, flashTtlSlot(), a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
-  const code = p.append(module, 16);
-  const entry = code + METERVIEW_ENTRY;
-  const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
   const frameStub = p.append((at) => assembleWords(
     `push {r4,lr}
-     bl #${a.frameAe}
+     bl #${frameNext}
      ${load}
      mov r1,#0
      ldr r2,[r4,#0x34]
@@ -164,18 +225,7 @@ export function installMeterView(p: Patch): MeterViewLayout {
      mov r1,#1
      bl #${entry}
      pop {r0,r1,r2,r3,r12,lr}
-     ldr r3,[r0,#0x760]
-     b #${a.notify + 4}`, at), 16);
-  // The JPEG step's entry: the module (which 4, the configuration), then the camera's first instruction, or the
-  // date imprint's stub when that is there.
-  const jpegStub = p.append((at) => assembleWords(
-    `push {r0,r1,r2,r3,ip,lr}
-     ldr r2,[r1,#8]
-     ${load}
-     mov r1,#4
-     bl #${entry}
-     pop {r0,r1,r2,r3,ip,lr}
-     ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
+     ${notifyNext ? `b #${notifyNext}` : `ldr r3,[r0,#0x760]\n b #${a.notify + 4}`}`, at), 16);
   // After a root is drawn: the module (which 2, the root), then the render's end with every register as it was.
   const renderStub = p.append((at) => assembleWords(
     `push {r0,r1,r2,r3,r12,lr}
@@ -197,7 +247,18 @@ export function installMeterView(p: Patch): MeterViewLayout {
   p.setWord(tableAt + 4, callbackStub, 'meter view (test build): the posted message\'s object, its function');
   p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter view (test build): the frame after the live view AE');
   p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter view (test build): the release');
-  for (const at of a.renderDone) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
-  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
-  return { ctx, code, entry, object: tableAt, frameStub, keyStub, renderStub, callbackStub, jpegStub };
+  for (const at of renderLast) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
+  return { ...m, frameStub, keyStub, renderStub, callbackStub };
+}
+
+/** The state pointer's word before the heap (the very last of the additions: after subject recognition and handheld night, which move the heap's start themselves). */
+export function installMeterViewRam(p: Patch): void {
+  const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
+  const starts = [0x55839080, 0x55839280, 0x55839300].map(adr);
+  const w = p.word(HEAP_START), t = p.word(HEAP_START + 4);
+  if (!starts.some((x) => w === movWord(3, x & 0xffff) && t === movWord(3, x >>> 16, true))) fail('start of the heap');
+  if (![0x55839014, 0x55839040, 0x55839080, 0x55839280, 0x55839300].map(adr).includes(p.word(ZERO_FILL_END))) fail('end of the start-up zero fill');
+  if (HEAP_AFTER >>> 16 !== starts[0] >>> 16 || METERVIEW_SLOT + 4 > HEAP_AFTER || METERVIEW_SLOT < starts[1] + 4) fail('state word layout');
+  if (w !== movWord(3, HEAP_AFTER & 0xffff)) p.setWord(HEAP_START, movWord(3, HEAP_AFTER & 0xffff), 'meter view: the heap starts later (0x55839300), the state word before it');
+  if (p.word(ZERO_FILL_END) !== HEAP_AFTER) p.setWord(ZERO_FILL_END, HEAP_AFTER, 'meter view: the start-up zero fill also clears the state word before the heap');
 }

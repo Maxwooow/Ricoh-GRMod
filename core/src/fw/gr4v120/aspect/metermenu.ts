@@ -196,10 +196,10 @@ export function meterStillLine(patch: Patch): StillLine {
   return { draw, id: METER_MENU_ID, after: LINK_AE_AF_ID };
 }
 
-/** The ADJ lever function (the last of the functions, after Constant Light's): Off / On of the display. */
+/** The ADJ lever function (the last of the functions, after exposure preview's, Constant Light's and Sensor Shift's: 0x15 .. 0x18): Off / On of the display. */
 export function installMeterAdj(patch: Patch, fn: number): number {
   return installAdjOnOff(patch, fn, {
-    text: METER_TEXT.name, icon: METER_ICON_ID, most: 0x17, what: 'zone metering',
+    text: METER_TEXT.name, icon: METER_ICON_ID, most: 0x18, what: 'zone metering',
     current: `${LOAD}
      and r3, r3, #${METER_ON}; cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`,
     set: `cmp r1, #1; bxhi lr

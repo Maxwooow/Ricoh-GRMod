@@ -24,11 +24,12 @@ u32 = lambda a: struct.unpack_from('<I', image, a - BASE)[0]; u16 = lambda a: st
 # the five list records, in a row, at the end of the copied list table; the submenu record; the still menu's line
 titles = [T['onOff'], T['layout'], T['frm'], T['shown'], T['burn']]
 at = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 5 * 0x4c, 4) if all(u32(BASE + o + k * 0x4c) == 0x00010000 and u16(BASE + o + k * 0x4c + 4) == titles[k] for k in range(5))]
-assert len(at) == 1, at
+assert len(at) >= 1, at      # (an addition that copies the list table after this one leaves the earlier copy behind: the last is in use)
+at = at[-1:]
 lists = [dict(count=u32(at[0] + k * 0x4c + 0x0c), draw=u32(at[0] + k * 0x4c + 0x14), set=u32(at[0] + k * 0x4c + 0x24), cur=u32(at[0] + k * 0x4c + 0x2c)) for k in range(5)]
 sub = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 0x64, 4) if u16(BASE + o + 2) == T['name'] and image[o + 6] == 5 and u32(BASE + o + 0x14) == LISTS[0]]
-assert len(sub) == 1, sub
-sub = sub[0]
+assert len(sub) >= 1, sub
+sub = sub[-1]
 # the still menu's line: its draw function (push {r4, lr}; mov r4, r1; movw r2, the setting bytes) is in each copy of the menu's
 # descriptor (one per model) as often as the line's controller id
 tops = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 12, 4) if u32(BASE + o) == 0xe92d4010 and u32(BASE + o + 4) == 0xe1a04001 and u32(BASE + o + 8) & 0xfff0f000 == 0xe3002000
@@ -126,6 +127,9 @@ check('submenu: five lines with their texts and lists; the first and the last sh
 ok = not any(u32(BASE + o) in (0x020001f6, 0x020001f7, 0x020001f8) for o in range(OFFICIAL - BASE, len(image) - 4, 4))
 check('no second still menu line', ok)
 # the still menu's line (one per descriptor copy)
+imm16 = lambda w: (w >> 4) & 0xf000 | w & 0xfff
+tops = [t for t in tops if (imm16(u32(t + 8)) | imm16(u32(t + 12)) << 16) == SET]      # (another addition's line may be drawn the same way from its own byte)
+in_menus = (in_menus[0], sum(1 for o in range(OFFICIAL - BASE, len(image) - 4, 4) if tops and u32(BASE + o) == tops[0]))
 ok = len(tops) == 1 and in_menus[0] == in_menus[1] and in_menus[0] in (1, 3)
 for t in tops:
     put(0); run(t, 0, ITEM); a = [(c[1], c[2]) for c in calls]; put(1); run(t, 0, ITEM); b = [(c[1], c[2]) for c in calls]
@@ -161,8 +165,11 @@ ok = len(name) == 1
 if ok:
     where, r, _ = leave(name[0], dict(r1=FN, r0=0x77)); ok &= where == STOP and r['r0'] == T['name']
     where, r, _ = leave(name[0], dict(r1=5, r0=0x77)); ok &= where != STOP and r['r0'] == 0x77 and r['r1'] == 5
-    entry = [BASE + o for o in range(0, OFFICIAL - BASE, 4) if image[o + 3] == 0xea and BASE + o + 8 + (((u32(BASE + o) & 0xffffff) ^ 0x800000) - 0x800000) * 4 == name[0]]
-    ok &= len(entry) == 1 and where in (entry[0] + 4,)
+    # the camera's lookup is entered through a branch at its first word (this addition's stub, or a later addition's that goes
+    # on to it): from that word 0x2F gets the name, and another number comes back to the camera's second word
+    first = where - 4; to = first + 8 + (((u32(first) & 0xffffff) ^ 0x800000) - 0x800000) * 4
+    ok &= u32(first) >> 24 == 0xea and to >= OFFICIAL
+    w2, r2, _ = leave(to, dict(r1=FN, r0=0x77)); ok &= w2 == STOP and r2['r0'] == T['name']
 check('Fn function name: 0x2F is "Zone Metering Display"; any other number goes on to the camera\'s lookup (or the earlier addition\'s), nothing changed', ok)
 icon = find(0xe3510000 | FN, None, 0xe3520000, 0x13a00000, 0x03000000 | movw(0, ICON) & 0x00ffffff, 0xe12fff1e)
 ok = len(icon) == 1
@@ -177,8 +184,8 @@ check('the switch-over: bit 0 of the first setting byte, nothing else', ok)
 official = bytes([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x2d, 0x2c, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x2b, 0x23, 0x24])
 movie = bytes([0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x2d, 0x2c, 0x1e, 0x1f, 0x20, 0x22, 0x2b, 0x23, 0x24])
 added = image[OFFICIAL - BASE:]
-ok = all(added.count(l + bytes([FN, 0])) + added.count(l + bytes([0x29, FN, 0])) == 1 for l in (official, movie, movie + bytes([0x25, 0x26])))
-check('the Fn buttons\' list and the Movie button\'s two: each once with 0x2F last', ok)
+ok = all(sum(added.count(l + mid + bytes([FN]) + end) for mid in (b'', bytes([0x29])) for end in (bytes([0]), bytes([0x2e, 0]))) >= 1 for l in (official, movie, movie + bytes([0x25, 0x26])))
+check('the Fn buttons\' list and the Movie button\'s two: each with 0x2F after the camera\'s (and Constant Light\'s 0x29), before sensor shift\'s 0x2E where that is built', ok)
 # the buttons' switch: a press that will be carried out switches over; a release, or a question (the key guide, the timers), does not
 press = find(0xe3520000 | FN, None, 0xe3560000)
 ok = len(press) == 1
@@ -232,7 +239,7 @@ if ok:
     adraw, acur, acount = u32(rec + 0x18), u32(rec + 0x20), u32(rec + 0x30)
     steps = [len(end) == 1 and u32(rec + 0x3c) == 0 and all(u32(rec + o) == 0 for o in (0x1c, 0x24, 0x2c, 0x34)) and all(a >= OFFICIAL for a in (adraw, acur, acount))]
     # which function it is: the name lookup's case with this text for the ADJ lever (cmp r1, #fn; movweq r0, #text; bxeq lr)
-    names = [a for fn in range(0x15, 0x18) for a in find(0xe3510000 | fn, 0x03000000 | movw(0, T['name']) & 0x00ffffff, 0x012fff1e)]
+    names = [a for fn in range(0x15, 0x19) for a in find(0xe3510000 | fn, 0x03000000 | movw(0, T['name']) & 0x00ffffff, 0x012fff1e)]
     steps.append(len(names) == 1)
     AFN = u32(names[0]) & 0xff if names else 0
     table = rec - AFN * RECORD

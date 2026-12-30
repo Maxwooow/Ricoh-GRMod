@@ -1392,7 +1392,7 @@ export class Engine {
     const flashTtl = !!(options && options.flashTtl);
     if (flashTtl && !this.info.features.flashTtl) throw new FirmwareError('bad-edit', 'flash TTL needs GR IV firmware 1.20 or 1.21');
     if (options && options.meterLog && (!this.info.features.flashTtl || flashTtl)) throw new FirmwareError('bad-edit', 'the meter log (test builds) needs GR IV firmware 1.20 or 1.21, without flash TTL');
-    if (options && options.meterView && (!this.info.features.flashTtl || flashTtl || options.meterLog)) throw new FirmwareError('bad-edit', 'the meter view (test builds) needs GR IV firmware 1.20 or 1.21, without flash TTL and the meter log');
+    if (options && options.meterView && (!this.info.features.flashTtl || options.meterLog)) throw new FirmwareError('bad-edit', 'the meter view (test builds) needs GR IV firmware 1.20 or 1.21, without the meter log');
     if (flashTtl && clarity.length > 0) throw new FirmwareError('bad-clarity', 'flash TTL cannot be combined with the clarity-table soft focus of 0.4.x');
     if (options && options.videoAf !== undefined && typeof options.videoAf !== 'boolean') throw new FirmwareError('bad-edit', 'videoAf must be boolean');
     const videoAf = !!(options && options.videoAf);

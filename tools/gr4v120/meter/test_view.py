@@ -74,14 +74,25 @@ def setting(on=1, zones=0, bare=0, threshold=3, square=0, burn=0, no_picture=0):
 CTX = BASE + ctx
 word = lambda a: struct.unpack_from('<I', image, a - BASE)[0]
 target = lambda a: a + 8 + (((word(a) & 0xffffff) ^ 0x800000) - 0x800000) * 4
-sites = [BASE + o for o in range(0, ctx - 0x100000, 4) if image[o + 3] in (0xea, 0xeb) and CTX <= target(BASE + o) < CTX + 0x4000 and word(target(BASE + o)) in (0xe92d4010, 0xe92d500f)]   # a stub's first word
+# the camera's words that lead to the module's stubs (a stub's first word is one of two pushes).  With other additions in
+# the build a word may be theirs: the live-view shade's stubs end in the branch to the render stub; the frame stub calls
+# flash TTL's stub and the key stub goes on to sensor shift's (see meterview.ts).
+# (the module and its context are appended early, its other stubs late: a stub is anywhere after the context)
+END = BASE + len(image) - 8
+MOVW0 = 0xe3000000 | (CTX & 0xfff) | ((CTX & 0xf000) << 4); MOVT0 = 0xe3400000 | ((CTX >> 16) & 0xfff) | (((CTX >> 16) & 0xf000) << 4)
+def is_stub(t):       # a push first, and the context loaded into r0 within its first words
+    return CTX <= t < END and word(t) in (0xe92d4010, 0xe92d500f) and any(word(t + 4 * k) == MOVW0 and word(t + 4 * k + 4) == MOVT0 for k in range(1, 5))
+sites = [BASE + o for o in range(0, len(image) - 4, 4) if image[o + 3] in (0xea, 0xeb) and is_stub(target(BASE + o))]
 bl = [a for a in sites if word(a) >> 24 == 0xeb]; b = [a for a in sites if word(a) >> 24 == 0xea]
 assert len(bl) == 1 and len(b) == 4, (list(map(hex, bl)), list(map(hex, b)))
 FRAME_CALL = bl[0]
 JPEG = [a for a in b if word(target(a) + 4) == 0xe5912008][0]; b = [a for a in b if a != JPEG]      # the stub's `ldr r2, [r1, #8]`
 render = [a for a in b if sum(1 for x in b if target(x) == target(a)) == 2]; NOTIFY = [a for a in b if a not in render][0]
-assert len(render) == 2 and render[1] - render[0] == 0x20
-RENDER_END = render[0] - 0xd8 + 0x60
+assert len(render) == 2
+last_branch = lambda stub: [a for a in range(stub, stub + 0x40, 4) if word(a) >> 24 == 0xea][0]
+RENDER_END = target(last_branch(target(render[0])))
+NOTIFY_ON = target(last_branch(target(NOTIFY)))          # the camera's second instruction, or sensor shift's stub
+OTHERS = dict(shade=render[1] - render[0] != 0x20, shift=NOTIFY_ON != NOTIFY + 4)
 FRAME_AE = None  # found when the stub calls it
 
 mu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -170,10 +181,12 @@ def notify(switch, kind):
     assert went_on or mu.reg_read(UC_ARM_REG_PC) == STOP
     return (went_on[0] if went_on else None), vals, after
 def key(switch, kind, value=0):
-    """True: the camera's function goes on, with its registers and r3 = [r0 + 0x760] (the instruction the branch replaced)."""
+    """True: the camera's function goes on, with its registers and r3 = [r0 + 0x760] (the instruction the branch replaced);
+    with sensor shift in the build, its stub is gone on to with every register as the camera gave it."""
     on, before, after = notify(switch, kind)
+    if OTHERS['shift']: return on is not None and on == before
     return on is not None and on[:3] == before[:3] and on[3] == 0xabcd0123 and on[4:15] == before[4:15]
-mu.hook_add(UC_HOOK_CODE, notify_goes_on, begin=NOTIFY + 4, end=NOTIFY + 4)
+mu.hook_add(UC_HOOK_CODE, notify_goes_on, begin=NOTIFY_ON, end=NOTIFY_ON)
 def rendered(which=0):
     before, after = run(render[which], {4: ROOT}, until=RENDER_END)
     return after == before
@@ -232,6 +245,12 @@ got = surface()
 check('the message in the UI\'s task: the root invalidated; after the render the zones are on the surface, pixel for pixel, the camera\'s own pixels untouched', ok and got == base and got != blank())
 ok = rendered(1) and surface() == base
 check('drawn again after a partial render: the same pixels (its own are replaced, nothing else)', ok)
+# from the camera's own two branches at the render's ends (with the live-view shade in the build they lead through its
+# stubs first: this root has no bands, so it changes nothing and comes on to the module's stub)
+for k, off in enumerate((0xd8, 0xf8)):
+    blank(); before, after = run(RENDER_END - 0x60 + off, {4: ROOT}, until=RENDER_END)
+    ok = after == before and surface() == base
+    check(f"from the camera's render end {k + 1}{' (through the shade\'s stub)' if OTHERS['shade'] else ''}: the zones drawn, every register as it was", ok)
 
 # 3. the exposure set changes while held: the values follow
 mu.mem_write(REC + 0xd0, struct.pack('<f', struct.unpack_from('<f', rec['record'], 0xd0)[0] + 1.0))

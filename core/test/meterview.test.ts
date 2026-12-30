@@ -24,7 +24,7 @@ const releases = [
   { version: '1.20', path: file120, SITE: [0x5368b3d0, 0x536918c0], NOTIFY: 0x53272a80, RENDER: 0x535910ac, KNOWN: [0x539084bc, 0x536ac0b8, 0x537cf950, 0x53919d68, 0x5391ca64], FAST: 0x53183c14, FIXED: [0x532406a4, 0x53240818, 0x5325e2d8, 0x535acccc, 0x53ecee00, 0x5325e4b8] },
   { version: '1.21', path: file121, SITE: [0x5368bd10, 0x53692200], NOTIFY: 0x532732d0, RENDER: 0, KNOWN: [0x53909154, 0x536ac9f8, 0x537d0668, 0x5391aaa0, 0x5391d79c], FAST: 0x53183c14, FIXED: null },
 ];
-const MAGIC = 0x564d5247, SLOT = 0x55839018, COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000, 0x7e606060], SETTINGS = 0x550832ac + 0x78a;
+const MAGIC = 0x564d5247, SLOT = 0x55839284, COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000, 0x7e606060], SETTINGS = 0x550832ac + 0x78a;
 
 function rtos(file: Uint8Array): Uint8Array {
   const d = new fw.Firmware(file).decoded, s = fw.sectionsOf(d).find((x) => x.name === 'RTOS')!;
@@ -151,15 +151,52 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(dateStub).toBeLessThan(both);
     expect([0, 4, 20, 24].map((o) => word(stamped, dateStub + o))).toEqual([0xe92d500f, 0xe5911008, 0xe8bd500f, 0xe1a0c00d]); // push; ldr r1, [r1, #8]; ..; pop; mov ip, sp
     expect(branchTarget(dateStub + 28, word(stamped, dateStub + 28))).toBe(jpeg + 4);
-    expect(extra).toBeLessThanOrEqual(190); // the four hooks, and the camera menu's: the list and submenu tables' addresses, the two SetCurrentMenu entries, the controller factory, the still menu's table, the text and icon bounds
+    expect(extra).toBeLessThanOrEqual(192); // the four hooks, and the camera menu's: the list and submenu tables' addresses, the two SetCurrentMenu entries, the controller factory, the still menu's table, the text and icon bounds
     expect(other).toBeLessThan(200); // the guard's own changes (a build without options has them too)
   }, 240000);
 
-  it('not together with the meter log, flash TTL (the same call), sensor shift (the same hook of the keys) or the live-view shade (the same ends of the render)', async () => {
+  it('the state word is its own, before the heap: the heap starts at 0x55839300 and the start-up zero fill reaches it', async () => {
+    const e = await Engine.open(raw);
+    const a = rtos(new Uint8Array(raw)), b = rtos((await e.buildFirmware([], [], [], { meterView: true } as BuildOptions)).file);
+    let heap = 0; // movw r3, #0x9080 (the heap's first block), then movt r3, #0x5583: once in the image
+    for (let x = 0x53000000; x < 0x53000000 + a.length - 4; x += 4) if (word(a, x) === 0xe3093080 && word(a, x + 4) === 0xe3453583) { expect(heap).toBe(0); heap = x; }
+    expect(heap).not.toBe(0);
+    expect([word(b, heap), word(b, heap + 4)]).toEqual([0xe3093300, 0xe3453583]);
+    expect([word(a, 0x53000460), word(b, 0x53000460)]).toEqual([0x55839014, 0x55839300]);
+  }, 120000);
+
+  it('with flash TTL, sensor shift and the live-view shade in one build: each of their places is gone through, not taken', async () => {
+    const e = await Engine.open(raw);
+    const a = rtos(new Uint8Array(raw));
+    // Flash TTL: the frame call is this stub's, which calls flash TTL's stub, which calls the camera's function.
+    const ttl = rtos((await e.buildFirmware([], [], [], { flashTtl: true } as BuildOptions)).file), both = rtos((await e.buildFirmware([], [], [], { flashTtl: true, meterView: true } as BuildOptions)).file);
+    const [at, to] = SITE;
+    const ttlStub = branchTarget(at, word(ttl, at));
+    expect(branchTarget(ttlStub + 4, word(ttl, ttlStub + 4))).toBe(to);
+    const mine = branchTarget(at, word(both, at));
+    expect(word(both, mine)).toBe(0xe92d4010);
+    const next = branchTarget(mine + 4, word(both, mine + 4));
+    expect([word(both, next), branchTarget(next + 4, word(both, next + 4))]).toEqual([0xe92d4010, to]);
+    expect(word(both, mine + 16)).toBe(0xe3a01000); // mov r1, #0: this module's frame entry
+    // Sensor shift: Notify's entry is this stub's, which goes on to sensor shift's stub (that one does the camera's first word).
+    const shift = rtos((await e.buildFirmware([], [], [], { sensorShift: true } as BuildOptions)).file), withShift = rtos((await e.buildFirmware([], [], [], { sensorShift: true, meterView: true } as BuildOptions)).file);
+    const shiftKey = branchTarget(NOTIFY, word(shift, NOTIFY));
+    const key = branchTarget(NOTIFY, word(withShift, NOTIFY));
+    expect(key).not.toBe(shiftKey);
+    expect([word(withShift, key), word(withShift, key + 28)]).toEqual([0xe92d500f, 0xe8bd500f]);
+    const on = branchTarget(key + 32, word(withShift, key + 32));
+    expect(word(withShift, key + 32) >>> 24).toBe(0xea);
+    expect([word(withShift, on), word(withShift, on + 4)]).toEqual([word(shift, shiftKey), word(shift, shiftKey + 4)]); // sensor shift's stub, as without the display
+    let last = -1;
+    for (let k = 1; k < 16; k++) if (word(withShift, on + 4 * k) >>> 24 === 0xea && branchTarget(on + 4 * k, word(withShift, on + 4 * k)) === NOTIFY + 4) last = k;
+    expect(last).toBeGreaterThan(0);
+    expect(word(withShift, on + 4 * (last - 1))).toBe(0xe5903760); // ldr r3, [r0, #0x760]
+    expect(word(a, NOTIFY)).toBe(0xe5903760);
+  }, 240000);
+
+  it('not together with the meter log (the same call and no chain between test tools)', async () => {
     const e = await Engine.open(raw);
     await expect(e.buildFirmware([], [], [], { meterLog: true, meterView: true } as BuildOptions)).rejects.toThrow(/meter view/);
-    await expect(e.buildFirmware([], [], [], { flashTtl: true, meterView: true } as BuildOptions)).rejects.toThrow(/meter view/);
-    await expect(e.buildFirmware([], [], [], { sensorShift: true, meterView: true } as BuildOptions)).rejects.toThrow(/meter view/);
   }, 120000);
 });
 

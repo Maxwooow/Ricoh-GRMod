@@ -476,7 +476,7 @@ export function installAdjSlots(patch: Patch, n: number, options: { menu?: boole
   const functionTable = options.functionTable ?? 0;
   // Constant Light (`lamp.ts`) and Sensor Shift (`shift.ts`) add one more each: `lastFunction`.
   MAX_FUNCTION = functionTable ? options.lastFunction ?? 0x15 : 0x14;
-  if (!(MAX_FUNCTION >= 0x14 && MAX_FUNCTION <= 0x17)) fail('internal', 'ADJ slots: the last ADJ function');
+  if (!(MAX_FUNCTION >= 0x14 && MAX_FUNCTION <= 0x18)) fail('internal', 'ADJ slots: the last ADJ function'); // (5 bits a slot; 0x18 with the zone metering display's)
   if (!(Number.isInteger(n) && n >= ADJ_SLOTS_MIN && n <= ADJ_SLOTS_MAX)) fail('internal', 'ADJ slots: 5 to 8');
   for (const [at, word] of OFFICIAL) expectWord(patch, at, word);
   const officialTable = patch.readMapped(VIEW_TABLE, OFFICIAL_VIEWS * VIEW_ENTRY);

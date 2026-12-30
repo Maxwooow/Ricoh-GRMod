@@ -133,3 +133,30 @@ does nothing for the display any more.
   list of six: hexagons 14 / 33 / 67, squares 15 / 35 / 77), Show Values From, Zones Shown, Imprint on Picture.
 
 The state file is version 6 (the size of version 5; the fields of the dropped parts are spare).
+
+## With the other additions (2026-12-31)
+
+Until here a build with the display refused flash TTL (the same call after the live view AE, and the same RAM
+word), Sensor Shift (the same entry of SwitchModel::Notify) and the live-view shade (the same two ends of the
+layer render). Now each place is gone through instead of taken (`meterview.ts`):
+
+- the frame stub calls flash TTL's stub (which calls the camera's function) and then the module;
+- the key stub goes on to Sensor Shift's stub, so the display sees every event first and changes none;
+- the shade's two stubs end in a branch to the render stub, so the bands are whole before the zones are drawn:
+  a band's pixels have the band's alpha or more (0x40, 0x80, 0xC0), none of the module's own, so no zone is
+  drawn on a band, and the shade never puts a band "under" one of the module's pixels;
+- the JPEG step: the module with its context is installed right after the date imprint and before halation and
+  the HDR gain map, each of which runs before what was there, so a picture gets halation's glow, then the zones,
+  then the date on top, then the film grain (the step's second word) over all;
+- the state pointer has a word of its own, the one after handheld night's (0x55839280), before the heap, which then starts at 0x55839300
+  (`installMeterViewRam`, after subject recognition and handheld night, before the 4K movie AF's area);
+- the ADJ function is the last after Sensor Shift's (up to 0x18: the limits of the ADJ slots, the settings guard
+  and soft focus's slot getters are one higher), and Sensor Shift's check of the held Movie button's list allows
+  two earlier additions.
+
+Built and run by `test_view.py` / `test_menu.py` (1.20 and 1.21): alone, with each of the three, and with every
+addition a GR IV build can hold at once (with and without the Modern theme, whose private copy of the layer
+render keeps the two branches). Not on a camera yet. Still refused: the meter log and the HDR diagnostics (test
+tools). Known and left: the Modern theme's palette is installed after the display's check of the UI palette's
+alphas, and what the theme draws itself over the live view has not been looked at with the zones on.
+
