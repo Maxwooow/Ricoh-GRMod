@@ -84,6 +84,25 @@ describe('the camera theme in project.json', () => {
     expect(saved()).toMatchObject({ cameraTheme: camera, theme: 'dark' });
   });
 
+  it('the Modern UI goes with more ADJ lever slots, iOS 27 Camera Style does not', async () => {
+    await start();
+    await adopt();
+    store.setAdjSlots(8);
+    store.setTheme('modern');
+    expect(store.getState()).toMatchObject({ theme: 'modern', adjSlots: 8 });
+    store.setAdjSlots(5);
+    store.setAdjSlots(7);
+    expect(store.getState()).toMatchObject({ theme: 'modern', adjSlots: 7 });
+    await store.saveProject();
+    await start();
+    await adopt();
+    expect(store.getState()).toMatchObject({ theme: 'modern', adjSlots: 7 });
+    store.setTheme('ios');
+    expect(store.getState()).toMatchObject({ theme: 'ios', adjSlots: 5 });
+    store.setAdjSlots(6);
+    expect(store.getState()).toMatchObject({ theme: 'original', adjSlots: 6 });
+  });
+
   it('reads the camera theme of an older file from `theme`', async () => {
     put(PROJECT, { v: 1, model: 'HDF', theme: 'modern' });
     await start();

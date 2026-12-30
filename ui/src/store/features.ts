@@ -128,10 +128,10 @@ export function setHandheldNight(handheldNight: boolean): void {
   set({ handheldNight }); scheduleSave();
 }
 export function handheldNightOn(s: State = state): boolean { return !!s.handheldNight && !!s.info?.features.handheldNight; }
-/** The interface theme (GR IV 1.20 / 1.21). Modern and iOS Style are not combined with more than five ADJ lever slots: choosing one undoes the other. */
+/** The interface theme (GR IV 1.20 / 1.21). iOS Style is not combined with more than five ADJ lever slots: choosing one undoes the other. */
 export function setTheme(theme: 'original' | 'modern' | 'ios'): void {
   if (theme !== 'original' && !state.info?.features.modernTheme) return;
-  set(theme !== 'original' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
+  set(theme === 'ios' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
 }
 /** Modern or iOS Style (the Modern theme with the iOS Style live view). */
 export function modernThemeOn(s: State = state): boolean { return s.theme !== 'original' && !!s.info?.features.modernTheme; }
@@ -204,7 +204,7 @@ export function distanceFeetOn(s: State = state): boolean { return !!s.distanceF
 /** ADJ lever slots (5..8): the camera's five unless the firmware can have more. */
 export function setAdjSlots(adjSlots: number): void {
   if (!(Number.isInteger(adjSlots) && adjSlots >= 5 && adjSlots <= (state.info?.features.maxAdjSlots ?? 5))) return;
-  set(adjSlots > 5 ? { adjSlots, theme: 'original' } : { adjSlots }); scheduleSave();
+  set(adjSlots > 5 && state.theme === 'ios' ? { adjSlots, theme: 'original' } : { adjSlots }); scheduleSave();
 }
 /** The ADJ lever slots the build gets (5: none added). */
 export function adjSlotsOf(s: State = state): number { const max = s.info?.features.maxAdjSlots ?? 5; return s.adjSlots > 5 && s.adjSlots <= max ? s.adjSlots : 5; }
