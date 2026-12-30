@@ -53,6 +53,13 @@ Drive modes, maps and pitches are [C]; the sizes and offsets were read from the 
 - The 4K path is complete in the stock firmware behind a switch that always answers no (0x538AD500 / 0x538AE1A8; one caller logs
   "[LVC] for Debug 4K Movie!"). With it on, 4K records 3840 x 2160 at 30p and 24p. [C, E]
 - 60p is mode 4 whatever the switch says: "4K at 60p" records FHD, and nothing 4K-specific runs. [C]
+- **3K** (3072 x 1728, `movie3k.ts`, by cqkking) uses the same path (drive modes 6 / 5, map 0x12, `movie_size` 3) with other numbers: the
+  sensor's 2 x 2 binning over its whole width (IMX571 read-out mode 5, 10 bit; the camera's driver has no mode 5, the build adds it), 3136 x
+  1760 read, pitch 2 x 2. Which of the two is meant is a bit of the latch, set where the live view is started; the values of map 0x12 are
+  made 3K's or 4K's there. Recorded on a GR IV HDF with 1.21. [C, E] The focus in 3K is the camera's contrast AF: probes for PR #97 found
+  no phase lines in this read-out in the rows they looked at. [I]
+- The camera has no icon for the resolution on its shooting screen; only the iOS 27 Camera Style theme shows one (FHD / 3K / 4K). [C]
+
 ### 2.2 Process types and the phase byte
 
 The process type (recipe type) is chosen when the live view is set up (0x53660FA0 / 0x536618E0): for a movie, map 0x12 gives type 3, any
