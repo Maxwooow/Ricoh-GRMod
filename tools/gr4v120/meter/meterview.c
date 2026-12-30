@@ -2,20 +2,24 @@
  *
  * The zone metering display on the camera, first version (GR IV 1.20 / 1.21, TEST BUILDS ONLY: `meterView`).
  * While the release is half pressed, the scene's brightness by zone against the exposure set is drawn over the live
- * view (meter_core.c: hexagons, a number from 1 EV off, as the alpha-7's rear display).  After a picture the last
- * values stay on the screen until the next half-press, and follow the exposure set (the dials, the compensation).
+ * view (meter_core.c: hexagons, a number from 1 EV off, as the alpha-7's rear display), and follows the scene and
+ * the exposure set (the dials, the compensation) for as long as it is held; released, the values go.  (Until
+ * version 5 a full press kept the values on the screen, and a setting could keep the press from taking a picture:
+ * the owner dropped both after test firmware 178.  To keep a moment's values one takes the picture: with "Imprint
+ * on Picture" they are drawn into it.)
  * Its settings are two bytes of the user settings (SET_* below): on / off, hexagons or squares, how many, the least
- * difference that gets a value, whether zones without a value are drawn.  The camera menu that sets them is
- * core/src/fw/gr4v120/aspect/metermenu.ts.
+ * difference that gets a value, whether zones without a value are drawn, the imprint.  The camera menu that sets
+ * them is core/src/fw/gr4v120/aspect/metermenu.ts.
  *
- * Four entries, `meterview(ctx, which, a, b)`:
+ * Five entries, `meterview(ctx, which, a, b)`:
  *   0  the frame hook in the live view AE's task (a = the live view exposure object, [r4 + 0x34] there): every 4th
  *      frame the blocks are summed into the zones and the values worked out; when what is shown has to change, a
  *      message is posted to the UI.  The live view's gain and aperture are the words at + 0x20 and + 0x60 of its
  *      exposure ([object + 0x1474]): + 0x9C and [object + 0x1488], which version 1 read, are not this frame's while a
  *      half-press is held (in M at f/8 that read 2 EV low; test firmware 173's files, meterlog/README.md).
  *   1  SwitchModel::Notify's entry (a = the switch, b = the event): switch 2 is the half-press, 3 the full press
- *      (kind 2 pressed, 1 released; tools/gr4v120/meterlog/README.md).
+ *      (kind 2 pressed, 1 released; tools/gr4v120/meterlog/README.md).  A full press only notes what the screen
+ *      shows, for the imprint.
  *   2  after the UI's layer render has drawn a root, whole or in part (a = the root): the shooting screen's root (its
  *      first child is the grid view) is remembered, and while values are shown and the UI's current controller is the
  *      one of the half-press that showed them, they are drawn on its 32-bit surface: only over pixels nothing was
@@ -26,9 +30,7 @@
  *      a stub that comes here): the shooting screen's root is invalidated, so the UI's loop draws it whole (which
  *      takes the old values away) and entry 2 draws the new ones.  The message is 0x17d, the one the camera's own
  *      message task posts with an object of its own: the UI's dispatcher gives it to the object alone.
- *   4  the message task's hand-over of a release message to the capture (a = the message) -> 1: not handed over.
- *   5  the start of the JPEG encoding step (a = its configuration): the zones drawn into the picture taken.
- *   (Entry 1 -> 1: SwitchModel::Notify returns at once.)
+ *   4  the start of the JPEG encoding step (a = its configuration): the zones drawn into the picture taken.
  *
  * At each release of the half-press the state is written to the card (C:\MVbbbbnn.BIN, at most 30): what was measured
  * and shown, and counters of every step, to be read on the computer (read_mv.py).
@@ -40,7 +42,7 @@
 typedef u32 uptr;
 typedef short s16;
 #define MAGIC 0x564d5247u /* "GRMV" */
-#define VERSION 5u
+#define VERSION 6u
 #define EVERY 4u
 #define MAX_DUMPS 30u
 #define NONE (-32768)
@@ -48,8 +50,8 @@ typedef short s16;
 #define JUMP 128 /* q8 EV: a whole frame this far from the one before is not taken at once */
 /* The settings (two padding bytes of the user settings, 0 on every camera, kept with them):
    byte 0: SET_ON; SET_ZONES the layout, 0 coarse, 1 medium, 2 fine (3 as 0); SET_BARE zones without a value are not
-   drawn; SET_BURN the zones are drawn into the picture taken (its JPEG); SET_NO_PICTURE a full press takes no
-   picture while the display is on (it keeps the values, as after a picture); SET_SQUARE squares (15 / 35 / 77, one in the
+   drawn; SET_BURN the zones are drawn into the picture taken (its JPEG); SET_NO_PICTURE was test firmware 178's
+   "a full press takes no picture" (dropped: not read; a camera that ran 178 may still have the bit set); SET_SQUARE squares (15 / 35 / 77, one in the
    middle of the picture) instead of the alpha-7's hexagons (14 / 33 / 67).
    byte 1: the least difference shown, in thirds of an EV, stored ^ 3 in bits 0..2 (so 0 is 1 EV, the alpha-7's). */
 #define SET_ON 1u
@@ -83,10 +85,10 @@ struct ctx {
 
 struct state {
     u32 magic, version, bytes, boot;
-    volatile u8 half, full, frozen, show;
+    volatile u8 half, full, spare_frozen, show;       /* full: the release is pressed through (noted, not acted on) */
     u8 density, crop, map_density, map_crop;
     volatile u8 dump, jump, have, drawn;
-    volatile u8 blocked, burn, burn_density, fast_half;   /* a full press kept from the camera; a picture to draw into */
+    volatile u8 spare_blocked, burn, burn_density, spare_fast;   /* burn: a picture to draw into */
     volatile u32 pending, pending_frames, changes;
     u32 frames, computes, bad, jumps, posts, callbacks, invalidated, renders, draws, skipped, written, failed, keys, dumps, elsewhere, erased;
     u32 columns, rows, gain, base, time_us, lv_av_bits, tv_bits, av_bits, sv_bits;
@@ -98,7 +100,7 @@ struct state {
     u8 *ctrl, *seen;                                /* the controller while a half-press showed values; the one at the last render */
     u32 style;                                      /* the settings the values on the screen were drawn with */
     u32 settings;                                   /* the two setting bytes at the last frame */
-    u32 burn_style, burn_frame, burns, blocks;      /* for the picture: the settings, when; pictures drawn into, presses kept */
+    u32 burn_style, burn_frame, burns, spare_blocks;   /* for the picture: the settings, when; pictures drawn into */
     signed char burn_shown[MAX_ZONES];              /* what the screen showed at the full press */
     s16 scene[MAX_ZONES], older[MAX_ZONES], fresh[MAX_ZONES], falloff[MAX_ZONES];
     signed char shown[MAX_ZONES], next[MAX_ZONES];
@@ -245,23 +247,21 @@ static void frame(const struct ctx *c, const u8 *object)
     density = (style >> SET_ZONES_SHIFT) & 3u;
     if (density >= DENSITIES) density = 0;
     if (style & SET_SQUARE) density |= 4u;          /* s->density: bits 0..1 the density, bit 2 squares */
-    if (density != s->density) { s->density = (u8)density; s->have = 0; s->frozen = 0; }   /* kept values were another layout's */
-    if (!(style & SET_ON)) s->frozen = 0;
-    if (!(style & SET_ON) || (!s->half && !s->frozen) || (!s->have && !s->half)) {
+    if (density != s->density) { s->density = (u8)density; s->have = 0; }   /* the values were another layout's */
+    if (!(style & SET_ON) || !s->half) {
         if (s->show) { s->show = 0; notify(c, s); }
         return;
     }
     if (s->frames % EVERY) return;
     meter_layout(s->density & 3u, s->density >> 2, &l);
-    if (s->half && !s->full && sane(object)) compute(s, &l, object);
+    if (sane(object)) compute(s, &l, object);
     if (!s->have) return;
-    if (s->blocked && !s->full) s->full = 1;          /* a full press kept back before there were values: they are kept from here */
     holder = c->ae_holder();
     rec = holder ? rdp(holder, 8) : 0;
     if (!sane(rec)) return;
     s->tv_bits = rd32(rec, 0xd0); s->av_bits = rd32(rec, 0xd4); s->sv_bits = rd32(rec, 0xd8);
     s->exposure = meter_float_q8(s->tv_bits) + meter_float_q8(s->av_bits) - meter_float_q8(s->sv_bits) + 5 * 256;
-    src = s->full && s->have >= 2 ? s->older : s->scene;       /* the frame at a full press can be mid-change */
+    src = s->scene;
     for (z = 0; z < l.zones; z++) {
         s32 t = 0;
         if (src[z] != NONE) {
@@ -280,23 +280,21 @@ static void frame(const struct ctx *c, const u8 *object)
     }
 }
 
-/* -> 1: the camera is not to see this event (a full press kept back, and its release). */
-static u32 key(const struct ctx *c, u32 sw, const u32 *event)
+static void key(const struct ctx *c, u32 sw, const u32 *event)
 {
     struct state *s = (struct state *)*c->slot;
     u32 kind, z, style;
-    if (!s || !event) return 0;
+    if (!s || !event) return;
     kind = event[0] & 0xffu;
     if (sw == 2) {
         if (kind == 2 && !s->half) {
-            s->full = 0; s->frozen = 0; s->have = 0; s->jump = 0;      /* (a press already kept back stays kept: `blocked`) */
+            s->full = 0; s->have = 0; s->jump = 0;
             s->half = 1; s->keys++;
         } else if (kind == 1) {
-            if (s->half) { s->frozen = s->full; s->half = 0; s->dump = 1; }
-            s->blocked = 0; s->fast_half = 0;
+            if (s->half) { s->half = 0; s->dump = 1; }
+            s->full = 0;
         }
     } else if (sw == 3) {
-        if (s->blocked) return 1;
         if (kind == 2 && s->half) {
             style = (u32)c->settings[0] | (u32)c->settings[1] << 8;
             if ((style & SET_ON) && (style & SET_BURN) && s->have && s->show) {       /* this picture gets what the screen shows */
@@ -304,28 +302,8 @@ static u32 key(const struct ctx *c, u32 sw, const u32 *event)
                 s->burn_style = s->style; s->burn_density = s->density; s->burn_frame = s->frames; s->burn = 1;
             } else s->burn = 0;
             s->full = 1;
-        }
+        } else if (kind == 1) s->full = 0;
     }
-    return 0;
-}
-
-/* The release's messages reach the capture before SwitchModel::Notify does (the message task hands them over on
-   their way to the UI): a full press (0x21600203, also its release) is kept from it while the display is on, the
-   release half pressed and the owner wants no picture.  -> 1: not handed over. */
-static u32 fast(const struct ctx *c, const u32 *message)
-{
-    struct state *s = (struct state *)*c->slot;
-    u32 style;
-    if (!s || !sane((const u8 *)message)) return 0;
-    if (message[0] == 0x21600202u) { s->fast_half = message[1] != 0; return 0; }     /* the half-press, as this task sees it (Notify comes later) */
-    if (message[0] != 0x21600203u) return 0;
-    if (s->blocked) return 1;
-    if (!message[1]) return 0;                                         /* a release of a press the camera saw */
-    style = (u32)c->settings[0];
-    if (!(style & SET_ON) || !(style & SET_NO_PICTURE) || !(s->half || s->fast_half)) return 0;
-    s->blocked = 1; s->blocks++;
-    if (s->have && s->half) s->full = 1;
-    return 1;
 }
 
 /* A picture as the image pipeline describes it (tools/gr4v120/datestamp/datestamp.c): YCbCr 4:2:2, Cb and Cr
@@ -504,10 +482,9 @@ u32 meterview(const struct ctx *c, u32 which, uptr a, uptr b)
 {
     if (c->magic != MAGIC) return 0;
     if (which == 0) frame(c, (const u8 *)a);
-    else if (which == 1) return key(c, (u32)a, (const u32 *)b);
+    else if (which == 1) key(c, (u32)a, (const u32 *)b);
     else if (which == 2) rendered(c, (u8 *)a);
     else if (which == 3) callback(c);
-    else if (which == 4) return fast(c, (const u32 *)a);
-    else if (which == 5) jpeg(c, (const u32 *)a);
+    else if (which == 4) jpeg(c, (const u32 *)a);
     return 0;
 }

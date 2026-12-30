@@ -11,15 +11,11 @@
  *  - the two ends of the UI's layer render (0x535910AC + 0xD8 after a root is drawn whole, + 0xF8 after its changed
  *    children are, both `b` to the common end; the live-view shade takes the same two: not in one build): the module
  *    with the root (r4).
- *  - the message task's hand-over of a release message to the capture (the call of 0x5325E67C at 0x53183C14, the
- *    one the meter log takes): the module first (entry 4, the message); when it says so, the call is left out. That
- *    is how a full press takes no picture when the owner wants the values only: 0x5325E67C -> 0x533A1088 asks the
- *    current controller (its function at +0xC, with the switch and pressed/released from the message's second
- *    word) and starts the capture, before SwitchModel::Notify tells the UI; the Notify stub then leaves the same
- *    press (and its release) out too (the module's answer 1).
  *  - JpegEncodeMacroProcess::Execute's entry (0x53727E10, the date imprint's place: when its branch is already
- *    there, this stub runs first and goes on to it): the module with the configuration (entry 5), which draws the
+ *    there, this stub runs first and goes on to it): the module with the configuration (entry 4), which draws the
  *    zones into the pictures about to be compressed.
+ * (Test firmware 178 also took the message task's hand-over of a release message to the capture, to keep a full
+ * press from taking a picture; the owner dropped that. What was found about it: tools/gr4v120/meter/README.md.)
  * And nothing changed for the fourth entry: the module posts message 0x17D to the UI application with an object of
  * its own (0x5325E2D8: application, message, argument, object; the camera's message task posts its own that way at
  * 0x53183BC8), and the UI's dispatcher (0x5325E4DC) calls the object's first virtual function in the UI's task for
@@ -46,7 +42,8 @@ export const METERVIEW_COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff
  * camera, saved, loaded and copied to U1..U3 with the settings. Their bits: `tools/gr4v120/meter/meterview.c`.
  */
 export const METER_BYTE = adr(0x550832a8) + 4 + 0x78a;
-export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_NO_PICTURE = 32, METER_SQUARE = 64;
+/** (Bit 5, 32, was test firmware 178's "a full press takes no picture": dropped, not read; a camera that ran 178 may have it set.) */
+export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_SQUARE = 64;
 export const METER_THRESHOLD_BYTE = METER_BYTE + 1;
 
 function places() {
@@ -75,8 +72,6 @@ function places() {
     tick: adr(0x5391ca64),
     /** The rectangle fill (its 32-bit branch leads to the UI palette's getter, as the live-view shade finds it). */
     fillRect: adr(0x5323e1c0),
-    /** The message task's call that hands a release message to the capture, and what it calls. */
-    fastCall: adr(0x53183c14),
     /** The data cache: the object, "bring these rows in" (before they are changed), "write them out" (after). */
     cache: adr(0x53918010),
     cacheIn: adr(0x539180a0),
@@ -90,7 +85,7 @@ export function meterViewModule(): Uint8Array {
   return module;
 }
 
-export interface MeterViewLayout { ctx: number; code: number; entry: number; object: number; frameStub: number; keyStub: number; renderStub: number; callbackStub: number; fastStub: number; jpegStub: number }
+export interface MeterViewLayout { ctx: number; code: number; entry: number; object: number; frameStub: number; keyStub: number; renderStub: number; callbackStub: number; jpegStub: number }
 
 export function installMeterView(p: Patch): MeterViewLayout {
   const a = places();
@@ -135,21 +130,6 @@ export function installMeterView(p: Patch): MeterViewLayout {
   // The palette is 48 colours (text follows it in the image).
   for (let k = 0; k < 48; k++) if (alphas.has(p.word(paletteAt + 4 * k) >>> 24)) fail(`UI palette colour ${k} (its alpha is one of the meter view's)`);
 
-  // The hand-over of a release message: r0 = the object, r1 = the message (first word the id, second pressed or not).
-  expectWord(p, a.fastCall - 0x14, 0xe5d43003); // ldrb r3, [r4, #3]
-  expectWord(p, a.fastCall - 0x10, 0xe3530021); // cmp r3, #0x21
-  expectWord(p, a.fastCall - 4, 0xe1a01004); // mov r1, r4
-  if (p.word(a.fastCall) >>> 24 !== 0xeb) fail('release message hand-over');
-  const fastHandler = branchTarget(a.fastCall, p.word(a.fastCall)); // 0x5325E67C in 1.20
-  expectWord(p, fastHandler + 4, 0xe1a0c00d); // mov ip, sp
-  expectWord(p, fastHandler + 0x10, 0xe2804038); // add r4, r0, #0x38
-  expectWord(p, fastHandler + 0x30, 0xe1a01005); // mov r1, r5: the message
-  const handed = p.word(fastHandler + 0x34);
-  if (handed >>> 24 !== 0xeb) fail('release message handler');
-  const fastSwitch = branchTarget(fastHandler + 0x34, handed); // 0x533A1088 in 1.20
-  expectWord(p, fastSwitch, 0xe1a0c00d);
-  expectWord(p, fastSwitch + 0x1c, 0xe1a05001); // mov r5, r1
-  expectWord(p, fastSwitch + 0x34, 0xe5953004); // ldr r3, [r5, #4]: pressed or released
   // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
   expectWord(p, JPEG_EXECUTE + 4, 0xe92ddff0); // push {r4-r12, lr, pc}
   expectWord(p, JPEG_EXECUTE + 0x18, 0xe5914008); // ldr r4, [r1, #8]  (the configuration)
@@ -183,29 +163,16 @@ export function installMeterView(p: Patch): MeterViewLayout {
      ${load}
      mov r1,#1
      bl #${entry}
-     cmp r0,#0
      pop {r0,r1,r2,r3,r12,lr}
-     bxne lr
      ldr r3,[r0,#0x760]
      b #${a.notify + 4}`, at), 16);
-  // The hand-over of a release message (called in place of 0x5325E67C): the module (which 4, the message); 1: left out.
-  const fastStub = p.append((at) => assembleWords(
-    `push {r0,r1,r4,lr}
-     mov r2,r1
-     ${load}
-     mov r1,#4
-     bl #${entry}
-     cmp r0,#0
-     pop {r0,r1,r4,lr}
-     bxne lr
-     b #${fastHandler}`, at), 16);
-  // The JPEG step's entry: the module (which 5, the configuration), then the camera's first instruction, or the
+  // The JPEG step's entry: the module (which 4, the configuration), then the camera's first instruction, or the
   // date imprint's stub when that is there.
   const jpegStub = p.append((at) => assembleWords(
     `push {r0,r1,r2,r3,ip,lr}
      ldr r2,[r1,#8]
      ${load}
-     mov r1,#5
+     mov r1,#4
      bl #${entry}
      pop {r0,r1,r2,r3,ip,lr}
      ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
@@ -231,7 +198,6 @@ export function installMeterView(p: Patch): MeterViewLayout {
   p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter view (test build): the frame after the live view AE');
   p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter view (test build): the release');
   for (const at of a.renderDone) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
-  p.setWord(a.fastCall, branchWord(a.fastCall, fastStub, 14, true), 'meter view (test build): a release message on its way to the capture');
   p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
-  return { ctx, code, entry, object: tableAt, frameStub, keyStub, renderStub, callbackStub, fastStub, jpegStub };
+  return { ctx, code, entry, object: tableAt, frameStub, keyStub, renderStub, callbackStub, jpegStub };
 }

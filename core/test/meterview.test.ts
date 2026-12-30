@@ -40,7 +40,7 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
   const raw = existsSync(path) ? new Uint8Array(readFileSync(path)) : new Uint8Array();
   const module = Uint8Array.from(Buffer.from(METERVIEW_CODE, 'base64'));
 
-  it('six words of the camera change: the call after the live view AE, the entry of SwitchModel::Notify, the two ends of the layer render, the hand-over of a release message, the entry of the JPEG step; the context names the camera\'s own functions; the posted message\'s object leads to the module', async () => {
+  it('five words of the camera change: the call after the live view AE, the entry of SwitchModel::Notify, the two ends of the layer render, the entry of the JPEG step; the context names the camera\'s own functions; the posted message\'s object leads to the module', async () => {
     const e = await Engine.open(raw);
     const on = await e.buildFirmware([], [], [], { meterView: true } as BuildOptions);
     expect(Object.values(on.checks).every((v) => v === true)).toBe(true);
@@ -102,26 +102,11 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(loaded(b, key + 12)).toBe(ctx);
     expect(word(b, key + 20)).toBe(0xe3a01001); // mov r1, #1
     expect(branchTarget(key + 24, word(b, key + 24))).toBe(entry);
-    // The module's answer 1: back to Notify's caller (a full press kept from the camera); else the replaced word, and on.
-    expect([28, 32, 36, 40].map((o) => word(b, key + o))).toEqual([0xe3500000, 0xe8bd500f, 0x112fff1e, 0xe5903760]); // cmp r0, #0; pop; bxne lr; ldr r3, [r0, #0x760]
-    expect(branchTarget(key + 44, word(b, key + 44))).toBe(NOTIFY + 4);
-    // The message task's hand-over of a release message (messages whose top byte is 0x21): the module first (which 4,
-    // the message); its answer 1: the camera's function is not called.
-    expect([word(a, FAST - 0x14), word(a, FAST - 0x10), word(a, FAST - 4)]).toEqual([0xe5d43003, 0xe3530021, 0xe1a01004]);
-    expect(word(a, FAST) >>> 24).toBe(0xeb);
-    const handler = branchTarget(FAST, word(a, FAST));
-    if (version === '1.20') expect(handler).toBe(0x5325e67c);
-    expect(word(b, FAST) >>> 24).toBe(0xeb);
-    const fast = branchTarget(FAST, word(b, FAST));
-    expect(fast).toBeGreaterThan(ctx);
-    expect([0, 4].map((o) => word(b, fast + o))).toEqual([0xe92d4013, 0xe1a02001]); // push {r0, r1, r4, lr}; mov r2, r1
-    expect(loaded(b, fast + 8)).toBe(ctx);
-    expect(word(b, fast + 16)).toBe(0xe3a01004); // mov r1, #4
-    expect(branchTarget(fast + 20, word(b, fast + 20))).toBe(entry);
-    expect([24, 28, 32].map((o) => word(b, fast + o))).toEqual([0xe3500000, 0xe8bd4013, 0x112fff1e]); // cmp r0, #0; pop; bxne lr
-    expect(word(b, fast + 36) >>> 24).toBe(0xea);
-    expect(branchTarget(fast + 36, word(b, fast + 36))).toBe(handler);
-    // The JPEG step's entry: the module (which 5, the configuration), the registers back, the camera's first word, and on.
+    expect([28, 32].map((o) => word(b, key + o))).toEqual([0xe8bd500f, 0xe5903760]);
+    expect(branchTarget(key + 36, word(b, key + 36))).toBe(NOTIFY + 4);
+    // The message task's hand-over of a release message (test firmware 178 took it) is the camera's own again.
+    expect(word(b, FAST)).toBe(word(a, FAST));
+    // The JPEG step's entry: the module (which 4, the configuration), the registers back, the camera's first word, and on.
     let jpeg = 0;
     for (let x = 0x53000000; x < 0x53000000 + a.length; x += 4) if (word(a, x) === 0xe1a0c00d && word(b, x) >>> 24 === 0xea && branchTarget(x, word(b, x)) > ctx && word(b, branchTarget(x, word(b, x)) + 4) === 0xe5912008) { expect(jpeg).toBe(0); jpeg = x; }
     if (version === '1.20') expect(jpeg).toBe(0x53727e10);
@@ -129,7 +114,7 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     const drawIn = branchTarget(jpeg, word(b, jpeg));
     expect([0, 4].map((o) => word(b, drawIn + o))).toEqual([0xe92d500f, 0xe5912008]); // push {r0-r3, ip, lr}; ldr r2, [r1, #8]
     expect(loaded(b, drawIn + 8)).toBe(ctx);
-    expect(word(b, drawIn + 16)).toBe(0xe3a01005); // mov r1, #5
+    expect(word(b, drawIn + 16)).toBe(0xe3a01004); // mov r1, #4
     expect(branchTarget(drawIn + 20, word(b, drawIn + 20))).toBe(entry);
     expect([24, 28].map((o) => word(b, drawIn + o))).toEqual([0xe8bd500f, 0xe1a0c00d]); // pop; mov ip, sp
     expect(branchTarget(drawIn + 32, word(b, drawIn + 32))).toBe(jpeg + 4);
@@ -153,7 +138,7 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(branchTarget(drawn + 28, word(b, drawn + 28))).toBe(render + 0x60);
     // Nothing else of the camera's code differs but the start-up zero fill's end.
     let other = 0;
-    for (let x = 0x53000000; x < 0x53000000 + a.length; x += 4) if (word(a, x) !== word(b, x) && x !== at && x !== NOTIFY && x !== FAST && x !== jpeg && !ends.includes(x)) other++;
+    for (let x = 0x53000000; x < 0x53000000 + a.length; x += 4) if (word(a, x) !== word(b, x) && x !== at && x !== NOTIFY && x !== jpeg && !ends.includes(x)) other++;
     const plain = rtos((await e.buildFirmware([], [], [], { dateStamp: true } as BuildOptions)).file), stamped = rtos((await e.buildFirmware([], [], [], { dateStamp: true, meterView: true } as BuildOptions)).file);
     let extra = 0;
     for (let x = 0x53000000; x < 0x53000000 + a.length; x += 4) if (word(plain, x) !== word(stamped, x)) extra++;

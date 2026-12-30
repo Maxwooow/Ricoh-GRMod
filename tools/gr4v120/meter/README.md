@@ -59,7 +59,7 @@ What the owner asked for (2026-12-31), and where it is kept (two padding bytes o
 | Show values from | 0, 0.3 .. 2.3 EV (1 EV as the alpha-7 is the default) | byte 1 bits 0..2, stored ^ 3 | module |
 | Only zones with a value | Off / On: a zone without a value is not drawn at all | byte 0 bit 3 | module |
 | Imprint on the picture (JPEG) | Off / On | byte 0 bit 4 | module (version 5) |
-| Shutter release takes a picture | On / Off | byte 0 bit 5 (set = no picture) | module (version 5) |
+| Shutter release takes a picture | On / Off | byte 0 bit 5 (set = no picture) | dropped after test firmware 178 (not read) |
 
 A value under 1 EV (a lower threshold) gets a grey tint and light text. A change of style or of the number of
 zones drops the values kept on the screen.
@@ -116,3 +116,20 @@ its submenu and lists, and the ADJ function. The state file is version 5 (2472 b
 counts the full presses kept back, `burns` the pictures drawn into.
 
     python3 tools/gr4v120/meter/test_menu.py BUILT_RTOS.bin OFFICIAL_RTOS_LENGTH   # 0x140b600 (1.20), 0x140ce00 (1.21)
+
+## Version 6 (2026-12-31): after test firmware 178 on the camera
+
+178 (version 5) on the camera: the ADJ function, Take Picture off (4 presses kept back, no picture, nothing hung)
+and the imprint all worked; three pictures carry the zones (14 hexagons, 67 hexagons twice), the same as the
+screen. What the owner did not like: after a full press the values stayed and went on changing (they followed
+the exposure set, which the camera's own AE keeps moving in the automatic modes). His decision: the full press
+does nothing for the display any more.
+
+- The values show while the release is half pressed and follow the scene and the exposure set; let go, they go,
+  with or without a picture. A full press only notes what the screen shows, for the imprint.
+- "Take Picture" is dropped: the hand-over of the release message is the camera's own again, Notify is always
+  gone on with, bit 5 is not read (a camera that ran 178 may still have it set).
+- The second still-menu line is dropped. The submenu's five lines are now On/Off, Style / Number of Zones (one
+  list of six: hexagons 14 / 33 / 67, squares 15 / 35 / 77), Show Values From, Zones Shown, Imprint on Picture.
+
+The state file is version 6 (the size of version 5; the fields of the dropped parts are spare).

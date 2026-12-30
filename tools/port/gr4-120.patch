@@ -717,7 +717,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +import { installExposurePreviewOff } from './lvpreview';
 +import { installMeterLog } from './meterlog';
 +import { installMeterView } from './meterview';
-+import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterShootStillLine, meterStillLine } from './metermenu';
++import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 +import { installMovieExposure } from './movieexp';
 +import { installLockProtect } from './lockprotect';
 +import { installAfDistance } from './afdist';
@@ -1101,7 +1101,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (test.meterView) {
 +    installMeterTexts(patch);
 +    icons = installMeterIcon(patch, icons);
-+    stillLines.push(meterStillLine(patch), meterShootStillLine(patch));
++    stillLines.push(meterStillLine(patch));
 +  }
 +  // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
 +  const lamp = features.constantLight ? installLampCore(patch) : null;
@@ -7026,7 +7026,7 @@ diff --git a/core/src/fw/gr4v120/aspect/metermenu.ts b/core/src/fw/gr4v120/aspec
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/metermenu.ts
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,325 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * The camera menu of the zone metering display (`meterview.ts`; GR IV 1.20 / 1.21, test builds so far): a line
@@ -7034,11 +7034,11 @@ new file mode 100644
 + * opens a submenu of five lines (as Date Imprint's, `datestamp-menu.ts`; the camera's own "AF Customize"-kind
 + * submenu, record 10, has five too), each opening a list:
 + *
-+ *   On/Off             Off / On                                  byte 0 bit 0
-+ *   Style              Hexagons / Squares                        byte 0 bit 6
-+ *   Number of Zones    14 / 33 / 67, or 15 / 35 / 77 (squares)   byte 0 bits 1..2
-+ *   Show Values From   0 EV / 0.3 EV / .. / 2.3 EV               byte 1 bits 0..2, stored ^ 3 (0 = 1 EV)
-+ *   Zones Shown        All / Only With a Value                   byte 0 bit 3
++ *   On/Off                    Off / On                                         byte 0 bit 0
++ *   Style / Number of Zones   Hexagons 14 / 33 / 67, Squares 15 / 35 / 77      byte 0 bit 6 (squares), bits 1..2
++ *   Show Values From          0 EV / 0.3 EV / .. / 2.3 EV                      byte 1 bits 0..2, stored ^ 3 (0 = 1 EV)
++ *   Zones Shown               All / Only With a Value                          byte 0 bit 3
++ *   Imprint on Picture        Off / On                                         byte 0 bit 4
 + *
 + * of the two setting bytes (`METER_BYTE`, `METER_THRESHOLD_BYTE`), which the module reads at every frame. Only the
 + * On/Off line shows its value in the submenu (the camera's icons); the others have no value icon there (their
@@ -7050,12 +7050,10 @@ new file mode 100644
 + * first byte, the same the menu sets). Its icon is a hexagon on the tile of the camera's Fn icons. And an ADJ lever
 + * function with the same name and icon, Off / On (`installAdjOnOff` of `lamp.ts`), the last of the functions.
 + *
-+ * A second line of the still menu follows the first, "Zone Metering Shooting" (a submenu holds five lines at most):
-+ * it shows no value and opens a submenu of two lines, each with its list Off / On:
-+ *
-+ *   Take Picture         On: a full press takes the picture. Off: with the display on, it only keeps the values
-+ *                        (byte 0 bit 5, stored the other way round: 0 = a picture is taken, so a new camera takes one)
-+ *   Imprint on Picture   On: the zones and values of the screen are drawn into the picture's JPEG (byte 0 bit 4)
++ * A submenu holds five lines at most. Until test firmware 178 the style and the number of zones were two lines and
++ * the imprint was on a second line of the still menu ("Zone Metering Shooting", with "Take Picture": a full press
++ * that takes no picture). The owner dropped Take Picture and wanted the imprint here, so the style and the number
++ * are one list of six.
 + */
 +import { FirmwareError } from '../../types';
 +import { assembleWords } from './arm';
@@ -7066,16 +7064,13 @@ new file mode 100644
 +  DATESTAMP_ON_OFF_NAMES, DATESTAMP_STYLE_NAMES, ICON_OFF, ICON_ON, LIST_CONTROLLER_ID, LIST_SET_ITEM, StillLine, SUBMENU_CONTROLLER_ID, SUB_SET_ICON, TEXT_OFF, TEXT_ON,
 +  TOP_SET_TITLE, addListRecords, addSubmenuRecord, hookControllerFactory, installTexts, listTemplate, submenuTemplate,
 +} from './datestamp-menu';
-+import { METER_BARE, METER_BURN, METER_BYTE, METER_NO_PICTURE, METER_ON, METER_SQUARE, METER_ZONES_SHIFT } from './meterview';
++import { METER_BARE, METER_BURN, METER_BYTE, METER_ON, METER_SQUARE, METER_ZONES_SHIFT } from './meterview';
 +import { adr } from '../target';
 +
 +export const METER_MENU_ID = 0x020001f0;
-+export const METER_LIST_IDS = { on: 0x020001f1, style: 0x020001f2, zones: 0x020001f3, from: 0x020001f4, shown: 0x020001f5 } as const;
-+/** The second line: its submenu and the two lists. */
-+export const METER_SHOOT_MENU_ID = 0x020001f6;
-+export const METER_SHOOT_LIST_IDS = { take: 0x020001f7, burn: 0x020001f8 } as const;
-+/** Text numbers: the line, the five lines of the submenu, and the lists' values (zones: 3 for hexagons, 3 for squares; from: 8). */
-+export const METER_TEXT = { name: 1060, onOff: 1061, style: 1062, zones: 1063, from: 1064, shown: 1065, hexagons: 1066, squares: 1067, count: 1068, ev: 1074, all: 1082, valued: 1083, shoot: 1084, take: 1085, burn: 1086 } as const;
++export const METER_LIST_IDS = { on: 0x020001f1, layout: 0x020001f2, from: 0x020001f3, shown: 0x020001f4, burn: 0x020001f5 } as const;
++/** Text numbers: the line, the lines of the submenu, and the lists' values (layouts: 3 for hexagons, 3 for squares; ev: 8). */
++export const METER_TEXT = { name: 1060, onOff: 1061, layout: 1062, from: 1063, shown: 1064, burn: 1065, layouts: 1066, ev: 1072, all: 1080, valued: 1081 } as const;
 +/** Link Exposure and Focus Point: the last line of the Exposure Settings page (the new line follows it). */
 +const LINK_AE_AF_ID = 0x02000081;
 +/** The Fn function: above the function switches' bound 0x2D (sensor shift's is 0x2E). */
@@ -7083,7 +7078,6 @@ new file mode 100644
 +/** Identity 25 of the ratio icon numbers, never given out (as 734..740). */
 +export const METER_ICON_ID = 741;
 +const TOP_SET_ICON = adr(0x5359d6f4); // (menu line, icon)
-+const TOP_HIDE_VALUES = adr(0x5359d6f4) - 0x164; // 0x5359D590 in 1.20 // (menu line): every value view of the line hidden (the first call of TOP_SET_ICON)
 +const SET_VISIBLE = adr(0x535acd84); // (view, visible)
 +/** A list row's icon view (the camera's row setter 0x5359E1BC shows it and gives it the icon). */
 +const ROW_ICON = 0xf0;
@@ -7131,23 +7125,19 @@ new file mode 100644
 +  'Csak értékkel', 'Solo con valore', '数値のあるゾーンのみ', '수치가 있는 존만', 'Alleen met waarde', 'Tylko z wartością', 'Só com valor',
 +  'Только со значением', '下限以内不显示', 'Solo con valor', 'Endast med värde', 'เฉพาะที่มีค่า', '下限以內不顯示', 'Yalnızca değerli',
 +];
-+export const METER_SHOOT_NAMES: readonly string[] = [
-+  'Zónové měření: snímání', 'Zonemåling: optagelse', 'Zone Metering Shooting', 'Vyöhykemittaus: kuvaus', 'Mesure par zones : prise de vue', 'Zonenmessung: Aufnahme', 'Μέτρηση ζωνών: λήψη',
-+  'Zónamérés: felvétel', 'Misurazione a zone: scatto', 'ゾーン測光撮影', '존 측광 촬영', 'Zonemeting: opname', 'Pomiar stref: zdjęcia', 'Medição por zonas: disparo',
-+  'Зональный замер: съёмка', '分区测光拍摄', 'Medición por zonas: disparo', 'Zonmätning: tagning', 'วัดแสงแบบโซน: การถ่ายภาพ', '分區測光拍攝', 'Bölge ölçümü: çekim',
-+];
-+export const METER_TAKE_NAMES: readonly string[] = [
-+  'Pořídit snímek', 'Tag billede', 'Take Picture', 'Ota kuva', 'Prendre la photo', 'Bild aufnehmen', 'Λήψη φωτογραφίας',
-+  'Kép készítése', 'Scatta foto', '撮影する', '촬영', 'Foto maken', 'Zrób zdjęcie', 'Tirar foto',
-+  'Делать снимок', '按下快门时拍照', 'Tomar foto', 'Ta bild', 'ถ่ายภาพ', '按下快門時拍照', 'Fotoğraf çek',
-+];
 +export const METER_BURN_NAMES: readonly string[] = [
 +  'Vkopírovat do snímku', 'Stempl på billede', 'Imprint on Picture', 'Leimaa kuvaan', 'Imprimer sur la photo', 'In Bild einbelichten', 'Αποτύπωση στη φωτογραφία',
 +  'Rögzítés a képre', 'Stampa sulla foto', '画像に写し込み', '이미지에 각인', 'Afdrukken op foto', 'Nadruk na zdjęciu', 'Imprimir na foto',
 +  'Впечатывать в снимок', '照片上记录测光信息', 'Imprimir en la foto', 'Stämpla på bild', 'ประทับลงบนภาพ', '照片上記錄測光資訊', 'Fotoğrafa bas',
 +];
-+/** The same in every language: the numbers of zones (hexagons, then squares) and the differences. */
++/** The numbers of zones: hexagons, then squares; a row of the list is the style's name and the number. */
 +export const METER_COUNT_TEXTS = ['14', '33', '67', '15 (5 x 3)', '35 (7 x 5)', '77 (11 x 7)'] as const;
++/** The six rows of "Style / Number of Zones" in language k. */
++export function meterLayoutNames(k: number): string[] {
++  return METER_COUNT_TEXTS.map((n, i) => `${(i < 3 ? METER_HEXAGONS_NAMES : METER_SQUARES_NAMES)[k]} ${n}`);
++}
++/** The line's name: "Style / Number of Zones". */
++export const meterLayoutTitles = (): string[] => DATESTAMP_STYLE_NAMES.map((n, k) => `${n} / ${METER_ZONES_NAMES[k]}`);
 +export const METER_EV_TEXTS = ['0 EV', '0.3 EV', '0.7 EV', '1 EV', '1.3 EV', '1.7 EV', '2 EV', '2.3 EV'] as const;
 +
 +function fail(message: string): never {
@@ -7163,11 +7153,11 @@ new file mode 100644
 +  const all = (s: string): string[] => Array.from({ length: LANGUAGES }, () => s);
 +  const T = METER_TEXT;
 +  const entries: { id: number; names: readonly string[] }[] = [
-+    { id: T.name, names: METER_NAMES }, { id: T.onOff, names: DATESTAMP_ON_OFF_NAMES }, { id: T.style, names: DATESTAMP_STYLE_NAMES }, { id: T.zones, names: METER_ZONES_NAMES },
-+    { id: T.from, names: METER_FROM_NAMES }, { id: T.shown, names: METER_SHOWN_NAMES }, { id: T.hexagons, names: METER_HEXAGONS_NAMES }, { id: T.squares, names: METER_SQUARES_NAMES },
-+    ...METER_COUNT_TEXTS.map((s, k) => ({ id: T.count + k, names: all(s) })), ...METER_EV_TEXTS.map((s, k) => ({ id: T.ev + k, names: all(s) })),
++    { id: T.name, names: METER_NAMES }, { id: T.onOff, names: DATESTAMP_ON_OFF_NAMES }, { id: T.layout, names: meterLayoutTitles() },
++    { id: T.from, names: METER_FROM_NAMES }, { id: T.shown, names: METER_SHOWN_NAMES }, { id: T.burn, names: METER_BURN_NAMES },
++    ...METER_COUNT_TEXTS.map((_, i) => ({ id: T.layouts + i, names: Array.from({ length: LANGUAGES }, (_x, k) => meterLayoutNames(k)[i]) })),
++    ...METER_EV_TEXTS.map((s, k) => ({ id: T.ev + k, names: all(s) })),
 +    { id: T.all, names: METER_ALL_NAMES }, { id: T.valued, names: METER_VALUED_NAMES },
-+    { id: T.shoot, names: METER_SHOOT_NAMES }, { id: T.take, names: METER_TAKE_NAMES }, { id: T.burn, names: METER_BURN_NAMES },
 +  ];
 +  if (entries.some((e) => e.names.length !== LANGUAGES) || new Set(entries.map((e) => e.id)).size !== entries.length) fail('texts');
 +  widenTextRows(patch, Math.max(...entries.map((e) => e.id)));
@@ -7235,19 +7225,6 @@ new file mode 100644
 +  return { draw, id: METER_MENU_ID, after: LINK_AE_AF_ID };
 +}
 +
-+/** The second still-menu line (after the first): the name alone, every value view of the line hidden. */
-+export function meterShootStillLine(patch: Patch): StillLine {
-+  expectWord(patch, TOP_HIDE_VALUES, 0xe1a0c00d);
-+  expectWord(patch, TOP_SET_ICON + 0x14, (0xeb000000 | (((TOP_HIDE_VALUES - (TOP_SET_ICON + 0x14) - 8) >> 2) & 0xffffff)) >>> 0);
-+  const draw = patch.append((at) => assembleWords(
-+    `push {r4, lr}
-+     mov r4, r1
-+     mov r0, r4; bl #${TOP_HIDE_VALUES}
-+     mov r0, r4; movw r1, #${METER_TEXT.shoot}
-+     pop {r4, lr}; b #${TOP_SET_TITLE}`, at), 16);
-+  return { draw, id: METER_SHOOT_MENU_ID, after: LINK_AE_AF_ID };
-+}
-+
 +/** The ADJ lever function (the last of the functions, after Constant Light's): Off / On of the display. */
 +export function installMeterAdj(patch: Patch, fn: number): number {
 +  return installAdjOnOff(patch, fn, {
@@ -7260,7 +7237,7 @@ new file mode 100644
 +  });
 +}
 +
-+export interface MeterMenuLayout { submenu: number; lists: number[]; handlers: Record<string, { count: number; draw: number; set: number; current: number }>; lineOnOff: number; shootSubmenu: number; shootLines: number[] }
++export interface MeterMenuLayout { submenu: number; lists: number[]; handlers: Record<string, { count: number; draw: number; set: number; current: number }>; lineOnOff: number }
 +
 +/** The submenu and its five lists (after the additions that copy the list and submenu tables first). */
 +export function installMeterMenu(patch: Patch): MeterMenuLayout {
@@ -7277,12 +7254,11 @@ new file mode 100644
 +     movweq r1, #${ICON_ON}; movweq r2, #${TEXT_ON}
 +     movwne r1, #${ICON_OFF}; movwne r2, #${TEXT_OFF}
 +     b #${LIST_SET_ITEM}`);
-+  // A row of text alone: value v gets text `base + v` (+ `more` when the squares are chosen); the icon hidden.
-+  const drawText = (base: number, n: number, squaresMore = 0): number => code(
++  // A row of text alone: value v gets text `base + v`; the icon hidden.
++  const drawText = (base: number, n: number): number => code(
 +    `cmp r2, #${n - 1}; bxhi lr
 +     push {r4, lr}
 +     mov r4, r1
-+     ${squaresMore ? `movw r3, #${lo(METER_BYTE)}; movt r3, #${hi(METER_BYTE)}; ldrb r3, [r3]; tst r3, #${METER_SQUARE}; addne r2, r2, #${squaresMore}` : ''}
 +     movw ip, #${base}; add r2, r2, ip
 +     mov r0, r4; movw r1, #${ICON_ON}
 +     bl #${LIST_SET_ITEM}
@@ -7300,15 +7276,18 @@ new file mode 100644
 +     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`);
 +  const handlers = {
 +    on: { count: count(2), draw: drawOnOff, set: setBit(METER_ON), current: isBit(METER_ON) },
-+    style: { count: count(2), draw: drawText(T.hexagons, 2), set: setBit(METER_SQUARE), current: isBit(METER_SQUARE) },
-+    zones: {
-+      count: count(3), draw: drawText(T.count, 3, 3),
-+      set: code(`cmp r1, #2; bxhi lr
++    // Style / Number of Zones: values 0..2 the hexagons' three numbers, 3..5 the squares'.
++    layout: {
++      count: count(6), draw: drawText(T.layouts, 6),
++      set: code(`cmp r1, #5; bxhi lr
 +        ${LOAD}
-+        bic r3, r3, #${3 << METER_ZONES_SHIFT}; orr r3, r3, r1, lsl #${METER_ZONES_SHIFT}; strb r3, [r2]; bx lr`),
++        bic r3, r3, #${METER_SQUARE | (3 << METER_ZONES_SHIFT)}
++        cmp r1, #3; subhs r1, r1, #3; orrhs r3, r3, #${METER_SQUARE}
++        orr r3, r3, r1, lsl #${METER_ZONES_SHIFT}; strb r3, [r2]; bx lr`),
 +      current: code(`${LOAD}
-+        mov r3, r3, lsr #${METER_ZONES_SHIFT}; and r3, r3, #3; cmp r3, #3; moveq r3, #0
-+        cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`),
++        mov ip, r3, lsr #${METER_ZONES_SHIFT}; and ip, ip, #3; cmp ip, #3; moveq ip, #0
++        tst r3, #${METER_SQUARE}; addne ip, ip, #3
++        cmp ip, r1; moveq r0, #1; movne r0, #0; bx lr`),
 +    },
 +    from: {
 +      count: count(8), draw: drawText(T.ev, 8),
@@ -7320,16 +7299,6 @@ new file mode 100644
 +        cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`),
 +    },
 +    shown: { count: count(2), draw: drawText(T.all, 2), set: setBit(METER_BARE), current: isBit(METER_BARE) },
-+    // Take Picture: On is the bit clear.
-+    take: {
-+      count: count(2), draw: drawOnOff,
-+      set: code(`cmp r1, #1; bxhi lr
-+        ${LOAD}
-+        orr r3, r3, #${METER_NO_PICTURE}; cmp r1, #0; bicne r3, r3, #${METER_NO_PICTURE}; strb r3, [r2]; bx lr`),
-+      current: code(`${LOAD}
-+        tst r3, #${METER_NO_PICTURE}; moveq r3, #1; movne r3, #0
-+        cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`),
-+    },
 +    burn: { count: count(2), draw: drawOnOff, set: setBit(METER_BURN), current: isBit(METER_BURN) },
 +  };
 +  const template = listTemplate(patch);
@@ -7344,20 +7313,21 @@ new file mode 100644
 +    for (const off of [0x10, 0x18, 0x28, 0x30]) v.setUint32(off, 0, true);
 +    return r;
 +  };
-+  const order = ['on', 'style', 'zones', 'from', 'shown'] as const;
-+  const titles = { on: T.onOff, style: T.style, zones: T.zones, from: T.from, shown: T.shown };
-+  const J = METER_SHOOT_LIST_IDS;
-+  const lists = addListRecords(patch, [
-+    ...order.map((k) => ({ id: I[k], record: record(titles[k], handlers[k]) })),
-+    { id: J.take, record: record(T.take, handlers.take) }, { id: J.burn, record: record(T.burn, handlers.burn) },
-+  ], 'zone metering');
++  const order = ['on', 'layout', 'from', 'shown', 'burn'] as const;
++  const titles = { on: T.onOff, layout: T.layout, from: T.from, shown: T.shown, burn: T.burn };
++  const lists = addListRecords(patch, order.map((k) => ({ id: I[k], record: record(titles[k], handlers[k]) })), 'zone metering');
 +
-+  // The submenu: five lines; only the first shows its value (the icon of On or Off).
++  // The submenu: five lines; the first and the last show their value (the icon of On or Off).
 +  expectWord(patch, SUB_SET_ICON, 0xe1a0c00d);
 +  const lineOnOff = code(
 +    `${LOAD}
 +     mov r0, r1
 +     tst r3, #${METER_ON}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
++     b #${SUB_SET_ICON}`);
++  const lineBurn = code(
++    `${LOAD}
++     mov r0, r1
++     tst r3, #${METER_BURN}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
 +     b #${SUB_SET_ICON}`);
 +  const sub = submenuTemplate(patch);
 +  const v = new DataView(sub.buffer);
@@ -7368,51 +7338,25 @@ new file mode 100644
 +    v.setUint16(8 + 2 * n, titles[k], true);
 +    v.setUint32(0x14 + 4 * n, I[k], true);
 +    v.setUint32(0x28 + 4 * n, 0x21c, true);
-+    v.setUint32(0x3c + 8 * n, n === 0 ? lineOnOff : 0, true);
++    v.setUint32(0x3c + 8 * n, k === 'on' ? lineOnOff : k === 'burn' ? lineBurn : 0, true);
 +    v.setUint32(0x40 + 8 * n, 0, true);
 +  });
 +  v.setUint16(8 + 2 * order.length, 0, true);
 +  const submenu = addSubmenuRecord(patch, METER_MENU_ID, sub, 'zone metering');
-+  // The second line's submenu: two lines, each with the icon of its value.
-+  const lineTake = code(
-+    `${LOAD}
-+     mov r0, r1
-+     tst r3, #${METER_NO_PICTURE}; movwne r1, #${ICON_OFF}; movweq r1, #${ICON_ON}
-+     b #${SUB_SET_ICON}`);
-+  const lineBurn = code(
-+    `${LOAD}
-+     mov r0, r1
-+     tst r3, #${METER_BURN}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
-+     b #${SUB_SET_ICON}`);
-+  const shoot = submenuTemplate(patch);
-+  const w = new DataView(shoot.buffer);
-+  w.setUint16(2, T.shoot, true);
-+  const shootLines = [lineTake, lineBurn];
-+  shoot[6] = 2;
-+  ([[T.take, J.take], [T.burn, J.burn]] as const).forEach(([text, id], n) => {
-+    w.setUint16(8 + 2 * n, text, true);
-+    w.setUint32(0x14 + 4 * n, id, true);
-+    w.setUint32(0x28 + 4 * n, 0x21c, true);
-+    w.setUint32(0x3c + 8 * n, shootLines[n], true);
-+    w.setUint32(0x40 + 8 * n, 0, true);
-+  });
-+  w.setUint16(8 + 2 * 2, 0, true);
-+  const shootSubmenu = addSubmenuRecord(patch, METER_SHOOT_MENU_ID, shoot, 'zone metering shooting');
 +  // The controllers: the submenu's for the line, the list's for the five lines of the submenu.
 +  hookControllerFactory(patch,
 +    `movw ip, #${lo(METER_MENU_ID)}; movt ip, #${hi(METER_MENU_ID)}
-+     cmp r1, ip; beq submenu
-+     sub ip, r1, ip; cmp ip, #${METER_SHOOT_MENU_ID - METER_MENU_ID}; bne lists
-+     submenu: movw r1, #${lo(SUBMENU_CONTROLLER_ID)}; movt r1, #${hi(SUBMENU_CONTROLLER_ID)}; b prior
-+     lists: sub ip, ip, #1; cmp ip, #${J.burn - METER_MENU_ID - 1}; bhi prior
++     cmp r1, ip; bne lists
++     movw r1, #${lo(SUBMENU_CONTROLLER_ID)}; movt r1, #${hi(SUBMENU_CONTROLLER_ID)}; b prior
++     lists: sub ip, r1, ip; sub ip, ip, #1; cmp ip, #${order.length - 1}; bhi prior
 +     movw r1, #${lo(LIST_CONTROLLER_ID)}; movt r1, #${hi(LIST_CONTROLLER_ID)}`, 'zone metering: the submenu and list controllers');
-+  return { submenu, lists, handlers, lineOnOff, shootSubmenu, shootLines };
++  return { submenu, lists, handlers, lineOnOff };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/meterview.ts b/core/src/fw/gr4v120/aspect/meterview.ts
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/meterview.ts
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,203 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * The zone metering display, first version on the camera (GR IV 1.20 / 1.21, TEST BUILDS ONLY: `meterView` of
@@ -7426,15 +7370,11 @@ new file mode 100644
 + *  - the two ends of the UI's layer render (0x535910AC + 0xD8 after a root is drawn whole, + 0xF8 after its changed
 + *    children are, both `b` to the common end; the live-view shade takes the same two: not in one build): the module
 + *    with the root (r4).
-+ *  - the message task's hand-over of a release message to the capture (the call of 0x5325E67C at 0x53183C14, the
-+ *    one the meter log takes): the module first (entry 4, the message); when it says so, the call is left out. That
-+ *    is how a full press takes no picture when the owner wants the values only: 0x5325E67C -> 0x533A1088 asks the
-+ *    current controller (its function at +0xC, with the switch and pressed/released from the message's second
-+ *    word) and starts the capture, before SwitchModel::Notify tells the UI; the Notify stub then leaves the same
-+ *    press (and its release) out too (the module's answer 1).
 + *  - JpegEncodeMacroProcess::Execute's entry (0x53727E10, the date imprint's place: when its branch is already
-+ *    there, this stub runs first and goes on to it): the module with the configuration (entry 5), which draws the
++ *    there, this stub runs first and goes on to it): the module with the configuration (entry 4), which draws the
 + *    zones into the pictures about to be compressed.
++ * (Test firmware 178 also took the message task's hand-over of a release message to the capture, to keep a full
++ * press from taking a picture; the owner dropped that. What was found about it: tools/gr4v120/meter/README.md.)
 + * And nothing changed for the fourth entry: the module posts message 0x17D to the UI application with an object of
 + * its own (0x5325E2D8: application, message, argument, object; the camera's message task posts its own that way at
 + * 0x53183BC8), and the UI's dispatcher (0x5325E4DC) calls the object's first virtual function in the UI's task for
@@ -7461,7 +7401,8 @@ new file mode 100644
 + * camera, saved, loaded and copied to U1..U3 with the settings. Their bits: `tools/gr4v120/meter/meterview.c`.
 + */
 +export const METER_BYTE = adr(0x550832a8) + 4 + 0x78a;
-+export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_NO_PICTURE = 32, METER_SQUARE = 64;
++/** (Bit 5, 32, was test firmware 178's "a full press takes no picture": dropped, not read; a camera that ran 178 may have it set.) */
++export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_SQUARE = 64;
 +export const METER_THRESHOLD_BYTE = METER_BYTE + 1;
 +
 +function places() {
@@ -7490,8 +7431,6 @@ new file mode 100644
 +    tick: adr(0x5391ca64),
 +    /** The rectangle fill (its 32-bit branch leads to the UI palette's getter, as the live-view shade finds it). */
 +    fillRect: adr(0x5323e1c0),
-+    /** The message task's call that hands a release message to the capture, and what it calls. */
-+    fastCall: adr(0x53183c14),
 +    /** The data cache: the object, "bring these rows in" (before they are changed), "write them out" (after). */
 +    cache: adr(0x53918010),
 +    cacheIn: adr(0x539180a0),
@@ -7505,7 +7444,7 @@ new file mode 100644
 +  return module;
 +}
 +
-+export interface MeterViewLayout { ctx: number; code: number; entry: number; object: number; frameStub: number; keyStub: number; renderStub: number; callbackStub: number; fastStub: number; jpegStub: number }
++export interface MeterViewLayout { ctx: number; code: number; entry: number; object: number; frameStub: number; keyStub: number; renderStub: number; callbackStub: number; jpegStub: number }
 +
 +export function installMeterView(p: Patch): MeterViewLayout {
 +  const a = places();
@@ -7550,21 +7489,6 @@ new file mode 100644
 +  // The palette is 48 colours (text follows it in the image).
 +  for (let k = 0; k < 48; k++) if (alphas.has(p.word(paletteAt + 4 * k) >>> 24)) fail(`UI palette colour ${k} (its alpha is one of the meter view's)`);
 +
-+  // The hand-over of a release message: r0 = the object, r1 = the message (first word the id, second pressed or not).
-+  expectWord(p, a.fastCall - 0x14, 0xe5d43003); // ldrb r3, [r4, #3]
-+  expectWord(p, a.fastCall - 0x10, 0xe3530021); // cmp r3, #0x21
-+  expectWord(p, a.fastCall - 4, 0xe1a01004); // mov r1, r4
-+  if (p.word(a.fastCall) >>> 24 !== 0xeb) fail('release message hand-over');
-+  const fastHandler = branchTarget(a.fastCall, p.word(a.fastCall)); // 0x5325E67C in 1.20
-+  expectWord(p, fastHandler + 4, 0xe1a0c00d); // mov ip, sp
-+  expectWord(p, fastHandler + 0x10, 0xe2804038); // add r4, r0, #0x38
-+  expectWord(p, fastHandler + 0x30, 0xe1a01005); // mov r1, r5: the message
-+  const handed = p.word(fastHandler + 0x34);
-+  if (handed >>> 24 !== 0xeb) fail('release message handler');
-+  const fastSwitch = branchTarget(fastHandler + 0x34, handed); // 0x533A1088 in 1.20
-+  expectWord(p, fastSwitch, 0xe1a0c00d);
-+  expectWord(p, fastSwitch + 0x1c, 0xe1a05001); // mov r5, r1
-+  expectWord(p, fastSwitch + 0x34, 0xe5953004); // ldr r3, [r5, #4]: pressed or released
 +  // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
 +  expectWord(p, JPEG_EXECUTE + 4, 0xe92ddff0); // push {r4-r12, lr, pc}
 +  expectWord(p, JPEG_EXECUTE + 0x18, 0xe5914008); // ldr r4, [r1, #8]  (the configuration)
@@ -7598,29 +7522,16 @@ new file mode 100644
 +     ${load}
 +     mov r1,#1
 +     bl #${entry}
-+     cmp r0,#0
 +     pop {r0,r1,r2,r3,r12,lr}
-+     bxne lr
 +     ldr r3,[r0,#0x760]
 +     b #${a.notify + 4}`, at), 16);
-+  // The hand-over of a release message (called in place of 0x5325E67C): the module (which 4, the message); 1: left out.
-+  const fastStub = p.append((at) => assembleWords(
-+    `push {r0,r1,r4,lr}
-+     mov r2,r1
-+     ${load}
-+     mov r1,#4
-+     bl #${entry}
-+     cmp r0,#0
-+     pop {r0,r1,r4,lr}
-+     bxne lr
-+     b #${fastHandler}`, at), 16);
-+  // The JPEG step's entry: the module (which 5, the configuration), then the camera's first instruction, or the
++  // The JPEG step's entry: the module (which 4, the configuration), then the camera's first instruction, or the
 +  // date imprint's stub when that is there.
 +  const jpegStub = p.append((at) => assembleWords(
 +    `push {r0,r1,r2,r3,ip,lr}
 +     ldr r2,[r1,#8]
 +     ${load}
-+     mov r1,#5
++     mov r1,#4
 +     bl #${entry}
 +     pop {r0,r1,r2,r3,ip,lr}
 +     ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
@@ -7646,9 +7557,8 @@ new file mode 100644
 +  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter view (test build): the frame after the live view AE');
 +  p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter view (test build): the release');
 +  for (const at of a.renderDone) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
-+  p.setWord(a.fastCall, branchWord(a.fastCall, fastStub, 14, true), 'meter view (test build): a release message on its way to the capture');
 +  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
-+  return { ctx, code, entry, object: tableAt, frameStub, keyStub, renderStub, callbackStub, fastStub, jpegStub };
++  return { ctx, code, entry, object: tableAt, frameStub, keyStub, renderStub, callbackStub, jpegStub };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/monounlock.ts b/core/src/fw/gr4v120/aspect/monounlock.ts
 --- a/core/src/fw/gr4v120/aspect/monounlock.ts

@@ -68,7 +68,7 @@ import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
 import { installMeterView } from './meterview';
-import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterShootStillLine, meterStillLine } from './metermenu';
+import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
@@ -1273,7 +1273,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (test.meterView) {
     installMeterTexts(patch);
     icons = installMeterIcon(patch, icons);
-    stillLines.push(meterStillLine(patch), meterShootStillLine(patch));
+    stillLines.push(meterStillLine(patch));
   }
   // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
   const lamp = features.constantLight ? installLampCore(patch) : null;

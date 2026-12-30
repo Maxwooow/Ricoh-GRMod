@@ -12,9 +12,8 @@ from unicorn.arm_const import *
 
 BASE = 0x53000000
 image = open(sys.argv[1], 'rb').read(); OFFICIAL = BASE + int(sys.argv[2], 0)
-T = dict(name=1060, onOff=1061, style=1062, zones=1063, frm=1064, shown=1065, hexagons=1066, squares=1067, count=1068, ev=1074, all=1082, valued=1083, shoot=1084, take=1085, burn=1086)
+T = dict(name=1060, onOff=1061, layout=1062, frm=1063, shown=1064, burn=1065, layouts=1066, ev=1072, all=1080, valued=1081)
 MENU, LISTS = 0x020001f0, [0x020001f1 + k for k in range(5)]
-SHOOT_MENU, SHOOT_LISTS = 0x020001f6, [0x020001f7, 0x020001f8]
 ICON_OFF, ICON_ON, TEXT_OFF, TEXT_ON = 329, 330, 2, 1
 fails = 0
 def check(name, ok, more=''):
@@ -22,18 +21,14 @@ def check(name, ok, more=''):
     print(('PASS ' if ok else 'FAIL ') + name + (' ' + more if not ok else '')); fails += not ok
 u32 = lambda a: struct.unpack_from('<I', image, a - BASE)[0]; u16 = lambda a: struct.unpack_from('<H', image, a - BASE)[0]
 
-# the seven list records, in a row, at the end of the copied list table; the two submenu records (each addition copies
-# the submenu table: the last copy is the one in use); the still menu's lines
-titles = [T['onOff'], T['style'], T['zones'], T['frm'], T['shown']]; all_titles = titles + [T['take'], T['burn']]
-at = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 7 * 0x4c, 4) if all(u32(BASE + o + k * 0x4c) == 0x00010000 and u16(BASE + o + k * 0x4c + 4) == all_titles[k] for k in range(7))]
+# the five list records, in a row, at the end of the copied list table; the submenu record; the still menu's line
+titles = [T['onOff'], T['layout'], T['frm'], T['shown'], T['burn']]
+at = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 5 * 0x4c, 4) if all(u32(BASE + o + k * 0x4c) == 0x00010000 and u16(BASE + o + k * 0x4c + 4) == titles[k] for k in range(5))]
 assert len(at) == 1, at
-lists = [dict(count=u32(at[0] + k * 0x4c + 0x0c), draw=u32(at[0] + k * 0x4c + 0x14), set=u32(at[0] + k * 0x4c + 0x24), cur=u32(at[0] + k * 0x4c + 0x2c)) for k in range(7)]
+lists = [dict(count=u32(at[0] + k * 0x4c + 0x0c), draw=u32(at[0] + k * 0x4c + 0x14), set=u32(at[0] + k * 0x4c + 0x24), cur=u32(at[0] + k * 0x4c + 0x2c)) for k in range(5)]
 sub = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 0x64, 4) if u16(BASE + o + 2) == T['name'] and image[o + 6] == 5 and u32(BASE + o + 0x14) == LISTS[0]]
-assert len(sub) == 2 and sub[1] - sub[0] > 0x64, sub
-sub = sub[-1]
-sub2 = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 0x64, 4) if u16(BASE + o + 2) == T['shoot'] and image[o + 6] == 2 and u32(BASE + o + 0x14) == SHOOT_LISTS[0]]
-assert len(sub2) == 1 and sub2[0] == sub + 0x64, sub2
-sub2 = sub2[0]
+assert len(sub) == 1, sub
+sub = sub[0]
 # the still menu's line: its draw function (push {r4, lr}; mov r4, r1; movw r2, the setting bytes) is in each copy of the menu's
 # descriptor (one per model) as often as the line's controller id
 tops = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 12, 4) if u32(BASE + o) == 0xe92d4010 and u32(BASE + o + 4) == 0xe1a04001 and u32(BASE + o + 8) & 0xfff0f000 == 0xe3002000
@@ -71,12 +66,8 @@ def targets(start):
 natives = set()
 for l in lists:
     for f in l.values(): natives |= targets(f)
-natives |= targets(u32(sub + 0x3c)) | targets(u32(sub2 + 0x3c)) | targets(u32(sub2 + 0x44))
-# the second still-menu line: push {r4, lr}; mov r4, r1; mov r0, r4; bl (hide the values); mov r0, r4; movw r1, the text
+natives |= targets(u32(sub + 0x3c)) | targets(u32(sub + 0x3c + 8 * 4))
 movw = lambda rd, v: 0xe3000000 | rd << 12 | (v & 0xfff) | (v & 0xf000) << 4
-tops2 = [BASE + o for o in range(OFFICIAL - BASE, len(image) - 24, 4) if u32(BASE + o) == 0xe92d4010 and u32(BASE + o + 4) == 0xe1a04001 and u32(BASE + o + 8) == 0xe1a00004 and u32(BASE + o + 12) >> 24 == 0xeb and u32(BASE + o + 20) == movw(1, T['shoot'])]
-for t in tops2: natives |= targets(t)
-in_menus2 = (sum(1 for o in range(OFFICIAL - BASE, len(image) - 4, 4) if u32(BASE + o) == SHOOT_MENU), sum(1 for o in range(OFFICIAL - BASE, len(image) - 4, 4) if tops2 and u32(BASE + o) == tops2[0]))
 for t in tops: natives |= targets(t)
 for a in natives:
     mu.mem_write(a, struct.pack('<I', 0xe12fff1e)); mu.hook_add(UC_HOOK_CODE, native, begin=a, end=a)
@@ -89,11 +80,12 @@ byte = lambda k=0: mu.mem_read(SET + k, 1)[0]
 def put(a, b=0): mu.mem_write(SET, bytes([a, b]))
 
 # the lists
-want = [  # name, values, (mask of byte 0 or None, stored values), other bits kept
-    ('On/Off', 2, lambda v: (0, 1)[v], 0x01), ('Style', 2, lambda v: (0, 0x40)[v], 0x40), ('Number of Zones', 3, lambda v: v << 1, 0x06), ('Show Values From', 8, None, 0), ('Zones Shown', 2, lambda v: (0, 8)[v], 0x08)]
+want = [  # name, values, the stored bits of byte 0 by value (None: the second byte), the bits it owns
+    ('On/Off', 2, lambda v: (0, 1)[v], 0x01), ('Style / Number of Zones', 6, lambda v: (0x40 if v >= 3 else 0) | (v % 3) << 1, 0x46), ('Show Values From', 8, None, 0), ('Zones Shown', 2, lambda v: (0, 8)[v], 0x08),
+    ('Imprint on Picture', 2, lambda v: (0, 0x10)[v], 0x10)]
 for k, (name, n, stored, mask) in enumerate(want):
     l = lists[k]; ok = run(l['count']) == n
-    for start in ((0, 0), (0xff, 0xff), (0x5a, 0x02)):
+    for start in ((0, 0), (0xff, 0xff), (0x5a, 0x02), (0x20, 0)):
         for v in range(n):
             put(*start); run(l['set'], 0, v)
             if stored: ok &= byte() == (start[0] & ~mask & 0xff) | stored(v) and byte(1) == start[1]
@@ -101,55 +93,38 @@ for k, (name, n, stored, mask) in enumerate(want):
             ok &= [run(l['cur'], 0, x) for x in range(n)] == [int(x == v) for x in range(n)]
         put(*start); run(l['set'], 0, n); ok &= (byte(), byte(1)) == start                       # a value the list does not have: nothing
     check(f'list {name}: {n} values; each is stored in its bits and nothing else changes; exactly the stored one is current', ok)
-put(6, 0); ok = [run(lists[2]['cur'], 0, x) for x in range(3)] == [1, 0, 0]
-put(0, 0xfb); ok &= [run(lists[3]['cur'], 0, x) for x in range(8)] == [int(x == 0) for x in range(8)]
-put(0, 0); ok &= [run(lists[3]['cur'], 0, x) for x in range(8)] == [int(x == 3) for x in range(8)]
-check('bytes as every camera has them (0): Off, hexagons, 14 zones, values from 1 EV, all zones; zones value 3 reads as the first; only bits 0..2 of the second byte count', ok)
+put(6, 0); ok = [run(lists[1]['cur'], 0, x) for x in range(6)] == [1, 0, 0, 0, 0, 0]
+put(0x46, 0); ok &= [run(lists[1]['cur'], 0, x) for x in range(6)] == [0, 0, 0, 1, 0, 0]
+put(0x24, 0); ok &= [run(lists[1]['cur'], 0, x) for x in range(6)] == [0, 0, 1, 0, 0, 0]      # bit 5 (test firmware 178's Take Picture) is nobody's
+put(0, 0xfb); ok &= [run(lists[2]['cur'], 0, x) for x in range(8)] == [int(x == 0) for x in range(8)]
+put(0, 0); ok &= [run(lists[2]['cur'], 0, x) for x in range(8)] == [int(x == 3) for x in range(8)] and [run(lists[4]['cur'], 0, x) for x in range(2)] == [1, 0]
+check('bytes as every camera has them (0): Off, hexagons, 14 zones, values from 1 EV, all zones, no imprint; zones value 3 reads as the first; only bits 0..2 of the second byte count', ok)
 def drawn(k, v, first=0):
     put(first, 0); run(lists[k]['draw'], 0, ITEM, v)
     return [(c[1], c[2], c[3]) for c in calls]
 ok = drawn(0, 0) == [(ITEM, ICON_OFF, TEXT_OFF)] and drawn(0, 1) == [(ITEM, ICON_ON, TEXT_ON)] and drawn(0, 2) == []
-for k in (5, 6): ok &= drawn(k, 0) == [(ITEM, ICON_OFF, TEXT_OFF)] and drawn(k, 1) == [(ITEM, ICON_ON, TEXT_ON)] and drawn(k, 2) == []
-check('On/Off rows (the display, Take Picture, Imprint on Picture): the camera\'s Off and On icons and texts', ok)
-# the two lists of the second line: Take Picture is On with bit 5 clear; Imprint on Picture is bit 4
-for k, name, mask, stored in ((5, 'Take Picture', 0x20, lambda v: (0x20, 0)[v]), (6, 'Imprint on Picture', 0x10, lambda v: (0, 0x10)[v])):
-    l = lists[k]; ok = run(l['count']) == 2
-    for start in ((0, 0), (0xff, 0xff), (0x5a, 0x02)):
-        for v in range(2):
-            put(*start); run(l['set'], 0, v); ok &= byte() == (start[0] & ~mask & 0xff) | stored(v) and byte(1) == start[1]
-            ok &= [run(l['cur'], 0, x) for x in range(2)] == [int(x == v) for x in range(2)]
-        put(*start); run(l['set'], 0, 2); ok &= (byte(), byte(1)) == start
-    check(f'list {name}: Off / On in its bit, nothing else changes', ok)
-put(0, 0); ok = [run(lists[5]['cur'], 0, x) for x in range(2)] == [0, 1] and [run(lists[6]['cur'], 0, x) for x in range(2)] == [1, 0]
-check('bytes as every camera has them (0): a picture is taken, nothing is imprinted', ok)
+ok &= drawn(4, 0) == [(ITEM, ICON_OFF, TEXT_OFF)] and drawn(4, 1) == [(ITEM, ICON_ON, TEXT_ON)] and drawn(4, 2) == []
+check('On/Off rows (the display, Imprint on Picture): the camera\'s Off and On icons and texts', ok)
 def text_rows(k, n, base, first=0):
     good = True
     for v in range(n):
         d = drawn(k, v, first); good &= len(d) == 2 and d[0][0] == ITEM and d[0][2] == base + v and d[1][:2] == (ICONVIEW, 0)
     return good and drawn(k, n, first) == []
-ok = text_rows(1, 2, T['hexagons']) and text_rows(2, 3, T['count']) and text_rows(2, 3, T['count'] + 3, 0x40) and text_rows(3, 8, T['ev']) and text_rows(4, 2, T['all'])
-check('the other lists\' rows: text alone (the row set, its icon hidden): Hexagons / Squares; 14 / 33 / 67 or, with squares, 15 / 35 / 77; 0 .. 2.3 EV; All / Only With a Value', ok)
+ok = text_rows(1, 6, T['layouts']) and text_rows(1, 6, T['layouts'], 0x40) and text_rows(2, 8, T['ev']) and text_rows(3, 2, T['all'])
+check('the other lists\' rows: text alone (the row set, its icon hidden): Hexagons 14 / 33 / 67, Squares 15 / 35 / 77; 0 .. 2.3 EV; All / Only With a Value', ok)
 
 # the submenu
 ok = [u16(sub + 8 + 2 * k) for k in range(6)] == titles + [0] and [u32(sub + 0x14 + 4 * k) for k in range(5)] == LISTS and [u32(sub + 0x28 + 4 * k) for k in range(5)] == [540] * 5
-ok &= [u32(sub + 0x3c + 4 * k) for k in range(1, 10)] == [0] * 9 and u32(sub) >> 16 == T['name']
-put(0); run(u32(sub + 0x3c), 0, ITEM); off = [(c[1], c[2]) for c in calls]; put(0x41); run(u32(sub + 0x3c), 0, ITEM); on = [(c[1], c[2]) for c in calls]
-check('submenu: five lines with their texts and lists, the first shows the icon of Off or On, the others no value', ok and off == [(ITEM, ICON_OFF)] and on == [(ITEM, ICON_ON)])
-# the second submenu
-ok = [u16(sub2 + 8 + 2 * k) for k in range(3)] == [T['take'], T['burn'], 0] and [u32(sub2 + 0x14 + 4 * k) for k in range(2)] == SHOOT_LISTS and [u32(sub2 + 0x28 + 4 * k) for k in range(2)] == [540] * 2
-ok &= u32(sub2 + 0x40) == 0 and u32(sub2 + 0x48) == 0
+ok &= [u32(sub + 0x3c + 4 * k) for k in range(1, 8)] == [0] * 7 and u32(sub + 0x3c + 4 * 9) == 0 and u32(sub) >> 16 == T['name']
 def line(fn, first):
     put(first); run(fn, 0, ITEM); return [(c[1], c[2]) for c in calls]
-ok &= line(u32(sub2 + 0x3c), 0) == [(ITEM, ICON_ON)] and line(u32(sub2 + 0x3c), 0x20) == [(ITEM, ICON_OFF)] and line(u32(sub2 + 0x3c), 0xdf) == [(ITEM, ICON_ON)]
-ok &= line(u32(sub2 + 0x44), 0) == [(ITEM, ICON_OFF)] and line(u32(sub2 + 0x44), 0x10) == [(ITEM, ICON_ON)] and line(u32(sub2 + 0x44), 0xef) == [(ITEM, ICON_OFF)]
-check('second submenu: Take Picture (On unless bit 5) and Imprint on Picture (bit 4), each with the icon of its value', ok)
-ok = len(tops2) == 1 and in_menus2[0] == in_menus2[1] and in_menus2[0] == in_menus[0]
-for t in tops2:
-    run(t, 0, ITEM); ok &= [(c[1], c[2]) for c in calls] == [(ITEM, ITEM), (ITEM, T['shoot'])]      # hide the values (r1 is still the line), then the title
-# the two lines follow each other in every menu descriptor
-ids = [o for o in range(OFFICIAL - BASE, len(image) - 8, 4) if u32(BASE + o) == MENU]
-ok &= all(u32(BASE + o + 4) == SHOOT_MENU for o in ids)
-check(f'second still menu line (in {in_menus2[0]} menu descriptor(s), right after the first): every value view hidden, then the name', ok, str(in_menus2))
+on_line, burn_line = u32(sub + 0x3c), u32(sub + 0x3c + 8 * 4)
+ok &= line(on_line, 0) == [(ITEM, ICON_OFF)] and line(on_line, 0x41) == [(ITEM, ICON_ON)] and line(on_line, 0xfe) == [(ITEM, ICON_OFF)]
+ok &= line(burn_line, 0) == [(ITEM, ICON_OFF)] and line(burn_line, 0x10) == [(ITEM, ICON_ON)] and line(burn_line, 0xef) == [(ITEM, ICON_OFF)]
+check('submenu: five lines with their texts and lists; the first and the last show the icon of Off or On, the others no value', ok)
+# no second line any more (test firmware 178 had one): its controller ids are nowhere
+ok = not any(u32(BASE + o) in (0x020001f6, 0x020001f7, 0x020001f8) for o in range(OFFICIAL - BASE, len(image) - 4, 4))
+check('no second still menu line', ok)
 # the still menu's line (one per descriptor copy)
 ok = len(tops) == 1 and in_menus[0] == in_menus[1] and in_menus[0] in (1, 3)
 for t in tops:
@@ -165,9 +140,9 @@ def factory(i):
         mu.emu_start(pc, 0, count=1); pc = mu.reg_read(UC_ARM_REG_PC)
         if not hook[-1] <= pc < hook[-1] + 0x40: break
     return mu.reg_read(UC_ARM_REG_R1), mu.reg_read(UC_ARM_REG_R0)
-ok = len(hook) >= 1 and factory(MENU) == (0x020000d0, 0x1234) and factory(SHOOT_MENU) == (0x020000d0, 0x1234) and all(factory(i) == (0x02000094, 0x1234) for i in LISTS + SHOOT_LISTS)
-ok &= all(factory(i) == (i, 0x1234) for i in (MENU - 1, SHOOT_LISTS[-1] + 1, 0x02000081, 0x020000d0, 0, 0xffffffff, 0x020001d2, 0x020002f6))
-check('controller factory: the submenu controller for the two lines, the list controller for their seven lists, every other id as it was', ok)
+ok = len(hook) >= 1 and factory(MENU) == (0x020000d0, 0x1234) and all(factory(i) == (0x02000094, 0x1234) for i in LISTS)
+ok &= all(factory(i) == (i, 0x1234) for i in (MENU - 1, LISTS[-1] + 1, 0x020001f7, 0x02000081, 0x020000d0, 0, 0xffffffff, 0x020001d2))
+check('controller factory: the submenu controller for the line, the list controller for its five lists, every other id as it was', ok)
 
 # --- the Fn function 0x2F (installFnToggle, lamp.ts)
 FN, ICON = 0x2f, 741
