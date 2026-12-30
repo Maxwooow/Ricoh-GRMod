@@ -21,7 +21,7 @@ const file121 = process.env.GRMOD_GR4_121_FIRMWARE || P + 'official121.bin';
 // log's test already names (alloc, AE holder, file service holder, timer holder, tick); the message task's fast-path call
 // (the task's start is 0x84 before it).
 const releases = [
-  { version: '1.20', path: file120, SITE: [0x5368b3d0, 0x536918c0], NOTIFY: 0x53272a80, RENDER: 0x535910ac, KNOWN: [0x539084bc, 0x536ac0b8, 0x537cf950, 0x53919d68, 0x5391ca64], FAST: 0x53183c14, FIXED: [0x532406a4, 0x53240818, 0x5325e2d8, 0x535acccc, 0x53ecee00] },
+  { version: '1.20', path: file120, SITE: [0x5368b3d0, 0x536918c0], NOTIFY: 0x53272a80, RENDER: 0x535910ac, KNOWN: [0x539084bc, 0x536ac0b8, 0x537cf950, 0x53919d68, 0x5391ca64], FAST: 0x53183c14, FIXED: [0x532406a4, 0x53240818, 0x5325e2d8, 0x535acccc, 0x53ecee00, 0x5325e4b8] },
   { version: '1.21', path: file121, SITE: [0x5368bd10, 0x53692200], NOTIFY: 0x532732d0, RENDER: 0, KNOWN: [0x53909154, 0x536ac9f8, 0x537d0668, 0x5391aaa0, 0x5391d79c], FAST: 0x53183c14, FIXED: null },
 ];
 const MAGIC = 0x564d5247, SLOT = 0x55839018, COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000];
@@ -47,11 +47,11 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     const a = rtos(new Uint8Array(raw)), b = rtos(on.file);
     const ctx = findWord(b, MAGIC);
     expect(ctx - 0x53000000).toBeGreaterThanOrEqual(a.length);
-    const [, slot, alloc, aeHolder, system, appOf, post, invalidate, gridVtable, object, fileHolder, timerHolder, tick] = Array.from({ length: 13 }, (_, k) => word(b, ctx + 4 * k));
+    const [, slot, alloc, aeHolder, system, appOf, post, invalidate, gridVtable, object, fileHolder, timerHolder, tick, current] = Array.from({ length: 14 }, (_, k) => word(b, ctx + 4 * k));
     expect(slot).toBe(SLOT);
     expect([alloc, aeHolder, fileHolder, timerHolder, tick]).toEqual(KNOWN);
-    if (FIXED) expect([system, appOf, post, invalidate, gridVtable]).toEqual(FIXED);
-    expect([13, 14, 15, 16, 17].map((k) => word(b, ctx + 4 * k))).toEqual(COLOURS);
+    if (FIXED) expect([system, appOf, post, invalidate, gridVtable, current]).toEqual(FIXED);
+    expect([14, 15, 16, 17, 18].map((k) => word(b, ctx + 4 * k))).toEqual(COLOURS);
     // The camera's own message task gets the application and posts 0x17D the way the module does.
     const task = FAST - 0x84;
     expect(branchTarget(task + 0x10, word(a, task + 0x10))).toBe(system);
@@ -59,6 +59,8 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(word(a, task + 0x30)).toBe(0xe300117d); // movw r1, #0x17d
     expect(branchTarget(task + 0x38, word(a, task + 0x38))).toBe(post);
     expect(word(a, invalidate)).toBe(0xe5d030a0); // ldrb r3, [r0, #0xa0]
+    // The current controller's getter is the function the dispatcher calls for a message that is not 0x17D (its `bl` at + 0x20).
+    expect(branchTarget(post + 0x204 + 0x20, word(a, post + 0x204 + 0x20))).toBe(current);
     // The grid view's vtable: its Draw (slot 19) is a function of the image.
     expect(word(a, word(a, gridVtable + 19 * 4))).toBe(0xe1a0c00d); // mov ip, sp
     // The module, and the object: a word pointing at the next, which holds the callback stub.

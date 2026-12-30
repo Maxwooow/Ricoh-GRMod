@@ -47,6 +47,8 @@ function places() {
     system: adr(0x532406a4),
     appOf: adr(0x53240818),
     post: adr(0x5325e2d8),
+    /** The application's current controller, as the UI loop asks for it. */
+    current: adr(0x5325e4b8),
     dispatch: adr(0x5325e4dc),
     invalidate: adr(0x535acccc),
     gridVtable: adr(0x53ecee00),
@@ -94,6 +96,8 @@ export function installMeterView(p: Patch): MeterViewLayout {
   [0xe5940008, 0xe3500000].forEach((w, k) => expectWord(p, a.dispatch + 0x2c + 4 * k, w));
   [0xe5903000, 0xe1d410b0, 0xe5933000, 0xe5942004, 0xe12fff33].forEach((w, k) => expectWord(p, a.dispatch + 0x38 + 4 * k, w));
   expectWord(p, a.invalidate, 0xe5d030a0); // ldrb r3, [r0, #0xa0]
+  expectWord(p, a.current, 0xe1a0c00d); // mov ip, sp
+  expectWord(p, a.current + 0xc, 0xe24cb004); // sub fp, ip, #4
   // No UI palette colour has one of the module's alphas (the module takes pixels with those alphas for its own).
   const target = (at: number): number => { const w = p.word(at); if (w >>> 24 !== 0xeb && w >>> 24 !== 0xea) fail('rectangle fill'); return branchTarget(at, w); };
   const fill32 = target(a.fillRect + 0x80);
@@ -110,7 +114,7 @@ export function installMeterView(p: Patch): MeterViewLayout {
   extendZeroFill(p);
   const module = meterViewModule();
   const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
-  const ctx = p.append(u32le([METERVIEW_MAGIC, flashTtlSlot(), a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, ...METERVIEW_COLOURS, 0]), 16);
+  const ctx = p.append(u32le([METERVIEW_MAGIC, flashTtlSlot(), a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, 0]), 16);
   const code = p.append(module, 16);
   const entry = code + METERVIEW_ENTRY;
   const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;

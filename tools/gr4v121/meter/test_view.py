@@ -45,7 +45,7 @@ def expect(rec, density, exposure_q8, gain_factor=1):
     u = lambda b, o: struct.unpack_from('<I', b, o)[0]
     out = []
     for z in range(l.zones):
-        v = L.meter_scene(s[z], c[z], u(rec['lvx'], 0x9c) * gain_factor, u(rec['set'], 0x94), u(rec['lvx'], 0xa0), L.meter_float_q8(u(rec['tail'], 0x28)), L.meter_falloff(ctypes.byref(l), z, crop))
+        v = L.meter_scene(s[z], c[z], u(rec['lvx'], 0x20) * gain_factor, u(rec['set'], 0x94), u(rec['lvx'], 0xa0), L.meter_float_q8(u(rec['lvx'], 0x60)), L.meter_falloff(ctypes.byref(l), z, crop))
         out.append(max(-12, min(12, L.meter_thirds(v - exposure_q8 - 2214))))
     return out
 def exposure(rec, more=0.0):
@@ -66,8 +66,8 @@ def draw(surface, density, thirds, colours):
 ctx = image.find(struct.pack('<I', 0x564d5247))
 while ctx >= 0 and struct.unpack_from('<I', image, ctx + 4)[0] >> 24 != 0x55: ctx = image.find(struct.pack('<I', 0x564d5247), ctx + 4)
 assert ctx >= 0, 'no meter view in this image'
-(magic, SLOT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, POST, INVALIDATE, GRID_VT, OBJECT, FILE_HOLDER, TIMER_HOLDER, TICK) = struct.unpack_from('<13I', image, ctx)
-COLOURS = struct.unpack_from('<5I', image, ctx + 52)
+(magic, SLOT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, POST, INVALIDATE, GRID_VT, OBJECT, FILE_HOLDER, TIMER_HOLDER, TICK, CURRENT) = struct.unpack_from('<14I', image, ctx)
+COLOURS = struct.unpack_from('<5I', image, ctx + 56)
 CTX = BASE + ctx
 word = lambda a: struct.unpack_from('<I', image, a - BASE)[0]
 target = lambda a: a + 8 + (((word(a) & 0xffffff) ^ 0x800000) - 0x800000) * 4
@@ -105,7 +105,7 @@ mu.mem_write(SURF + 2, b'\x05'); w32(SURF + 8, BUF); mu.mem_write(SURF + 0x18, s
 w32(TIMERH + 0xc, TIMER); w32(FILEH + 0x14, FSV); w32(FSV, FSVT); w32(FSVT + 0x20, OPEN); w32(FSVT + 0x2c, WRITE); w32(FSVT + 0x24, CLOSE)
 
 log = dict(alloc=[], post=[], invalidate=[], files=[], ae=0)
-heap = [0x58800000]; ticks = [0x12345678]
+heap = [0x58800000]; ticks = [0x12345678]; SHOOTING, PLAYBACK = 0x58308000, 0x58309000; current = [SHOOTING]
 def native(uc, address, size, user):
     r = lambda k: uc.reg_read(k)
     ret = None
@@ -113,6 +113,7 @@ def native(uc, address, size, user):
     elif address == AE_HOLDER: ret = AEH
     elif address == SYSTEM: ret = SYS
     elif address == APP_OF: ret = APP if r(UC_ARM_REG_R0) == SYS else 0
+    elif address == CURRENT: ret = current[0] if r(UC_ARM_REG_R0) == APP else 0
     elif address == POST: log['post'].append((r(UC_ARM_REG_R0), r(UC_ARM_REG_R1), r(UC_ARM_REG_R2), r(UC_ARM_REG_R3))); ret = 0
     elif address == INVALIDATE: log['invalidate'].append(r(UC_ARM_REG_R0)); ret = 0
     elif address == FILE_HOLDER: ret = FILEH
@@ -125,7 +126,7 @@ def native(uc, address, size, user):
     elif address == log.get('frame_ae'): log['ae'] += 1; ret = r(UC_ARM_REG_R0)
     if ret is not None: uc.reg_write(UC_ARM_REG_R0, ret)        # the instruction there is `bx lr` (written below)
 log['frame_ae'] = target(target(FRAME_CALL) + 4)     # the stub: push, then the camera's call
-NATIVE = [ALLOC, AE_HOLDER, SYSTEM, APP_OF, POST, INVALIDATE, FILE_HOLDER, TIMER_HOLDER, TICK, OPEN, WRITE, CLOSE, log['frame_ae']]
+NATIVE = [ALLOC, AE_HOLDER, SYSTEM, APP_OF, CURRENT, POST, INVALIDATE, FILE_HOLDER, TIMER_HOLDER, TICK, OPEN, WRITE, CLOSE, log['frame_ae']]
 for a in NATIVE: mu.mem_write(a, struct.pack('<I', 0xe12fff1e))
 for a in NATIVE: mu.hook_add(UC_HOOK_CODE, native, begin=a, end=a)
 REGS = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR]
@@ -163,11 +164,11 @@ state = lambda: r32(SLOT)
 def field(name):
     s = state(); names = ['magic', 'version', 'bytes', 'boot']
     if name in names: return r32(s + 4 * names.index(name))
-    b = ['half', 'full', 'frozen', 'show', 'density', 'crop', 'map_density', 'map_crop', 'dump', 'jump', 'have', 'spare']
+    b = ['half', 'full', 'frozen', 'show', 'density', 'crop', 'map_density', 'map_crop', 'dump', 'jump', 'have', 'drawn']
     if name in b: return mu.mem_read(s + 16 + b.index(name), 1)[0]
-    c = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps']
+    c = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps', 'elsewhere', 'erased']
     return r32(s + 28 + 4 * c.index(name))
-SHOWN = 28 + 17 * 4 + 9 * 4 + 8 + 16 + 8 + 4 * 160
+SHOWN = 28 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 4 * 160
 shown = lambda n: list(struct.unpack(f'<{n}b', mu.mem_read(state() + SHOWN, n)))
 def surface(): return list(struct.unpack(f'<{W * H}I', mu.mem_read(BUF, W * H * 4)))
 def blank():
@@ -208,13 +209,13 @@ want = expect(rec, 0, exposure(rec, 1.0))
 check('one stop less exposure (Tv + 1): every zone 3 thirds lower (to the limit), a second message', shown(14) == want and len(log['post']) == 2 and callback())
 
 # 4. a whole frame that jumps is not taken at once
-before = field('computes'); g = r32(LVX + 0x9c); w32(LVX + 0x9c, g * 4)
+before = field('computes'); g = r32(LVX + 0x20); w32(LVX + 0x20, g * 4)
 for _ in range(4): run_frame()
 ok = field('jumps') == 1 and field('computes') == before and shown(14) == want
 for _ in range(4): run_frame()
 want4 = expect(rec, 0, exposure(rec, 1.0), 4)
 check('the live view\'s gain times 4 in one frame: that frame left out, the next one taken', ok and field('computes') == before + 1 and shown(14) == want4)
-w32(LVX + 0x9c, g)
+w32(LVX + 0x20, g)
 for _ in range(16): run_frame()       # back: left out once, then taken twice (the frame before the last is what a full press keeps)
 callback()
 
@@ -230,6 +231,27 @@ for _ in range(8): run_frame()
 want = expect(rec, 0, exposure(rec))
 check('after a picture: values kept (the scene behind them changed, they did not), the exposure set back: they follow; one file of the state', ok and shown(14) == want)
 callback()
+
+# 5b. playback while values are kept: another controller is current.  The root drawn there gets no values, and the ones
+# still on the surface are taken off (also when it is another root of the same surface that is drawn); back on the
+# shooting screen they are drawn again.
+base = blank(); ok = rendered(0); draw(base, 0, want, COLOURS); ok &= surface() == base and field('drawn') == 1
+current[0] = PLAYBACK
+mu.mem_write(BUF, struct.pack(f'<{W * H}I', *base)); clean = [0] * (W * H)
+for j in range(0, 40):
+    for i in range(W): clean[j * W + i] = 0xff202020 if (i // 16) % 2 else 0x80000000
+for j in range(200, 260):
+    for i in range(300, 420): clean[j * W + i] = 0xff00ff00
+ok &= rendered(1) and surface() == clean and field('drawn') == 0 and field('erased') == 1 and field('elsewhere') == 1
+ok &= rendered(0) and surface() == clean and field('erased') == 1
+check('playback (another controller): the values on the surface are taken off, pixel for pixel, and none are drawn', ok)
+current[0] = SHOOTING; ok = rendered(0) and surface() == base
+mu.mem_write(BUF, struct.pack(f'<{W * H}I', *base)); current[0] = PLAYBACK
+OTHER = 0x58210000; w32(OTHER + 0xc, 0); w32(OTHER + 0x10, 0); w32(OTHER + 0xec, SURF)
+before, after = run(render[0], {4: OTHER}, until=RENDER_END)
+ok &= after == before and surface() == clean and field('erased') == 2
+current[0] = SHOOTING; ok &= rendered(0) and surface() == base
+check('back on the shooting screen: drawn again; another root on the same surface in playback: taken off there too', ok)
 
 # 6. the next half-press: the next layout, the second record
 load(rec2); n0 = len(log['post'])

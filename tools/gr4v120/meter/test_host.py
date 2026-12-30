@@ -135,7 +135,7 @@ def picture(path, out):
     sizes = h[16:29]; off = [128 + sum(sizes[:k]) for k in range(13)]
     f32 = lambda o: struct.unpack_from('<f', d, o)[0]; u32 = lambda o: struct.unpack_from('<I', d, o)[0]
     tv, av, sv = f32(off[0] + 0xd0), f32(off[0] + 0xd4), f32(off[0] + 0xd8)
-    gain, time_us, base, lv_av, crop = u32(off[2] + 0x9c), u32(off[2] + 0xa0), u32(off[1] + 0x94), f32(off[4] + 0x28), L.meter_crop(d[off[7] + 0x3b2])
+    gain, time_us, base, lv_av, crop = u32(off[2] + 0x20), u32(off[2] + 0xa0), u32(off[1] + 0x94), f32(off[2] + 0x60), L.meter_crop(d[off[7] + 0x3b2])
     columns, rows = h[10], h[11]; w = struct.unpack_from(f'<{rows * 5 * columns}I', d, off[10])
     lum = [[w[j * 5 * columns + i] for i in range(columns)] for j in range(rows)]
     exposure = q(tv) + q(av) - q(sv) + 5 * 256

@@ -105,12 +105,17 @@ Av f/2.8 and f/8, M at the indicator's 0 and two stops under; a small bright obj
   and 50 mm crops too (the crop is the middle 4944 / 6192 and 3504 / 6192 of the grid). Byte 0x3B2 of the AE
   settings snapshot ([object + 0x20]) is the crop: 0, 1, 2.
 - The live view is exposed as the picture will be: with the exposure set (Tv + Av - Sv of the AE record), the live
-  view's gain and time and its aperture, D = log2(L / (gain / base * seconds)) + lvAv - (Tv + Av - (Sv - 5)) of
+  view's gain and time and its aperture (next point), D = log2(L / (gain / base * seconds)) + lvAv - (Tv + Av - (Sv - 5)) of
   the middle blocks (L = luminance word / 96) follows the JPEG's level there: D = 8.56 to 8.68 where the JPEG is
   middle grey (118 of 255) in ten pictures, +2 / -2 EV of compensation and M included. The camera's spot metering
   puts the middle at D = 8.65: the display's zero.
-- The aperture field (object + 0x1488) can be one frame ahead of the gain: in the last record before a full press
-  in M at f/8 it said f/4 with the gain of f/8, 2 EV off. The display must not take a single frame's jump.
+- The live view's gain and aperture of a frame are the words at + 0x20 (four of them) and + 0x60 of its exposure
+  ([object + 0x1474]). The gain at + 0x9C and the aperture at object + 0x1488 are another pair (what the live view
+  goes back to): the same while the release is not touched, but not while a half-press is held with the lens
+  stopped down. In M at f/8 held, + 0x9C keeps the stopped-down gain and + 0x1488 says f/4 (2 EV off); in Av at f/8
+  held, both say f/2.8 while + 0x20 / + 0x60 say f/8 and its gain. With + 0x20 / + 0x60 the twelve wall pictures
+  give D - (the JPEG's level) = 8.57 to 8.66. (The first display, test firmware 173, read + 0x9C and + 0x1488: its
+  state files show the same scene 2.05 EV darker in M at f/8 held than in the other modes.)
 - The camera's JPEG is corrected for the lens' fall-off and the blocks are not. With the JPEG's tone curve taken
   from the wall at three exposures (a polynomial in log2 of the level, 0.02 EV residual), the correction is radial:
   0.92 r^2 + 0.08 r^4 EV, r = 1 at a corner, the same at f/2.8 and f/8 (the raw fall-off is the same there).

@@ -9,13 +9,17 @@
  * Four entries, `meterview(ctx, which, a, b)`:
  *   0  the frame hook in the live view AE's task (a = the live view exposure object, [r4 + 0x34] there): every 4th
  *      frame the blocks are summed into the zones and the values worked out; when what is shown has to change, a
- *      message is posted to the UI.
+ *      message is posted to the UI.  The live view's gain and aperture are the words at + 0x20 and + 0x60 of its
+ *      exposure ([object + 0x1474]): + 0x9C and [object + 0x1488], which version 1 read, are not this frame's while a
+ *      half-press is held (in M at f/8 that read 2 EV low; test firmware 173's files, meterlog/README.md).
  *   1  SwitchModel::Notify's entry (a = the switch, b = the event): switch 2 is the half-press, 3 the full press
  *      (kind 2 pressed, 1 released; tools/gr4v120/meterlog/README.md).
  *   2  after the UI's layer render has drawn a root, whole or in part (a = the root): the shooting screen's root (its
- *      first child is the grid view) is remembered, and while values are shown they are drawn on its 32-bit surface:
- *      only over pixels nothing was drawn on (alpha 0) or that are this module's own (its colours' alphas), so the
- *      camera's own symbols stay on top.
+ *      first child is the grid view) is remembered, and while values are shown and the UI's current controller is the
+ *      one of the half-press that showed them, they are drawn on its 32-bit surface: only over pixels nothing was
+ *      drawn on (alpha 0) or that are this module's own (its colours' alphas), so the camera's own symbols stay on
+ *      top.  Under another controller (playback, a menu) its own pixels are taken off that surface instead (test
+ *      firmware 173 kept the last values on the screen in playback).
  *   3  the posted message, in the UI's task (the message's object is a word pointing at a table whose first entry is
  *      a stub that comes here): the shooting screen's root is invalidated, so the UI's loop draws it whole (which
  *      takes the old values away) and entry 2 draws the new ones.  The message is 0x17d, the one the camera's own
@@ -31,7 +35,7 @@
 typedef u32 uptr;
 typedef short s16;
 #define MAGIC 0x564d5247u /* "GRMV" */
-#define VERSION 1u
+#define VERSION 2u
 #define EVERY 4u
 #define MAX_DUMPS 30u
 #define NONE (-32768)
@@ -52,6 +56,7 @@ struct ctx {
     u8 *(*file_holder)(void);                       /* + 0x14: the file service */
     u8 *(*timer_holder)(void);                      /* + 0xC: the elapsed timer */
     u32 (*tick)(void *);
+    u8 *(*current)(u8 *);                           /* the application's current controller */
     u32 colours[COLOURS];                           /* ARGB: outline, bright tint, dark tint, light text, dark text */
 };
 
@@ -59,14 +64,16 @@ struct state {
     u32 magic, version, bytes, boot;
     volatile u8 half, full, frozen, show;
     u8 density, crop, map_density, map_crop;
-    volatile u8 dump, jump, have, spare;
+    volatile u8 dump, jump, have, drawn;
     volatile u32 pending, pending_frames, changes;
-    u32 frames, computes, bad, jumps, posts, callbacks, invalidated, renders, draws, skipped, written, failed, keys, dumps;
+    u32 frames, computes, bad, jumps, posts, callbacks, invalidated, renders, draws, skipped, written, failed, keys, dumps, elsewhere, erased;
     u32 columns, rows, gain, base, time_us, lv_av_bits, tv_bits, av_bits, sv_bits;
+    u32 gain_9c, av_1488_bits;                      /* the fields version 1 used: not this frame's while a half-press is held */
     s32 exposure, mean;
     u32 surface[4];                                 /* as last seen: format, width, height, buffer */
     u8 *root;
     u8 *map;
+    u8 *ctrl, *seen;                                /* the controller while a half-press showed values; the one at the last render */
     s16 scene[MAX_ZONES], older[MAX_ZONES], fresh[MAX_ZONES], falloff[MAX_ZONES];
     signed char shown[MAX_ZONES], next[MAX_ZONES];
     u32 sum[MAX_ZONES];
@@ -146,7 +153,7 @@ static void compute(struct state *s, const struct layout *l, const u8 *object)
     if (!sane(result) || !sane(lvx) || !s->map) { s->bad++; return; }
     columns = *(const u16 *)result; rows = *(const u16 *)(result + 2);
     raw = (const u32 *)rdp(result, 0x1400c);
-    gain = rd32(lvx, 0x9c); time_us = rd32(lvx, 0xa0); base = rd32(set, 0x94);
+    gain = rd32(lvx, 0x20); time_us = rd32(lvx, 0xa0); base = rd32(set, 0x94);
     if (!columns || columns > MAX_GRID || !rows || rows > MAX_GRID || !sane((const u8 *)raw) || !gain || !time_us || !base) { s->bad++; return; }
     crop = sane(fs) ? fs[0x3b2] : 0;
     if (crop > 2) crop = 0;
@@ -156,7 +163,8 @@ static void compute(struct state *s, const struct layout *l, const u8 *object)
         s->map_density = s->density; s->map_crop = (u8)crop; s->crop = (u8)crop; s->columns = columns; s->rows = rows;
     }
     meter_zones(l, s->map, raw, columns, rows, s->sum, s->count);
-    s->gain = gain; s->base = base; s->time_us = time_us; s->lv_av_bits = rd32(object, 0x1488);
+    s->gain = gain; s->base = base; s->time_us = time_us; s->lv_av_bits = rd32(lvx, 0x60);
+    s->gain_9c = rd32(lvx, 0x9c); s->av_1488_bits = rd32(object, 0x1488);
     lv_av = meter_float_q8(s->lv_av_bits);
     for (z = 0; z < l->zones; z++) {
         s32 v = NONE;
@@ -277,25 +285,51 @@ static void fill(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour)
     }
 }
 
+static u8 *controller(const struct ctx *c)
+{
+    u8 *sys = c->system(), *app = sys ? c->app_of(sys) : 0;
+    return app ? c->current(app) : 0;
+}
+
 static void rendered(const struct ctx *c, u8 *root)
 {
     struct state *s = (struct state *)*c->slot;
     struct layout l;
     struct canvas cv;
     const u8 *surface;
-    u32 z;
-    if (!s || !shooting_root(c, root)) return;
-    s->root = root;
-    s->renders++;
-    if (!s->show) return;
-    surface = rdp(root, 0xec);
+    u32 z, shooting, on, format, width, height;
+    if (!s) return;
+    shooting = shooting_root(c, root);
+    s->seen = controller(c);
+    if (shooting) { s->root = root; s->renders++; }
+    /* Values belong on the shooting screen only: while the controller is the one that was there when a half-press
+       showed them (not in playback, the menus, the ADJ screen). */
+    on = s->show && s->ctrl && s->seen == s->ctrl;
+    if (shooting && s->show && !on) s->elsewhere++;
+    if (!(shooting && on) && !s->drawn) return;
+    surface = sane(root) ? rdp(root, 0xec) : 0;
     if (!sane(surface)) { s->skipped++; return; }
-    s->surface[0] = surface[2]; s->surface[1] = *(const u16 *)(surface + 0x18); s->surface[2] = *(const u16 *)(surface + 0x1a); s->surface[3] = rd32(surface, 8);
-    cv.buffer = (u32 *)rdp(surface, 8); cv.width = (s32)s->surface[1]; cv.height = (s32)s->surface[2]; cv.colours = c->colours;
-    if (s->surface[0] != 5 || !cv.buffer || ((uptr)cv.buffer & 3u) || cv.width < SCREEN_W || cv.height < SCREEN_H) { s->skipped++; return; }
-    meter_layout(s->density, &l);
-    for (z = 0; z < l.zones; z++) meter_draw_zone(&l, z, s->shown[z], fill, &cv);
-    s->draws++;
+    format = surface[2]; width = *(const u16 *)(surface + 0x18); height = *(const u16 *)(surface + 0x1a);
+    cv.buffer = (u32 *)rdp(surface, 8); cv.width = (s32)width; cv.height = (s32)height; cv.colours = c->colours;
+    if (format != 5 || !cv.buffer || ((uptr)cv.buffer & 3u) || width < SCREEN_W || height < SCREEN_H) { s->skipped++; return; }
+    if (shooting && on) {
+        s->surface[0] = format; s->surface[1] = width; s->surface[2] = height; s->surface[3] = (u32)(uptr)cv.buffer;
+        meter_layout(s->density, &l);
+        for (z = 0; z < l.zones; z++) meter_draw_zone(&l, z, s->shown[z], fill, &cv);
+        s->draws++; s->drawn = 1;
+    } else if ((u32)(uptr)cv.buffer == s->surface[3]) {
+        /* Its own pixels are still on this surface and do not belong there any more: taken off. */
+        const u32 *k = c->colours;
+        u32 a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24, i, j;
+        for (j = 0; j < SCREEN_H; j++) {
+            u32 *p = cv.buffer + j * width;
+            for (i = 0; i < SCREEN_W; i++) {
+                u32 a = p[i] >> 24;
+                if (a && (a == a0 || a == a1 || a == a2 || a == a3 || a == a4)) p[i] = 0;
+            }
+        }
+        s->erased++; s->drawn = 0;
+    }
 }
 
 static void callback(const struct ctx *c)
@@ -304,6 +338,7 @@ static void callback(const struct ctx *c)
     if (!s) return;
     s->pending = 0;
     s->callbacks++;
+    if (s->half) s->ctrl = controller(c);
     if (shooting_root(c, s->root)) { c->invalidate(s->root); s->invalidated++; }
 }
 

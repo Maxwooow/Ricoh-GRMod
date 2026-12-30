@@ -38,4 +38,10 @@ module inside a built firmware, in unicorn, against meter_core on the computer: 
     python3 tools/gr4v121/meter/gen.py                                # needs ziglang, capstone
     python3 tools/gr4v121/meter/test_view.py BUILT_RTOS.bin RECORD.BIN [RECORD2.BIN]   # needs unicorn; OUT.bin.rtos of tools/testfw/build.ts {"meterView":true}
 
-The meter view has not run on a camera yet.
+On a camera (test firmware 173, GR IV 1.21, 2026-12-30): the zones show, follow a half-press and the dials, stay after
+a picture; pictures, playback and the menus work. 30 state files: every message posted was answered, nothing skipped,
+the surface is 736 x 480 words (format 5). Two faults, mended in version 2 of the module: the values stayed on the
+screen in playback (now drawn only under the controller of the half-press that showed them, and taken off the
+surface under another), and the live view's gain and aperture were read from fields that are not the frame's while
+a half-press is held with the lens stopped down (`tools/gr4v121/meterlog/README.md`). Version 2 has not run on a
+camera yet.
