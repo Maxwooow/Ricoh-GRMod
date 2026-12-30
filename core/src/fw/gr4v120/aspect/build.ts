@@ -68,6 +68,7 @@ import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
 import { installMeterView } from './meterview';
+import { installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
@@ -1268,6 +1269,11 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     stillLines.push(...exposurePreviewStillLines(patch, lineOpts));
   }
   if (features.ratioShade) stillLines.push(shadeStillLine(patch));
+  // The zone metering display (test builds): its texts and its line, last of the Exposure Settings page.
+  if (test.meterView) {
+    installMeterTexts(patch);
+    stillLines.push(meterStillLine(patch));
+  }
   // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
   const lamp = features.constantLight ? installLampCore(patch) : null;
   if (lamp) {
@@ -1296,7 +1302,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     if (!fixed) icons = installDateStampMenu(patch, icons, stillLines);
     if (look && slots.length === 0) installLookStash(patch);
   }
-  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : 'handheld night');
+  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : test.meterView ? 'zone metering' : 'handheld night');
   // Halation: added slots that have it, Cinema slots with a preset that are asked to; with halationAll
   // (halation-all.ts) every look, the factory ones and the added ones.
   const halation: HalationLook[] = [];
@@ -1342,6 +1348,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (lineOpts) installExposurePreviewLists(patch, lineOpts);
   if (features.ratioShade) installShadeList(patch);
   if (lamp) installLampList(patch, lamp);
+  if (test.meterView) installMeterMenu(patch);
   // Exposure preview on the ADJ lever: the function table copied with a 22nd function (after soft
   // focus and Direct Flash, which change its records in place; before the ADJ slots' module, which reads it).
   const epTable = ep ? installExposurePreviewAdj(patch, ep) : 0;

@@ -62,6 +62,14 @@ What the owner asked for (2026-12-31), and where it is kept (two padding bytes o
 | Shutter release takes a picture | On / Off | byte 0 bit 5 | not yet |
 
 A value under 1 EV (a lower threshold) gets a grey tint and light text. A change of style or of the number of
-zones drops the values kept on the screen. The camera menu (a line of the still menu opening a submenu of these
-lines, as Date Imprint's, `datestamp-menu.ts`) and the Fn / ADJ function (as `lamp.ts`) are not written yet:
-until then every camera has the display switched off (the bytes are 0).
+zones drops the values kept on the screen.
+
+The camera menu is `core/src/fw/gr4v121/aspect/metermenu.ts` (2026-12-31, as the owner then asked: the style and
+"zones shown" as two lines): a line "Zone Metering Display" last on the still menu's Exposure Settings page, opening
+a submenu of five lines (On/Off, Style, Number of Zones, Show Values From, Zones Shown), each a list. Checked by
+`test_menu.py` in a built firmware (every list function, the submenu's value line, the still menu's line, the
+controller factory). Not written yet: the Fn / ADJ function that switches the display (as `lamp.ts`), the imprint
+on the picture, the release without a picture. Until a camera's menu switches it on, the display is off (the bytes
+are 0).
+
+    python3 tools/gr4v121/meter/test_menu.py BUILT_RTOS.bin OFFICIAL_RTOS_LENGTH   # 0x140b600 (1.20), 0x140ce00 (1.21)

@@ -122,7 +122,7 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     const plain = rtos((await e.buildFirmware([], [], [], { dateStamp: true } as BuildOptions)).file), stamped = rtos((await e.buildFirmware([], [], [], { dateStamp: true, meterView: true } as BuildOptions)).file);
     let extra = 0;
     for (let x = 0x53000000; x < 0x53000000 + a.length; x += 4) if (word(plain, x) !== word(stamped, x)) extra++;
-    expect(extra).toBeLessThanOrEqual(5);
+    expect(extra).toBeLessThanOrEqual(120); // the four hooks, and the camera menu's: the list and submenu tables' addresses, the two SetCurrentMenu entries, the controller factory, the still menu's table, the text and icon bounds
     expect(other).toBeLessThan(200); // the guard's own changes (a build without options has them too)
   }, 240000);
 

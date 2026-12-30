@@ -72,7 +72,7 @@ def setting(on=1, zones=0, bare=0, threshold=3, square=0): mu.mem_write(SETTINGS
 CTX = BASE + ctx
 word = lambda a: struct.unpack_from('<I', image, a - BASE)[0]
 target = lambda a: a + 8 + (((word(a) & 0xffffff) ^ 0x800000) - 0x800000) * 4
-sites = [BASE + o for o in range(0, ctx - 0x100000, 4) if image[o + 3] in (0xea, 0xeb) and CTX <= target(BASE + o) < CTX + 0x4000]
+sites = [BASE + o for o in range(0, ctx - 0x100000, 4) if image[o + 3] in (0xea, 0xeb) and CTX <= target(BASE + o) < CTX + 0x4000 and word(target(BASE + o)) in (0xe92d4010, 0xe92d500f)]   # a stub's first word
 bl = [a for a in sites if word(a) >> 24 == 0xeb]; b = [a for a in sites if word(a) >> 24 == 0xea]
 assert len(bl) == 1 and len(b) == 3, (list(map(hex, bl)), list(map(hex, b)))
 FRAME_CALL = bl[0]

@@ -36,7 +36,7 @@ export const METERVIEW_COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff
  * camera, saved, loaded and copied to U1..U3 with the settings. Their bits: `tools/gr4v120/meter/meterview.c`.
  */
 export const METER_BYTE = adr(0x550832a8) + 4 + 0x78a;
-export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_NO_PICTURE = 32;
+export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_NO_PICTURE = 32, METER_SQUARE = 64;
 export const METER_THRESHOLD_BYTE = METER_BYTE + 1;
 
 function places() {
