@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { fw } from '../src';
 import { LANGS, allowedChars } from '../src/fw/gr4v120/names';
 import {
-  METER_ALL_NAMES, METER_COUNT_TEXTS, METER_EV_TEXTS, METER_FROM_NAMES, METER_HEXAGONS_NAMES, METER_NAMES, METER_SHOWN_NAMES, METER_SQUARES_NAMES, METER_VALUED_NAMES, METER_ZONES_NAMES,
+  METER_ALL_NAMES, METER_BURN_NAMES, METER_COUNT_TEXTS, METER_EV_TEXTS, METER_FROM_NAMES, METER_HEXAGONS_NAMES, METER_NAMES, METER_SHOOT_NAMES, METER_SHOWN_NAMES, METER_SQUARES_NAMES, METER_TAKE_NAMES,
+  METER_VALUED_NAMES, METER_ZONES_NAMES,
 } from '../src/fw/gr4v120/aspect/metermenu';
 
 const file120 = process.env.GRMOD_GR4_120_FIRMWARE || fileURLToPath(new URL('../testdata/private/official120.bin', import.meta.url));
@@ -20,7 +21,7 @@ describe.skipIf(!existsSync(file120))('zone metering menu texts', () => {
   it('every character is in the camera\'s own texts of that language', () => {
     const d = new fw.Firmware(new Uint8Array(readFileSync(file120))).decoded;
     const sets: Record<string, readonly string[]> = {
-      name: METER_NAMES, zones: METER_ZONES_NAMES, from: METER_FROM_NAMES, shown: METER_SHOWN_NAMES, hexagons: METER_HEXAGONS_NAMES, squares: METER_SQUARES_NAMES, all: METER_ALL_NAMES, valued: METER_VALUED_NAMES,
+      name: METER_NAMES, zones: METER_ZONES_NAMES, from: METER_FROM_NAMES, shown: METER_SHOWN_NAMES, hexagons: METER_HEXAGONS_NAMES, squares: METER_SQUARES_NAMES, all: METER_ALL_NAMES, valued: METER_VALUED_NAMES, shoot: METER_SHOOT_NAMES, take: METER_TAKE_NAMES, burn: METER_BURN_NAMES,
     };
     const missing: string[] = [];
     LANGS.forEach((lang, k) => {

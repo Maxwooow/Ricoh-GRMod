@@ -398,7 +398,21 @@ function entryTail(patch: Patch, at: number): string {
  * or copies it: soft focus, Direct Flash, exposure preview). `fn` is its number, `lampAdjFunction`.
  * Returns the table's new address.
  */
-export function installLampAdj(patch: Patch, code: LampCode, fn: number): number {
+export interface AdjOnOff {
+  /** The function's name and icon. */
+  text: number; icon: number;
+  /** Assembly of the two handlers (value index in r1): "is this value the current one" (-> r0), and "set this value" (0 or 1). */
+  current: string; set: string;
+  /** The last function number it may get. */
+  most: number;
+  what: string;
+}
+
+/**
+ * An ADJ lever function with the values Off / On, one more record of the function table (the table copied, every
+ * reference moved), with its name, its icon and its place in ADJ Mode Setting's list. Returns the table's new address.
+ */
+export function installAdjOnOff(patch: Patch, fn: number, o: AdjOnOff): number {
   const at = ADJ_TABLE_SITES.map(([low, high, r]) => {
     const a = patch.word(low), b = patch.word(high);
     if (a !== movWord(r, movImmediate(a)) || b !== movWord(r, movImmediate(b), true)) fail('unexpected-layout', 'ADJ function table site is not a MOVW/MOVT pair');
@@ -407,7 +421,7 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
   const old = at[0];
   if (at.some((t) => t !== old)) fail('unexpected-layout', 'ADJ function table is not where it was expected');
   const functions = (patch.word(ADJ_TABLE_END) - old) / ADJ_RECORD;
-  if (functions !== fn || (fn !== ADJ_OFFICIAL_FUNCTIONS && fn !== ADJ_OFFICIAL_FUNCTIONS + 1) || (old === ADJ_TABLE) !== (fn === ADJ_OFFICIAL_FUNCTIONS)) fail('unexpected-layout', 'ADJ function table does not have the functions expected');
+  if (functions !== fn || fn < ADJ_OFFICIAL_FUNCTIONS || fn > o.most || (old === ADJ_TABLE) !== (fn === ADJ_OFFICIAL_FUNCTIONS)) fail('unexpected-layout', 'ADJ function table does not have the functions expected');
   const crop = patch.read(old + CROP * ADJ_RECORD, ADJ_RECORD);
   const cv = new DataView(crop.buffer);
   if (cv.getUint32(0x10, true) !== adr(0x531bb654) || cv.getUint32(0x38, true) !== 0 || cv.getUint32(0x3c, true) !== adr(0x531bdf1c) || cv.getUint32(0x40, true) !== 0) fail('unexpected-layout', 'Crop record of the ADJ table is not as expected');
@@ -421,13 +435,8 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
      cmp r4, #1; movweq r6, #${TEXT_ON}
      ldr r0, [r5, #0x1f8]; uxtb r1, r4; bl #${LIST_ITEM}
      mov r1, r6; pop {r4, r5, r6, lr}; b #${ITEM_SET_TEXT}`, a), 16);
-  const current = patch.append((a) => assembleWords(
-    `${LOAD}
-     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`, a), 16);
-  const set = patch.append((a) => assembleWords(
-    `cmp r1, #1; bxhi lr
-     mov r0, r1
-     b #${code.set}`, a), 16);
+  const current = patch.append((a) => assembleWords(o.current, a), 16);
+  const set = patch.append((a) => assembleWords(o.set, a), 16);
   const count = patch.append((a) => assembleWords('mov r0, #2; bx lr', a), 16);
   const record = crop.slice();
   const rv = new DataView(record.buffer);
@@ -440,23 +449,23 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
   // --- The table, copied with the record; every reference moved.
   const table = patch.append(concat([patch.read(old, fn * ADJ_RECORD), record]), 16);
   for (const [low, high, r] of ADJ_TABLE_SITES) {
-    patch.setWord(low, movWord(r, lo(table)), 'constant light: ADJ function table, low half');
-    patch.setWord(high, movWord(r, hi(table), true), 'constant light: ADJ function table, high half');
+    patch.setWord(low, movWord(r, lo(table)), `${o.what}: ADJ function table, low half`);
+    patch.setWord(high, movWord(r, hi(table), true), `${o.what}: ADJ function table, high half`);
   }
-  patch.setWord(ADJ_TABLE_END, table + (fn + 1) * ADJ_RECORD, 'constant light: end of the ADJ function table');
+  patch.setWord(ADJ_TABLE_END, table + (fn + 1) * ADJ_RECORD, `${o.what}: end of the ADJ function table`);
 
   // --- Name and icon (before the camera's own cases, or an earlier addition's).
   const nameTail = entryTail(patch, ADJ_NAME_OF);
   const name = patch.append((a) => assembleWords(
-    `cmp r1, #${fn}; movweq r0, #${LAMP_TEXT_ID}; bxeq lr
+    `cmp r1, #${fn}; movweq r0, #${o.text}; bxeq lr
      ${nameTail}`, a), 16);
-  patch.setWord(ADJ_NAME_OF, branchWord(ADJ_NAME_OF, name), 'constant light: ADJ function name');
+  patch.setWord(ADJ_NAME_OF, branchWord(ADJ_NAME_OF, name), `${o.what}: ADJ function name`);
   const iconTail = entryTail(patch, ADJ_ICON_OF);
   const icon = patch.append((a) => assembleWords(
     `cmp r1, #${fn}; bne other
-     cmp r2, #0; movne r0, #0; movweq r0, #${LAMP_ICON_ID}; bx lr
+     cmp r2, #0; movne r0, #0; movweq r0, #${o.icon}; bx lr
      other: ${iconTail}`, a), 16);
-  patch.setWord(ADJ_ICON_OF, branchWord(ADJ_ICON_OF, icon), 'constant light: ADJ function icon');
+  patch.setWord(ADJ_ICON_OF, branchWord(ADJ_ICON_OF, icon), `${o.what}: ADJ function icon`);
 
   // --- ADJ Mode Setting: the functions offered, the new one last.
   const listAt = (movImmediate(patch.word(ADJ_LIST_LOW)) | (movImmediate(patch.word(ADJ_LIST_HIGH)) << 16)) >>> 0;
@@ -468,10 +477,22 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
   if (list.includes(fn) || list.some((f) => f >= fn)) fail('unexpected-layout', 'ADJ function list is not as expected');
   list.push(fn);
   const newList = patch.append(Uint8Array.from(list), 16);
-  patch.setWord(ADJ_LIST_LOW, movWord(4, lo(newList)), 'constant light: ADJ function list, low half');
-  patch.setWord(ADJ_LIST_HIGH, movWord(4, hi(newList), true), 'constant light: ADJ function list, high half');
-  patch.setWord(ADJ_LIST_LENGTH, 0xe2846000 | list.length, 'constant light: ADJ function list length');
+  patch.setWord(ADJ_LIST_LOW, movWord(4, lo(newList)), `${o.what}: ADJ function list, low half`);
+  patch.setWord(ADJ_LIST_HIGH, movWord(4, hi(newList), true), `${o.what}: ADJ function list, high half`);
+  patch.setWord(ADJ_LIST_LENGTH, 0xe2846000 | list.length, `${o.what}: ADJ function list length`);
   return table;
+}
+
+/** Constant Light's ADJ lever function. */
+export function installLampAdj(patch: Patch, code: LampCode, fn: number): number {
+  return installAdjOnOff(patch, fn, {
+    text: LAMP_TEXT_ID, icon: LAMP_ICON_ID, most: ADJ_OFFICIAL_FUNCTIONS + 1, what: 'constant light',
+    current: `${LOAD}
+     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`,
+    set: `cmp r1, #1; bxhi lr
+     mov r0, r1
+     b #${code.set}`,
+  });
 }
 
 /** The Fn function 0x29: the four buttons that share the first function list, and the Movie button (pressed, held). */

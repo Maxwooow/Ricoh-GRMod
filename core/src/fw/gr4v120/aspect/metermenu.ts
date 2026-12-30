@@ -18,25 +18,35 @@
  *
  * And an Fn function, 0x2F "Zone Metering Display" (`installFnToggle` of `lamp.ts`, as Constant Light's): offered
  * for the Fn buttons and the Movie button (pressed, held); a press switches the display on or off (bit 0 of the
- * first byte, the same the menu sets). Its icon is a hexagon on the tile of the camera's Fn icons. The ADJ lever's
- * function is not written yet.
+ * first byte, the same the menu sets). Its icon is a hexagon on the tile of the camera's Fn icons. And an ADJ lever
+ * function with the same name and icon, Off / On (`installAdjOnOff` of `lamp.ts`), the last of the functions.
+ *
+ * A second line of the still menu follows the first, "Zone Metering Shooting" (a submenu holds five lines at most):
+ * it shows no value and opens a submenu of two lines, each with its list Off / On:
+ *
+ *   Take Picture         On: a full press takes the picture. Off: with the display on, it only keeps the values
+ *                        (byte 0 bit 5, stored the other way round: 0 = a picture is taken, so a new camera takes one)
+ *   Imprint on Picture   On: the zones and values of the screen are drawn into the picture's JPEG (byte 0 bit 4)
  */
 import { FirmwareError } from '../../types';
 import { assembleWords } from './arm';
 import { ICON_CATALOG, LANGUAGES, LOOKUP_BOUNDS, Patch, concat, expectWord, u16le, u32le, widenTextRows } from './build';
 import { assembleWords as asm, movImmediate, movWord } from './arm';
-import { installFnToggle } from './lamp';
+import { installAdjOnOff, installFnToggle } from './lamp';
 import {
   DATESTAMP_ON_OFF_NAMES, DATESTAMP_STYLE_NAMES, ICON_OFF, ICON_ON, LIST_CONTROLLER_ID, LIST_SET_ITEM, StillLine, SUBMENU_CONTROLLER_ID, SUB_SET_ICON, TEXT_OFF, TEXT_ON,
   TOP_SET_TITLE, addListRecords, addSubmenuRecord, hookControllerFactory, installTexts, listTemplate, submenuTemplate,
 } from './datestamp-menu';
-import { METER_BARE, METER_BYTE, METER_ON, METER_SQUARE, METER_ZONES_SHIFT } from './meterview';
+import { METER_BARE, METER_BURN, METER_BYTE, METER_NO_PICTURE, METER_ON, METER_SQUARE, METER_ZONES_SHIFT } from './meterview';
 import { adr } from '../target';
 
 export const METER_MENU_ID = 0x020001f0;
 export const METER_LIST_IDS = { on: 0x020001f1, style: 0x020001f2, zones: 0x020001f3, from: 0x020001f4, shown: 0x020001f5 } as const;
+/** The second line: its submenu and the two lists. */
+export const METER_SHOOT_MENU_ID = 0x020001f6;
+export const METER_SHOOT_LIST_IDS = { take: 0x020001f7, burn: 0x020001f8 } as const;
 /** Text numbers: the line, the five lines of the submenu, and the lists' values (zones: 3 for hexagons, 3 for squares; from: 8). */
-export const METER_TEXT = { name: 1060, onOff: 1061, style: 1062, zones: 1063, from: 1064, shown: 1065, hexagons: 1066, squares: 1067, count: 1068, ev: 1074, all: 1082, valued: 1083 } as const;
+export const METER_TEXT = { name: 1060, onOff: 1061, style: 1062, zones: 1063, from: 1064, shown: 1065, hexagons: 1066, squares: 1067, count: 1068, ev: 1074, all: 1082, valued: 1083, shoot: 1084, take: 1085, burn: 1086 } as const;
 /** Link Exposure and Focus Point: the last line of the Exposure Settings page (the new line follows it). */
 const LINK_AE_AF_ID = 0x02000081;
 /** The Fn function: above the function switches' bound 0x2D (sensor shift's is 0x2E). */
@@ -44,6 +54,7 @@ export const FN_METER = 0x2f;
 /** Identity 25 of the ratio icon numbers, never given out (as 734..740). */
 export const METER_ICON_ID = 741;
 const TOP_SET_ICON = adr(0x5359d6f4); // (menu line, icon)
+const TOP_HIDE_VALUES = adr(0x5359d6f4) - 0x164; // 0x5359D590 in 1.20 // (menu line): every value view of the line hidden (the first call of TOP_SET_ICON)
 const SET_VISIBLE = adr(0x535acd84); // (view, visible)
 /** A list row's icon view (the camera's row setter 0x5359E1BC shows it and gives it the icon). */
 const ROW_ICON = 0xf0;
@@ -91,6 +102,21 @@ export const METER_VALUED_NAMES: readonly string[] = [
   'Csak értékkel', 'Solo con valore', '数値のあるゾーンのみ', '수치가 있는 존만', 'Alleen met waarde', 'Tylko z wartością', 'Só com valor',
   'Только со значением', '下限以内不显示', 'Solo con valor', 'Endast med värde', 'เฉพาะที่มีค่า', '下限以內不顯示', 'Yalnızca değerli',
 ];
+export const METER_SHOOT_NAMES: readonly string[] = [
+  'Zónové měření: snímání', 'Zonemåling: optagelse', 'Zone Metering Shooting', 'Vyöhykemittaus: kuvaus', 'Mesure par zones : prise de vue', 'Zonenmessung: Aufnahme', 'Μέτρηση ζωνών: λήψη',
+  'Zónamérés: felvétel', 'Misurazione a zone: scatto', 'ゾーン測光撮影', '존 측광 촬영', 'Zonemeting: opname', 'Pomiar stref: zdjęcia', 'Medição por zonas: disparo',
+  'Зональный замер: съёмка', '分区测光拍摄', 'Medición por zonas: disparo', 'Zonmätning: tagning', 'วัดแสงแบบโซน: การถ่ายภาพ', '分區測光拍攝', 'Bölge ölçümü: çekim',
+];
+export const METER_TAKE_NAMES: readonly string[] = [
+  'Pořídit snímek', 'Tag billede', 'Take Picture', 'Ota kuva', 'Prendre la photo', 'Bild aufnehmen', 'Λήψη φωτογραφίας',
+  'Kép készítése', 'Scatta foto', '撮影する', '촬영', 'Foto maken', 'Zrób zdjęcie', 'Tirar foto',
+  'Делать снимок', '按下快门时拍照', 'Tomar foto', 'Ta bild', 'ถ่ายภาพ', '按下快門時拍照', 'Fotoğraf çek',
+];
+export const METER_BURN_NAMES: readonly string[] = [
+  'Vkopírovat do snímku', 'Stempl på billede', 'Imprint on Picture', 'Leimaa kuvaan', 'Imprimer sur la photo', 'In Bild einbelichten', 'Αποτύπωση στη φωτογραφία',
+  'Rögzítés a képre', 'Stampa sulla foto', '画像に写し込み', '이미지에 각인', 'Afdrukken op foto', 'Nadruk na zdjęciu', 'Imprimir na foto',
+  'Впечатывать в снимок', '照片上记录测光信息', 'Imprimir en la foto', 'Stämpla på bild', 'ประทับลงบนภาพ', '照片上記錄測光資訊', 'Fotoğrafa bas',
+];
 /** The same in every language: the numbers of zones (hexagons, then squares) and the differences. */
 export const METER_COUNT_TEXTS = ['14', '33', '67', '15 (5 x 3)', '35 (7 x 5)', '77 (11 x 7)'] as const;
 export const METER_EV_TEXTS = ['0 EV', '0.3 EV', '0.7 EV', '1 EV', '1.3 EV', '1.7 EV', '2 EV', '2.3 EV'] as const;
@@ -112,6 +138,7 @@ export function installMeterTexts(patch: Patch): void {
     { id: T.from, names: METER_FROM_NAMES }, { id: T.shown, names: METER_SHOWN_NAMES }, { id: T.hexagons, names: METER_HEXAGONS_NAMES }, { id: T.squares, names: METER_SQUARES_NAMES },
     ...METER_COUNT_TEXTS.map((s, k) => ({ id: T.count + k, names: all(s) })), ...METER_EV_TEXTS.map((s, k) => ({ id: T.ev + k, names: all(s) })),
     { id: T.all, names: METER_ALL_NAMES }, { id: T.valued, names: METER_VALUED_NAMES },
+    { id: T.shoot, names: METER_SHOOT_NAMES }, { id: T.take, names: METER_TAKE_NAMES }, { id: T.burn, names: METER_BURN_NAMES },
   ];
   if (entries.some((e) => e.names.length !== LANGUAGES) || new Set(entries.map((e) => e.id)).size !== entries.length) fail('texts');
   widenTextRows(patch, Math.max(...entries.map((e) => e.id)));
@@ -179,7 +206,32 @@ export function meterStillLine(patch: Patch): StillLine {
   return { draw, id: METER_MENU_ID, after: LINK_AE_AF_ID };
 }
 
-export interface MeterMenuLayout { submenu: number; lists: number[]; handlers: Record<string, { count: number; draw: number; set: number; current: number }>; lineOnOff: number }
+/** The second still-menu line (after the first): the name alone, every value view of the line hidden. */
+export function meterShootStillLine(patch: Patch): StillLine {
+  expectWord(patch, TOP_HIDE_VALUES, 0xe1a0c00d);
+  expectWord(patch, TOP_SET_ICON + 0x14, (0xeb000000 | (((TOP_HIDE_VALUES - (TOP_SET_ICON + 0x14) - 8) >> 2) & 0xffffff)) >>> 0);
+  const draw = patch.append((at) => assembleWords(
+    `push {r4, lr}
+     mov r4, r1
+     mov r0, r4; bl #${TOP_HIDE_VALUES}
+     mov r0, r4; movw r1, #${METER_TEXT.shoot}
+     pop {r4, lr}; b #${TOP_SET_TITLE}`, at), 16);
+  return { draw, id: METER_SHOOT_MENU_ID, after: LINK_AE_AF_ID };
+}
+
+/** The ADJ lever function (the last of the functions, after Constant Light's): Off / On of the display. */
+export function installMeterAdj(patch: Patch, fn: number): number {
+  return installAdjOnOff(patch, fn, {
+    text: METER_TEXT.name, icon: METER_ICON_ID, most: 0x17, what: 'zone metering',
+    current: `${LOAD}
+     and r3, r3, #${METER_ON}; cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`,
+    set: `cmp r1, #1; bxhi lr
+     ${LOAD}
+     bic r3, r3, #${METER_ON}; orr r3, r3, r1; strb r3, [r2]; bx lr`,
+  });
+}
+
+export interface MeterMenuLayout { submenu: number; lists: number[]; handlers: Record<string, { count: number; draw: number; set: number; current: number }>; lineOnOff: number; shootSubmenu: number; shootLines: number[] }
 
 /** The submenu and its five lists (after the additions that copy the list and submenu tables first). */
 export function installMeterMenu(patch: Patch): MeterMenuLayout {
@@ -239,6 +291,17 @@ export function installMeterMenu(patch: Patch): MeterMenuLayout {
         cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`),
     },
     shown: { count: count(2), draw: drawText(T.all, 2), set: setBit(METER_BARE), current: isBit(METER_BARE) },
+    // Take Picture: On is the bit clear.
+    take: {
+      count: count(2), draw: drawOnOff,
+      set: code(`cmp r1, #1; bxhi lr
+        ${LOAD}
+        orr r3, r3, #${METER_NO_PICTURE}; cmp r1, #0; bicne r3, r3, #${METER_NO_PICTURE}; strb r3, [r2]; bx lr`),
+      current: code(`${LOAD}
+        tst r3, #${METER_NO_PICTURE}; moveq r3, #1; movne r3, #0
+        cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`),
+    },
+    burn: { count: count(2), draw: drawOnOff, set: setBit(METER_BURN), current: isBit(METER_BURN) },
   };
   const template = listTemplate(patch);
   const record = (title: number, h: { count: number; draw: number; set: number; current: number }): Uint8Array => {
@@ -254,7 +317,11 @@ export function installMeterMenu(patch: Patch): MeterMenuLayout {
   };
   const order = ['on', 'style', 'zones', 'from', 'shown'] as const;
   const titles = { on: T.onOff, style: T.style, zones: T.zones, from: T.from, shown: T.shown };
-  const lists = addListRecords(patch, order.map((k) => ({ id: I[k], record: record(titles[k], handlers[k]) })), 'zone metering');
+  const J = METER_SHOOT_LIST_IDS;
+  const lists = addListRecords(patch, [
+    ...order.map((k) => ({ id: I[k], record: record(titles[k], handlers[k]) })),
+    { id: J.take, record: record(T.take, handlers.take) }, { id: J.burn, record: record(T.burn, handlers.burn) },
+  ], 'zone metering');
 
   // The submenu: five lines; only the first shows its value (the icon of On or Off).
   expectWord(patch, SUB_SET_ICON, 0xe1a0c00d);
@@ -277,12 +344,38 @@ export function installMeterMenu(patch: Patch): MeterMenuLayout {
   });
   v.setUint16(8 + 2 * order.length, 0, true);
   const submenu = addSubmenuRecord(patch, METER_MENU_ID, sub, 'zone metering');
+  // The second line's submenu: two lines, each with the icon of its value.
+  const lineTake = code(
+    `${LOAD}
+     mov r0, r1
+     tst r3, #${METER_NO_PICTURE}; movwne r1, #${ICON_OFF}; movweq r1, #${ICON_ON}
+     b #${SUB_SET_ICON}`);
+  const lineBurn = code(
+    `${LOAD}
+     mov r0, r1
+     tst r3, #${METER_BURN}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
+     b #${SUB_SET_ICON}`);
+  const shoot = submenuTemplate(patch);
+  const w = new DataView(shoot.buffer);
+  w.setUint16(2, T.shoot, true);
+  const shootLines = [lineTake, lineBurn];
+  shoot[6] = 2;
+  ([[T.take, J.take], [T.burn, J.burn]] as const).forEach(([text, id], n) => {
+    w.setUint16(8 + 2 * n, text, true);
+    w.setUint32(0x14 + 4 * n, id, true);
+    w.setUint32(0x28 + 4 * n, 0x21c, true);
+    w.setUint32(0x3c + 8 * n, shootLines[n], true);
+    w.setUint32(0x40 + 8 * n, 0, true);
+  });
+  w.setUint16(8 + 2 * 2, 0, true);
+  const shootSubmenu = addSubmenuRecord(patch, METER_SHOOT_MENU_ID, shoot, 'zone metering shooting');
   // The controllers: the submenu's for the line, the list's for the five lines of the submenu.
   hookControllerFactory(patch,
     `movw ip, #${lo(METER_MENU_ID)}; movt ip, #${hi(METER_MENU_ID)}
-     cmp r1, ip; bne lists
-     movw r1, #${lo(SUBMENU_CONTROLLER_ID)}; movt r1, #${hi(SUBMENU_CONTROLLER_ID)}; b prior
-     lists: sub ip, r1, ip; sub ip, ip, #1; cmp ip, #${order.length - 1}; bhi prior
+     cmp r1, ip; beq submenu
+     sub ip, r1, ip; cmp ip, #${METER_SHOOT_MENU_ID - METER_MENU_ID}; bne lists
+     submenu: movw r1, #${lo(SUBMENU_CONTROLLER_ID)}; movt r1, #${hi(SUBMENU_CONTROLLER_ID)}; b prior
+     lists: sub ip, ip, #1; cmp ip, #${J.burn - METER_MENU_ID - 1}; bhi prior
      movw r1, #${lo(LIST_CONTROLLER_ID)}; movt r1, #${hi(LIST_CONTROLLER_ID)}`, 'zone metering: the submenu and list controllers');
-  return { submenu, lists, handlers, lineOnOff };
+  return { submenu, lists, handlers, lineOnOff, shootSubmenu, shootLines };
 }

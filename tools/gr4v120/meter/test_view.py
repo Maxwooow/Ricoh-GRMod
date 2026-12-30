@@ -6,7 +6,8 @@
 BUILT_RTOS.bin: OUT.bin.rtos of tools/testfw/build.ts with {"meterView":true}.  RECORD*.BIN: version 3 records of the meter
 log (the camera's own data: the blocks, the live view's exposure, the exposure set); the second one for the last layout.
 The camera's functions the module calls are answered here; its four entries are entered as the camera enters them (the
-call after the live view AE, SwitchModel::Notify's entry, the two ends of the layer render, the posted message's object)."""
+call after the live view AE, SwitchModel::Notify's entry, the two ends of the layer render, the posted message's object,
+the message task's hand-over of a release message, the JPEG step's entry)."""
 import ctypes, os, struct, subprocess, sys, tempfile
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE
 from unicorn.arm_const import *
@@ -67,15 +68,16 @@ ctx = image.find(struct.pack('<I', 0x564d5247))
 while ctx >= 0 and struct.unpack_from('<I', image, ctx + 4)[0] >> 24 != 0x55: ctx = image.find(struct.pack('<I', 0x564d5247), ctx + 4)
 assert ctx >= 0, 'no meter view in this image'
 (magic, SLOT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, POST, INVALIDATE, GRID_VT, OBJECT, FILE_HOLDER, TIMER_HOLDER, TICK, CURRENT) = struct.unpack_from('<14I', image, ctx)
-COLOURS = struct.unpack_from('<6I', image, ctx + 56); SETTINGS, = struct.unpack_from('<I', image, ctx + 80)
-def setting(on=1, zones=0, bare=0, threshold=3, square=0): mu.mem_write(SETTINGS, bytes([on | zones << 1 | bare << 3 | square << 6, threshold ^ 3]))
+COLOURS = struct.unpack_from('<6I', image, ctx + 56); SETTINGS, CACHE, CACHE_IN, CACHE_OUT = struct.unpack_from('<4I', image, ctx + 80)
+def setting(on=1, zones=0, bare=0, threshold=3, square=0, burn=0, no_picture=0): mu.mem_write(SETTINGS, bytes([on | zones << 1 | bare << 3 | burn << 4 | no_picture << 5 | square << 6, threshold ^ 3]))
 CTX = BASE + ctx
 word = lambda a: struct.unpack_from('<I', image, a - BASE)[0]
 target = lambda a: a + 8 + (((word(a) & 0xffffff) ^ 0x800000) - 0x800000) * 4
-sites = [BASE + o for o in range(0, ctx - 0x100000, 4) if image[o + 3] in (0xea, 0xeb) and CTX <= target(BASE + o) < CTX + 0x4000 and word(target(BASE + o)) in (0xe92d4010, 0xe92d500f)]   # a stub's first word
+sites = [BASE + o for o in range(0, ctx - 0x100000, 4) if image[o + 3] in (0xea, 0xeb) and CTX <= target(BASE + o) < CTX + 0x4000 and word(target(BASE + o)) in (0xe92d4010, 0xe92d500f, 0xe92d4013)]   # a stub's first word
 bl = [a for a in sites if word(a) >> 24 == 0xeb]; b = [a for a in sites if word(a) >> 24 == 0xea]
-assert len(bl) == 1 and len(b) == 3, (list(map(hex, bl)), list(map(hex, b)))
-FRAME_CALL = bl[0]
+assert len(bl) == 2 and len(b) == 4, (list(map(hex, bl)), list(map(hex, b)))
+FAST_CALL = [a for a in bl if word(target(a)) == 0xe92d4013][0]; FRAME_CALL = [a for a in bl if a != FAST_CALL][0]
+JPEG = [a for a in b if word(target(a) + 4) == 0xe5912008][0]; b = [a for a in b if a != JPEG]      # the stub's `ldr r2, [r1, #8]`
 render = [a for a in b if sum(1 for x in b if target(x) == target(a)) == 2]; NOTIFY = [a for a in b if a not in render][0]
 assert len(render) == 2 and render[1] - render[0] == 0x20
 RENDER_END = render[0] - 0xd8 + 0x60
@@ -89,6 +91,7 @@ mu.mem_map(0x6a400000, 0x100000)        # the blocks
 mu.mem_map(0x70000000, 0x200000)        # the surface
 mu.mem_map(0x5f000000, 0x100000)        # stack
 mu.mem_map(0x10000, 0x1000)             # return and native stubs
+mu.mem_map(0x80000000, 0x400000)        # pictures
 OBJ, SET, LVX, FS, RESULT, RAW, REC, AEH, TASK = 0x58000000, 0x58010000, 0x58020000, 0x58030000, 0x58100000, 0x6a400000, 0x58040000, 0x58050000, 0x58060000
 ROOT, CHILDREN, GRID, SURF, BUF = 0x58200000, 0x58201000, 0x58202000, 0x58203000, 0x70000000
 SYS, APP, TIMERH, TIMER, FILEH, FSV, FSVT, EVENT = 0x58300000, 0x58301000, 0x58302000, 0x58303000, 0x58304000, 0x58305000, 0x58306000, 0x58307000
@@ -125,9 +128,15 @@ def native(uc, address, size, user):
     elif address == WRITE: log['files'][-1][1] = bytes(uc.mem_read(r(UC_ARM_REG_R2), r(UC_ARM_REG_R3))); ret = 1
     elif address == CLOSE: ret = 0
     elif address == log.get('frame_ae'): log['ae'] += 1; ret = r(UC_ARM_REG_R0)
+    elif address == FAST_HANDLER: log['handed'].append((r(UC_ARM_REG_R0), r(UC_ARM_REG_R1), r(UC_ARM_REG_LR))); ret = 0x4321
+    elif address == CACHE: ret = CACHE_OBJECT
+    elif address in (CACHE_IN, CACHE_OUT): log['cache'].append((address == CACHE_OUT, r(UC_ARM_REG_R0), r(UC_ARM_REG_R1), r(UC_ARM_REG_R2))); ret = 0
     if ret is not None: uc.reg_write(UC_ARM_REG_R0, ret)        # the instruction there is `bx lr` (written below)
 log['frame_ae'] = target(target(FRAME_CALL) + 4)     # the stub: push, then the camera's call
-NATIVE = [ALLOC, AE_HOLDER, SYSTEM, APP_OF, CURRENT, POST, INVALIDATE, FILE_HOLDER, TIMER_HOLDER, TICK, OPEN, WRITE, CLOSE, log['frame_ae']]
+log['handed'] = []; log['cache'] = []; CACHE_OBJECT = 0x58500000
+FAST_HANDLER = target(target(FAST_CALL) + 4 * 9)     # the stub's last instruction: on to the camera's function
+assert word(target(FAST_CALL) + 4 * 9) >> 24 == 0xea and FAST_HANDLER < CTX
+NATIVE = [FAST_HANDLER, CACHE, CACHE_IN, CACHE_OUT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, CURRENT, POST, INVALIDATE, FILE_HOLDER, TIMER_HOLDER, TICK, OPEN, WRITE, CLOSE, log['frame_ae']]
 for a in NATIVE: mu.mem_write(a, struct.pack('<I', 0xe12fff1e))
 for a in NATIVE: mu.hook_add(UC_HOOK_CODE, native, begin=a, end=a)
 REGS = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR]
@@ -148,12 +157,41 @@ def run_frame():
     after = [mu.reg_read(reg) for reg in REGS]
     assert after[4:12] == vals[4:12] and after[13] == vals[13], 'frame stub: callee-saved registers'
     return vals, after
+went_on = []
+def notify_goes_on(uc, address, size, user):
+    if user_stop[0]: went_on.append([uc.reg_read(reg) for reg in REGS]); uc.emu_stop()
+user_stop = [0]
+def notify(switch, kind):
+    """SwitchModel::Notify entered as the camera enters it -> (the registers when the camera's function is gone on with at its
+    second instruction, or None when the stub returns instead; the registers given; the registers at the end)."""
+    mu.mem_write(EVENT, struct.pack('<II', kind, 0)); w32(0x58400000 + 0x760, 0xabcd0123)
+    vals = [0x1000 + 0x111 * k for k in range(13)] + [0x5f080000, STOP]; vals[0], vals[1], vals[2] = 0x58400000, switch, EVENT
+    for reg, v in zip(REGS, vals): mu.reg_write(reg, v)
+    went_on.clear(); user_stop[0] = 1; mu.emu_start(NOTIFY, STOP, count=1_000_000); user_stop[0] = 0
+    after = [mu.reg_read(reg) for reg in REGS]
+    assert went_on or mu.reg_read(UC_ARM_REG_PC) == STOP
+    return (went_on[0] if went_on else None), vals, after
 def key(switch, kind, value=0):
-    mu.mem_write(EVENT, struct.pack('<II', kind, value))
-    before, after = run(NOTIFY, {0: 0x58400000, 1: switch, 2: EVENT}, until=NOTIFY + 4)
-    w32(0x58400000 + 0x760, 0xabcd0123)
-    ok = after[:3] == before[:3] and after[4:15] == before[4:15]      # r3 is the replaced instruction's: [r0 + 0x760]
-    return ok
+    """True: the camera's function goes on, with its registers and r3 = [r0 + 0x760] (the instruction the branch replaced)."""
+    on, before, after = notify(switch, kind)
+    return on is not None and on[:3] == before[:3] and on[3] == 0xabcd0123 and on[4:15] == before[4:15]
+def key_kept(switch, kind):
+    """True: the stub returns to Notify's caller with every register as it was (the camera's function is not gone on with)."""
+    on, before, after = notify(switch, kind)
+    return on is None and after == before
+MSG, HANDLER_OBJECT = 0x58308800, 0x58308900
+def message(ident, pressed):
+    """A release message at the message task's hand-over; True when it is handed to the camera's function (with the registers the camera gave)."""
+    mu.mem_write(MSG, struct.pack('<8I', ident, pressed, 0, 0, 0, 0, 0, 0)); n = len(log['handed'])
+    vals = [0x1000 + 0x111 * k for k in range(13)] + [0x5f080000, 0]; vals[0], vals[1], vals[4] = HANDLER_OBJECT, MSG, MSG
+    for reg, v in zip(REGS, vals): mu.reg_write(reg, v)
+    mu.emu_start(FAST_CALL, FAST_CALL + 4, count=1_000_000)
+    after = [mu.reg_read(reg) for reg in REGS]
+    assert mu.reg_read(UC_ARM_REG_PC) == FAST_CALL + 4 and after[4:12] == vals[4:12] and after[13] == vals[13]
+    handed = len(log['handed']) > n
+    assert not handed or log['handed'][-1] == (HANDLER_OBJECT, MSG, FAST_CALL + 4)
+    return handed
+mu.hook_add(UC_HOOK_CODE, notify_goes_on, begin=NOTIFY + 4, end=NOTIFY + 4)
 def rendered(which=0):
     before, after = run(render[which], {4: ROOT}, until=RENDER_END)
     return after == before
@@ -165,11 +203,13 @@ state = lambda: r32(SLOT)
 def field(name):
     s = state(); names = ['magic', 'version', 'bytes', 'boot']
     if name in names: return r32(s + 4 * names.index(name))
-    b = ['half', 'full', 'frozen', 'show', 'density', 'crop', 'map_density', 'map_crop', 'dump', 'jump', 'have', 'drawn']
+    b = ['half', 'full', 'frozen', 'show', 'density', 'crop', 'map_density', 'map_crop', 'dump', 'jump', 'have', 'drawn', 'blocked', 'burn', 'burn_density', 'fast_half']
     if name in b: return mu.mem_read(s + 16 + b.index(name), 1)[0]
     c = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps', 'elsewhere', 'erased']
-    return r32(s + 28 + 4 * c.index(name))
-SHOWN = 28 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 8 + 4 * 160
+    if name in c: return r32(s + 32 + 4 * c.index(name))
+    return r32(s + BURN + 4 * ['burn_style', 'burn_frame', 'burns', 'blocks'].index(name))
+BURN = 32 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 8
+SHOWN = BURN + 16 + 80 + 4 * 160
 shown = lambda n: list(struct.unpack(f'<{n}b', mu.mem_read(state() + SHOWN, n)))
 def surface(): return list(struct.unpack(f'<{W * H}I', mu.mem_read(BUF, W * H * 4)))
 def blank():
@@ -327,5 +367,132 @@ check('another root, or a surface of another format: nothing drawn', ok)
 w32(SET + 8, 0); n = field('bad')
 for _ in range(8): run_frame()
 check('no block data: left out and counted', field('bad') > n)
+
+# 9. Take Picture off: with the display on, a full press is kept from the camera (the message's hand-over and Notify);
+# the values stay as after a picture.  With the display off, or the setting as every camera has it, nothing is kept.
+w32(SET + 8, RESULT); load(rec2); HALF, FULL = 0x21600202, 0x21600203
+setting(zones=0); key(2, 1); run_frame()
+ok = message(HALF, 1) and key(2, 2)
+for _ in range(12): run_frame()
+ok &= message(FULL, 1) and not key_kept(3, 2) and field('full') == 1 and message(FULL, 0) and not key_kept(3, 1) and message(HALF, 0) and key(2, 1) and field('blocks') == 0
+check('Take Picture on (as every camera has it): the full press and its release go to the camera, by both ways', ok)
+setting(zones=0, no_picture=1); run_frame()
+ok = message(HALF, 1) and key(2, 2)
+for _ in range(12): run_frame()
+want = expect(rec2, 0, exposure(rec2)); ok &= shown(14) == want and field('show') == 1
+ok &= not message(FULL, 1) and field('blocked') == 1 and field('blocks') == 1 and field('full') == 1 and key_kept(3, 2)
+mu.mem_write(RAW, bytes(rec['blocks']))                                   # the scene changes: the kept values do not
+for _ in range(8): run_frame()
+ok &= shown(14) == want and not message(FULL, 0) and key_kept(3, 1) and field('burn') == 0
+ok &= message(HALF, 0) and key(2, 1) and field('blocked') == 0 and field('frozen') == 1
+for _ in range(8): run_frame()
+ok &= field('show') == 1 and shown(14) == want and field('blocks') == 1
+check('Take Picture off: the full press and its release are kept from the camera (neither the hand-over nor Notify), the values stay on the screen after the release, as after a picture', ok)
+mu.mem_write(RAW, bytes(rec2['blocks']))
+# a second press in the same half-press, and a press quicker than the UI's Notify of the half-press
+ok = message(HALF, 1) and key(2, 2) and field('frozen') == 0
+for _ in range(12): run_frame()
+ok &= not message(FULL, 1) and key_kept(3, 2) and not message(FULL, 0) and key_kept(3, 1) and not message(FULL, 1) and key_kept(3, 2) and not message(FULL, 0) and key_kept(3, 1)
+ok &= message(HALF, 0) and key(2, 1) and field('blocks') == 2
+ok &= message(HALF, 1) and not message(FULL, 1) and key(2, 2) and key_kept(3, 2) and field('blocks') == 3     # the hand-over of the full press before Notify of the half-press
+for _ in range(12): run_frame()
+ok &= field('full') == 1 and field('have') == 1 and not message(FULL, 0) and key_kept(3, 1) and message(HALF, 0) and key(2, 1) and field('frozen') == 1 and field('show') == 1
+check('pressed again while held: kept each time; a press quicker than the half-press reaches the UI: kept too, the values of the first frames after it stay', ok)
+ok = message(FULL, 1) and not key_kept(3, 2) and message(FULL, 0) and not key_kept(3, 1)      # no half-press seen at all (nothing to keep the press for)
+setting(on=0, no_picture=1); run_frame()
+ok &= message(HALF, 1) and key(2, 2) and message(FULL, 1) and not key_kept(3, 2) and message(FULL, 0) and not key_kept(3, 1) and message(HALF, 0) and key(2, 1) and field('blocks') == 3
+ok &= message(0x21600221, 1) and message(0x17d, 0)
+check('the display switched off: a picture is taken whatever Take Picture says; other messages are always handed over', ok)
+
+# 10. Imprint on Picture: the picture taken while values show gets them drawn in, as the screen has them, into every
+# picture of the JPEG step (the photo; a smaller one of another shape, the photo between bars), once.
+PIC, CONFIG, ARG, PLANES = 0x58600000, 0x58601000, 0x58602000, 0x80000000
+def picture(k, width, height, stride, y, c, fmt=1):
+    mu.mem_write(PIC + 0x40 * k, struct.pack('<B3xIII6H4x', fmt, y, c, stride * height, width, height, stride, height, 0, 0))
+    return PIC + 0x40 * k
+def planes(y, c, stride, height, seed):
+    ya = bytes((seed + 7 * i + (i // stride) * 3) & 0xff for i in range(stride * height)); ca = bytes((seed * 3 + 5 * i) & 0xff for i in range(stride * height))
+    mu.mem_write(y, ya); mu.mem_write(c, ca); return bytearray(ya), bytearray(ca)
+def burn_reference(ya, ca, width, height, stride, main, density, thirds, threshold=3, bare=0):
+    """What the module must make of the planes (the same arithmetic, written again here)."""
+    l = Layout(); L.meter_layout(density & 3, density >> 2, ctypes.byref(l))
+    rw, rh = width, height
+    if (width, height) != main:
+        a1, a2 = width * main[1], height * main[0]
+        if a1 > a2 + (a2 >> 6): rw = a2 // main[1]
+        elif a2 > a1 + (a1 >> 6): rh = a1 // main[0]
+    cx0, cy0 = (width - rw) >> 1, (height - rh) >> 1; cx1, cy1 = cx0 + rw, cy0 + rh
+    fw, fh = (rw, rw * 2 // 3) if rw * 2 > rh * 3 else (rh * 3 // 2, rh)
+    x0 = cx0 + int((rw - fw) / 2); y0 = cy0 + int((rh - fh) / 2); sx, sy = (fw << 16) // W, (fh << 16) // H
+    luma = {1: 235, 0: 235, 2: 16, 3: 235, 4: 16, 5: 100}; alpha = {0: 179, 1: 115, 2: 141, 3: 256, 4: 256, 5: 128}
+    def fill(u, x, y, w, h, c):
+        xa, xb = max(cx0, x0 + ((max(0, x) * sx) >> 16)), min(cx1, x0 + ((max(0, x + w) * sx) >> 16))
+        ya_, yb = max(cy0, y0 + ((max(0, y) * sy) >> 16)), min(cy1, y0 + ((max(0, y + h) * sy) >> 16))
+        if xa >= xb or ya_ >= yb: return
+        a = alpha[c]; b_ = 256 - a
+        for j in range(ya_, yb):
+            for i in range(xa, xb): ya[j * stride + i] = (ya[j * stride + i] * b_ + luma[c] * a) >> 8
+            for i in range(xa & ~1, (xb + 1) & ~1): ca[j * stride + i] = (ca[j * stride + i] * b_ + 128 * a) >> 8
+    cb = FILL(fill)
+    for z in range(l.zones): L.meter_draw_zone(ctypes.byref(l), z, thirds[z], threshold, bare, cb, None)
+    return (cy0 * stride, cy1 * stride)
+def jpeg_step():
+    """The JPEG step entered as the camera enters it; -> True when it goes on as the camera's (or to the date imprint's stub) with every register as it was."""
+    stub = target(JPEG); last = [a for a in range(stub, stub + 0x40, 4) if word(a) >> 24 == 0xea][0]; on = target(last)
+    vals = [0x1000 + 0x111 * k for k in range(13)] + [0x5f080000, 0x10800]; vals[0], vals[1] = 0x58603000, ARG
+    for reg, v in zip(REGS, vals): mu.reg_write(reg, v)
+    mu.emu_start(JPEG, on, count=400_000_000)
+    after = [mu.reg_read(reg) for reg in REGS]
+    if on == JPEG + 4: vals[12] = vals[13]                       # the camera's first instruction, done in the stub: mov ip, sp
+    else: assert CTX - 0x100000 < on and word(on) == 0xe92d500f  # the date imprint's stub
+    return mu.reg_read(UC_ARM_REG_PC) == on and after == vals
+w32(ARG + 8, CONFIG)
+def take(burn, sizes, density_setting=0, square=0, threshold=3, bare=0, show=True):
+    setting(zones=density_setting, square=square, threshold=threshold, bare=bare, burn=burn); key(2, 1); run_frame()
+    message(HALF, 1); key(2, 2)
+    for _ in range(12 if show else 1): run_frame()
+    callback(); rendered(0)
+    return key(3, 2)
+for name, sizes, dset, sq, th, bare in (('3:2 photo, a 4:3 picture with it', ((1200, 800, 1216), (640, 480, 640)), 0, 0, 3, 0), ('1:1 photo (the screen\'s frame is wider than the photo), squares, values from 0.3 EV', ((800, 800, 832), (720, 480, 736)), 1, 1, 1, 1),
+                                 ('16:9 photo, 67 zones', ((1280, 720, 1280), (160, 120, 160)), 2, 0, 3, 0)):
+    ok = take(1, sizes, dset, sq, th, bare) and field('burn') == 1
+    density = dset | sq << 2; n = {0: 14, 1: 33, 2: 67, 4: 15, 5: 35, 6: 77}[density]; thirds = shown(80)
+    ok &= thirds[:n] == expect(rec2, density, exposure(rec2))
+    mu.mem_write(CONFIG, bytes(0x80)); want_planes = []; before = []; log['cache'].clear(); at = PLANES
+    for k, (w_, h_, st) in enumerate(sizes):
+        y, c = at, at + st * h_; at += 2 * st * h_ + 0x1000
+        ya, ca = planes(y, c, st, h_, 17 + 40 * k); before.append((bytes(ya), bytes(ca)))
+        rows = burn_reference(ya, ca, w_, h_, st, sizes[0][:2], density, thirds, th, bare); want_planes.append((y, c, st, h_, bytes(ya), bytes(ca), rows))
+        w32(CONFIG + 0x3c + 4 * k, picture(k, w_, h_, st, y, c))
+    w32(CONFIG + 0x3c + 8, picture(2, sizes[0][0], sizes[0][1], sizes[0][2], want_planes[0][0], want_planes[0][1]))      # the photo's planes again: not drawn twice
+    w32(CONFIG + 0x3c + 12, picture(3, 640, 480, 640, PLANES + 0x300000, PLANES + 0x380000, fmt=0))                     # not a picture of this kind
+    mu.mem_write(PLANES + 0x300000, bytes(0x1000))
+    ok &= jpeg_step() and field('burn') == 0 and field('burns') >= 1
+    changed = 0
+    for (y, c, st, h_, ya, ca, rows), (y0_, c0_) in zip(want_planes, before):
+        gy, gc = bytes(mu.mem_read(y, st * h_)), bytes(mu.mem_read(c, st * h_)); ok &= gy == ya and gc == ca; changed += gy != y0_
+    ok &= changed == len(sizes) and bytes(mu.mem_read(PLANES + 0x300000, 0x1000)) == bytes(0x1000)
+    # the cache: each picture's rows brought in before they change and written out after, both planes, whole cache lines
+    calls = log['cache']; ok &= len(calls) == 4 * len(sizes) and all(c_[1] == CACHE_OBJECT and c_[2] % 64 == 0 and c_[3] % 64 == 0 for c_ in calls)
+    for k, (y, c, st, h_, ya, ca, rows) in enumerate(want_planes):
+        mine = calls[4 * k:4 * k + 4]; ok &= [m[0] for m in mine] == [False, False, True, True]
+        for m, base_ in zip(mine, (y, c, y, c)): ok &= m[2] <= base_ + rows[0] and m[2] + m[3] >= base_ + rows[1] and m[2] > base_ + rows[0] - 64 and m[2] + m[3] < base_ + rows[1] + 64
+    # the middle of the screen's frame is the middle of the photo: the centre zone's box is drawn around it (squares)
+    again = [bytes(mu.mem_read(w[0], w[2] * w[3])) for w in want_planes]; log['cache'].clear()
+    ok &= jpeg_step() and [bytes(mu.mem_read(w[0], w[2] * w[3])) for w in want_planes] == again and not log['cache']
+    check(f'imprint, {name}: the planes are what the screen\'s drawing gives, byte for byte, in each picture once; the cache told; the next picture of the step is left alone', ok)
+    key(3, 1); key(2, 1)
+# not without values on the screen, not when the setting is off, not when the press takes no picture
+mu.mem_write(CONFIG, bytes(0x80)); ya, ca = planes(PLANES, PLANES + 0x100000, 1216, 800, 5); w32(CONFIG + 0x3c, picture(0, 1200, 800, 1216, PLANES, PLANES + 0x100000))
+same = lambda: bytes(mu.mem_read(PLANES, 1216 * 800)) == bytes(ya) and bytes(mu.mem_read(PLANES + 0x100000, 1216 * 800)) == bytes(ca)
+ok = take(0, None) and field('burn') == 0 and jpeg_step() and same(); key(3, 1); key(2, 1)
+setting(burn=1); key(2, 1); run_frame(); message(HALF, 1); key(2, 2); ok &= key(3, 2) and field('burn') == 0 and jpeg_step() and same(); key(3, 1); key(2, 1)      # pressed through before a value was there
+setting(burn=1, no_picture=1); run_frame(); message(HALF, 1); key(2, 2)
+for _ in range(12): run_frame()
+ok &= not message(FULL, 1) and key_kept(3, 2) and field('burn') == 0 and jpeg_step() and same(); message(FULL, 0); key_kept(3, 1); message(HALF, 0); key(2, 1)
+ok &= take(1, None) and field('burn') == 1
+for _ in range(301): run_frame()
+ok &= jpeg_step() and same() and field('burn') == 0
+check('no imprint: with the setting off; pressed through before a value showed; a press that takes no picture; a JPEG step long after the press', ok)
 print('ALL PASS' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

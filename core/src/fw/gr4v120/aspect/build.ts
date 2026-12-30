@@ -68,7 +68,7 @@ import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
 import { installMeterView } from './meterview';
-import { installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
+import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterShootStillLine, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
@@ -1251,7 +1251,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   const ep = features.exposurePreview ? lineOpts : null;
   if (ep && test.exposurePreviewOff) fail('internal', 'exposure preview: the setting or always off, not both');
   // The last ADJ lever function: the camera's 0x14, then exposure preview's, Constant Light's and Sensor Shift's.
-  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0);
+  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0) + (test.meterView ? 1 : 0);
   if (features.adjSoftFocus) icons = installAdjSoftFocus(patch, icons, lastAdj);
   // Test 084: the custom grids as values of the Grid Style list (its record in place, before any
   // addition copies the list table), their texts and icons, and the shade's.
@@ -1273,7 +1273,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (test.meterView) {
     installMeterTexts(patch);
     icons = installMeterIcon(patch, icons);
-    stillLines.push(meterStillLine(patch));
+    stillLines.push(meterStillLine(patch), meterShootStillLine(patch));
   }
   // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
   const lamp = features.constantLight ? installLampCore(patch) : null;
@@ -1358,7 +1358,9 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (lamp) installLampFn(patch, lamp);
   if (test.meterView) installMeterFn(patch);
   // Sensor Shift on the ADJ lever (one more function, the last) and as an Fn function (after Constant Light's, which copies the lists first).
-  const adjTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
+  const shiftTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
+  // The zone metering display on the ADJ lever (test builds; the last function: not in one build with Sensor Shift).
+  const adjTable = test.meterView ? installMeterAdj(patch, lastAdj) : shiftTable;
   if (shift) installShiftFn(patch, shift);
   // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
   // With the movie AF as well, Movie SR is Off or Sensor Shift (FHD and 4K): Electronic's margin would cut the AF's phase data.
@@ -1369,7 +1371,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (ep) installExposurePreviewLive(patch, ep);
   else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
   // Last: wraps every other settings save/load and user-mode recall hook.
-  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) } : {}) });
+  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift || test.meterView ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) } : {}) });
   if (features.brightAuto) installBrightAuto(patch, features.brightAuto === 'balanced' ? 'balanced' : 'bright');
   if (features.batteryPercent) icons = installBatteryPercent(patch, icons, !!test.batteryDiag);
   // After the ratios: the diagonals take the point setter the grid view's layout calls then.

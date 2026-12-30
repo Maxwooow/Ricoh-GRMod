@@ -26,6 +26,9 @@
  *      a stub that comes here): the shooting screen's root is invalidated, so the UI's loop draws it whole (which
  *      takes the old values away) and entry 2 draws the new ones.  The message is 0x17d, the one the camera's own
  *      message task posts with an object of its own: the UI's dispatcher gives it to the object alone.
+ *   4  the message task's hand-over of a release message to the capture (a = the message) -> 1: not handed over.
+ *   5  the start of the JPEG encoding step (a = its configuration): the zones drawn into the picture taken.
+ *   (Entry 1 -> 1: SwitchModel::Notify returns at once.)
  *
  * At each release of the half-press the state is written to the card (C:\MVbbbbnn.BIN, at most 30): what was measured
  * and shown, and counters of every step, to be read on the computer (read_mv.py).
@@ -37,7 +40,7 @@
 typedef u32 uptr;
 typedef short s16;
 #define MAGIC 0x564d5247u /* "GRMV" */
-#define VERSION 4u
+#define VERSION 5u
 #define EVERY 4u
 #define MAX_DUMPS 30u
 #define NONE (-32768)
@@ -45,7 +48,8 @@ typedef short s16;
 #define JUMP 128 /* q8 EV: a whole frame this far from the one before is not taken at once */
 /* The settings (two padding bytes of the user settings, 0 on every camera, kept with them):
    byte 0: SET_ON; SET_ZONES the layout, 0 coarse, 1 medium, 2 fine (3 as 0); SET_BARE zones without a value are not
-   drawn; SET_BURN, SET_NO_PICTURE: for later steps, not read here; SET_SQUARE squares (15 / 35 / 77, one in the
+   drawn; SET_BURN the zones are drawn into the picture taken (its JPEG); SET_NO_PICTURE a full press takes no
+   picture while the display is on (it keeps the values, as after a picture); SET_SQUARE squares (15 / 35 / 77, one in the
    middle of the picture) instead of the alpha-7's hexagons (14 / 33 / 67).
    byte 1: the least difference shown, in thirds of an EV, stored ^ 3 in bits 0..2 (so 0 is 1 EV, the alpha-7's). */
 #define SET_ON 1u
@@ -72,6 +76,9 @@ struct ctx {
     u8 *(*current)(u8 *);                           /* the application's current controller */
     u32 colours[COLOURS];                           /* ARGB: outline, bright tint, dark tint, light text, dark text, grey tint */
     const volatile u8 *settings;                    /* two bytes of the user settings: SET_* below, and the threshold */
+    void *(*cache)(void);                           /* the data cache, to bring a picture's rows in and write them out */
+    void (*cache_in)(void *, u32, u32);
+    void (*cache_out)(void *, u32, u32);
 };
 
 struct state {
@@ -79,6 +86,7 @@ struct state {
     volatile u8 half, full, frozen, show;
     u8 density, crop, map_density, map_crop;
     volatile u8 dump, jump, have, drawn;
+    volatile u8 blocked, burn, burn_density, fast_half;   /* a full press kept from the camera; a picture to draw into */
     volatile u32 pending, pending_frames, changes;
     u32 frames, computes, bad, jumps, posts, callbacks, invalidated, renders, draws, skipped, written, failed, keys, dumps, elsewhere, erased;
     u32 columns, rows, gain, base, time_us, lv_av_bits, tv_bits, av_bits, sv_bits;
@@ -87,9 +95,11 @@ struct state {
     u32 surface[4];                                 /* as last seen: format, width, height, buffer */
     u8 *root;
     u8 *map;
-    u8 *ctrl, *seen;
+    u8 *ctrl, *seen;                                /* the controller while a half-press showed values; the one at the last render */
     u32 style;                                      /* the settings the values on the screen were drawn with */
-    u32 settings;                                   /* the two setting bytes at the last frame */                                /* the controller while a half-press showed values; the one at the last render */
+    u32 settings;                                   /* the two setting bytes at the last frame */
+    u32 burn_style, burn_frame, burns, blocks;      /* for the picture: the settings, when; pictures drawn into, presses kept */
+    signed char burn_shown[MAX_ZONES];              /* what the screen showed at the full press */
     s16 scene[MAX_ZONES], older[MAX_ZONES], fresh[MAX_ZONES], falloff[MAX_ZONES];
     signed char shown[MAX_ZONES], next[MAX_ZONES];
     u32 sum[MAX_ZONES];
@@ -245,6 +255,7 @@ static void frame(const struct ctx *c, const u8 *object)
     meter_layout(s->density & 3u, s->density >> 2, &l);
     if (s->half && !s->full && sane(object)) compute(s, &l, object);
     if (!s->have) return;
+    if (s->blocked && !s->full) s->full = 1;          /* a full press kept back before there were values: they are kept from here */
     holder = c->ae_holder();
     rec = holder ? rdp(holder, 8) : 0;
     if (!sane(rec)) return;
@@ -269,21 +280,145 @@ static void frame(const struct ctx *c, const u8 *object)
     }
 }
 
-static void key(const struct ctx *c, u32 sw, const u32 *event)
+/* -> 1: the camera is not to see this event (a full press kept back, and its release). */
+static u32 key(const struct ctx *c, u32 sw, const u32 *event)
 {
     struct state *s = (struct state *)*c->slot;
-    u32 kind;
-    if (!s || !event) return;
+    u32 kind, z, style;
+    if (!s || !event) return 0;
     kind = event[0] & 0xffu;
     if (sw == 2) {
         if (kind == 2 && !s->half) {
-            s->full = 0; s->frozen = 0; s->have = 0; s->jump = 0;
+            s->full = 0; s->frozen = 0; s->have = 0; s->jump = 0;      /* (a press already kept back stays kept: `blocked`) */
             s->half = 1; s->keys++;
-        } else if (kind == 1 && s->half) {
-            s->frozen = s->full;
-            s->half = 0; s->dump = 1;
+        } else if (kind == 1) {
+            if (s->half) { s->frozen = s->full; s->half = 0; s->dump = 1; }
+            s->blocked = 0; s->fast_half = 0;
         }
-    } else if (sw == 3 && kind == 2 && s->half) s->full = 1;
+    } else if (sw == 3) {
+        if (s->blocked) return 1;
+        if (kind == 2 && s->half) {
+            style = (u32)c->settings[0] | (u32)c->settings[1] << 8;
+            if ((style & SET_ON) && (style & SET_BURN) && s->have && s->show) {       /* this picture gets what the screen shows */
+                for (z = 0; z < MAX_ZONES; z++) s->burn_shown[z] = s->shown[z];
+                s->burn_style = s->style; s->burn_density = s->density; s->burn_frame = s->frames; s->burn = 1;
+            } else s->burn = 0;
+            s->full = 1;
+        }
+    }
+    return 0;
+}
+
+/* The release's messages reach the capture before SwitchModel::Notify does (the message task hands them over on
+   their way to the UI): a full press (0x21600203, also its release) is kept from it while the display is on, the
+   release half pressed and the owner wants no picture.  -> 1: not handed over. */
+static u32 fast(const struct ctx *c, const u32 *message)
+{
+    struct state *s = (struct state *)*c->slot;
+    u32 style;
+    if (!s || !sane((const u8 *)message)) return 0;
+    if (message[0] == 0x21600202u) { s->fast_half = message[1] != 0; return 0; }     /* the half-press, as this task sees it (Notify comes later) */
+    if (message[0] != 0x21600203u) return 0;
+    if (s->blocked) return 1;
+    if (!message[1]) return 0;                                         /* a release of a press the camera saw */
+    style = (u32)c->settings[0];
+    if (!(style & SET_ON) || !(style & SET_NO_PICTURE) || !(s->half || s->fast_half)) return 0;
+    s->blocked = 1; s->blocks++;
+    if (s->have && s->half) s->full = 1;
+    return 1;
+}
+
+/* A picture as the image pipeline describes it (tools/gr4v121/datestamp/datestamp.c): YCbCr 4:2:2, Cb and Cr
+   interleaved in a plane of their own, a window into a larger buffer (stride, c_height are the buffer's). */
+struct picture {
+    u8 format, pad[3];
+    u8 *y, *c;
+    u32 size;
+    u16 width, height, stride, c_height, x, y_off;
+    u8 tail[4];
+};
+struct paint { const struct picture *p; s32 x0, y0; u32 sx, sy; s32 cx0, cy0, cx1, cy1; };   /* where the screen's corner is in the picture; picture pixels a screen pixel, 16.16; the photo's part */
+
+static u32 plane(const u8 *a) { return (u32)(uptr)a >= 0x40000000u && (u32)(uptr)a < 0xc0000000u; }
+static u32 picture_ok(const struct picture *p)
+{
+    return plane((const u8 *)p) && !((u32)(uptr)p & 3u) && p->format == 1 && plane(p->y) && plane(p->c) && p->width >= 120 && p->height >= 80 && p->width <= 12000 && p->height <= 12000 && p->stride >= p->width && p->c_height >= p->height;
+}
+
+/* One rectangle of the screen's drawing in the picture: blended to white or black (or grey), the colour taken out
+   by the same share.  The shares are those of the screen's colours. */
+static void burn_fill(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour)
+{
+    const struct paint *q = (const struct paint *)user;
+    const struct picture *p = q->p;
+    u32 luma = colour == C_DARK || colour == C_TEXT_DARK ? 16u : colour == C_GREY ? 100u : 235u;
+    u32 a = colour == C_OUTLINE ? 179u : colour == C_BRIGHT ? 115u : colour == C_DARK ? 141u : colour == C_GREY ? 128u : 256u, b = 256u - a;
+    s32 xa = q->x0 + (s32)(((u32)(x < 0 ? 0 : x) * q->sx) >> 16), xb = q->x0 + (s32)(((u32)(x + w < 0 ? 0 : x + w) * q->sx) >> 16);
+    s32 ya = q->y0 + (s32)(((u32)(y < 0 ? 0 : y) * q->sy) >> 16), yb = q->y0 + (s32)(((u32)(y + h < 0 ? 0 : y + h) * q->sy) >> 16);
+    s32 i, j;
+    if (xa < q->cx0) xa = q->cx0;
+    if (ya < q->cy0) ya = q->cy0;
+    if (xb > q->cx1) xb = q->cx1;
+    if (yb > q->cy1) yb = q->cy1;
+    if (xa >= xb || ya >= yb) return;
+    for (j = ya; j < yb; j++) {
+        u8 *row = p->y + (u32)j * p->stride, *crow = p->c + (u32)j * p->stride;
+        for (i = xa; i < xb; i++) row[i] = (u8)((row[i] * b + luma * a) >> 8);
+        for (i = xa & ~1; i < ((xb + 1) & ~1); i++) crow[i] = (u8)((crow[i] * b + 128u * a) >> 8);
+    }
+}
+
+/* At the start of the JPEG encoding step (config: its configuration, with the pictures about to be compressed: the
+   photo, its screennail, ...): the picture taken while the display showed values gets them drawn in, as the screen
+   had them, over the whole photo. */
+static void jpeg(const struct ctx *c, const u32 *config)
+{
+    struct state *s = (struct state *)*c->slot;
+    const struct picture *seen[4], *mainp;
+    struct layout l;
+    void *cache;
+    u32 i, j, z;
+    if (!s || !s->burn || !plane((const u8 *)config) || ((u32)(uptr)config & 3u)) return;
+    s->burn = 0;
+    if (s->frames - s->burn_frame > 300u) return;                      /* not that picture any more (live view frames since) */
+    for (i = 0; i < 4; i++) {
+        const struct picture *p = (const struct picture *)config[(0x3c >> 2) + i];
+        seen[i] = 0;
+        if (!picture_ok(p)) continue;
+        for (j = 0; j < i; j++) if (seen[j] && seen[j]->y == p->y) break;
+        if (j == i) seen[i] = p;
+    }
+    mainp = seen[0];
+    if (!mainp) return;
+    meter_layout(s->burn_density & 3u, s->burn_density >> 2, &l);
+    cache = c->cache();
+    for (i = 0; i < 4; i++) {
+        const struct picture *p = seen[i];
+        struct paint q;
+        u32 pw, ph, rw, rh, fw, fh, a, b;
+        if (!p) continue;
+        pw = p->width; ph = p->height; rw = pw; rh = ph;
+        if (p != mainp) {                                              /* the photo inside bars, where the shapes differ */
+            u32 a1 = pw * mainp->height, a2 = ph * mainp->width;
+            if (a1 > a2 + (a2 >> 6)) rw = meter_udiv(a2, mainp->height);
+            else if (a2 > a1 + (a1 >> 6)) rh = meter_udiv(a1, mainp->width);
+        }
+        q.p = p; q.cx0 = (s32)((pw - rw) >> 1); q.cy0 = (s32)((ph - rh) >> 1); q.cx1 = q.cx0 + (s32)rw; q.cy1 = q.cy0 + (s32)rh;
+        /* The screen is the 3:2 frame; a photo of another shape is its middle (full height, or full width). */
+        if (rw * 2u > rh * 3u) { fw = rw; fh = meter_udiv(rw * 2u, 3u); } else { fh = rh; fw = meter_udiv(rh * 3u, 2u); }
+        q.x0 = q.cx0 + ((s32)rw - (s32)fw) / 2; q.y0 = q.cy0 + ((s32)rh - (s32)fh) / 2;
+        q.sx = meter_udiv(fw << 16, SCREEN_W); q.sy = meter_udiv(fh << 16, SCREEN_H);
+        a = ((u32)(uptr)p->y + (u32)q.cy0 * p->stride) & ~63u; b = ((u32)(uptr)p->y + (u32)q.cy1 * p->stride + 63u) & ~63u;
+        c->cache_in(cache, a, b - a);
+        a = ((u32)(uptr)p->c + (u32)q.cy0 * p->stride) & ~63u; b = ((u32)(uptr)p->c + (u32)q.cy1 * p->stride + 63u) & ~63u;
+        c->cache_in(cache, a, b - a);
+        for (z = 0; z < l.zones; z++) meter_draw_zone(&l, z, s->burn_shown[z], ((s->burn_style >> 8) & 7u) ^ 3u, s->burn_style & SET_BARE, burn_fill, &q);
+        a = ((u32)(uptr)p->y + (u32)q.cy0 * p->stride) & ~63u; b = ((u32)(uptr)p->y + (u32)q.cy1 * p->stride + 63u) & ~63u;
+        c->cache_out(cache, a, b - a);
+        a = ((u32)(uptr)p->c + (u32)q.cy0 * p->stride) & ~63u; b = ((u32)(uptr)p->c + (u32)q.cy1 * p->stride + 63u) & ~63u;
+        c->cache_out(cache, a, b - a);
+    }
+    s->burns++;
 }
 
 struct canvas { u32 *buffer; s32 width, height; const u32 *colours; };
@@ -369,8 +504,10 @@ u32 meterview(const struct ctx *c, u32 which, uptr a, uptr b)
 {
     if (c->magic != MAGIC) return 0;
     if (which == 0) frame(c, (const u8 *)a);
-    else if (which == 1) key(c, (u32)a, (const u32 *)b);
+    else if (which == 1) return key(c, (u32)a, (const u32 *)b);
     else if (which == 2) rendered(c, (u8 *)a);
     else if (which == 3) callback(c);
+    else if (which == 4) return fast(c, (const u32 *)a);
+    else if (which == 5) jpeg(c, (const u32 *)a);
     return 0;
 }

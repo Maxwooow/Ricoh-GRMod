@@ -58,8 +58,8 @@ What the owner asked for (2026-12-31), and where it is kept (two padding bytes o
 | Zones | coarse / medium / fine: 14 / 33 / 67 hexagons, 15 / 35 / 77 squares | byte 0 bits 1..2 | module |
 | Show values from | 0, 0.3 .. 2.3 EV (1 EV as the alpha-7 is the default) | byte 1 bits 0..2, stored ^ 3 | module |
 | Only zones with a value | Off / On: a zone without a value is not drawn at all | byte 0 bit 3 | module |
-| Imprint on the picture (JPEG) | Off / On | byte 0 bit 4 | not yet (step 4) |
-| Shutter release takes a picture | On / Off | byte 0 bit 5 | not yet |
+| Imprint on the picture (JPEG) | Off / On | byte 0 bit 4 | module (version 5) |
+| Shutter release takes a picture | On / Off | byte 0 bit 5 (set = no picture) | module (version 5) |
 
 A value under 1 EV (a lower threshold) gets a grey tint and light text. A change of style or of the number of
 zones drops the values kept on the screen.
@@ -74,7 +74,45 @@ work; its state files show the squares, 77 zones and the bare zones drawn, nothi
 An Fn function, 0x2F (`installFnToggle` in `lamp.ts`, modelled on Constant Light's and chained after it as sensor
 shift's is): offered for the Fn buttons and the Movie button, a press switches the display on or off. Texts: only
 characters the camera's own texts of a language have (`core/test/metermenu.test.ts`), so the hexagons are
-"Standard" in Chinese. Not written yet: the ADJ lever's function, the imprint on the picture, the release without
-a picture. Until a camera's menu switches it on, the display is off (the bytes are 0).
+"Standard" in Chinese. Until a camera's menu switches it on, the display is off (the bytes are 0).
+
+## Version 5 (2027-01-01): the ADJ lever, a release without a picture, the imprint (not yet on a camera)
+
+**The ADJ lever's function** (`installAdjOnOff` in `lamp.ts`, Constant Light's made general; `installMeterAdj`):
+the last record of the copied function table, Off / On of bit 0, the name and icon of the Fn function. Not in one
+build with Sensor Shift (the ADJ slots take functions up to 0x17).
+
+**A second line of the still menu**, "Zone Metering Shooting", right after the first (a submenu holds five lines):
+a submenu of two lines, "Take Picture" (On unless bit 5) and "Imprint on Picture" (bit 4), each a list Off / On.
+
+**Take Picture off.** A full press reaches the capture before the UI hears of it: the camera's message task
+hands every message whose top byte is 0x21 to a function (its call at 0x53183C14) which, one call further, asks
+the current controller (its function at +0xC, with the switch and pressed/released: the message's second word) and starts
+the capture; SwitchModel::Notify tells the UI later (test firmware 170: the AE gets 0x42410901 1.4 ms before
+Notify of switch 3). So the module is asked at both places: at the hand-over (entry 4) a pressed 0x21600203 is
+kept back when the display is on, Take Picture is off and the release is half pressed (as this task saw it:
+0x21600202, or as Notify did), and with it every later 0x21600203 until the half-press is released; Notify of
+switch 3 is then left out too (entry 1 answers 1). The values on the screen stay, as after a picture. With the
+display off a picture is always taken. Not known before a camera shows it: whether anything else of the camera
+waits for the full press it never sees (the half-press goes through as ever, so focus and AE lock are the camera's).
+
+**Imprint on Picture.** At a full press with values on the screen (Notify of switch 3) the module keeps what the
+screen shows; at the next entry of JpegEncodeMacroProcess::Execute (entry 5, the date imprint's place: with the
+date imprint in the build this stub runs first and goes on to its stub) it draws the same zones into every
+picture of the step (YCbCr 4:2:2, the photo and its smaller copies; planes that are the photo's again are left
+out), blended to white, black or grey with the screen's shares and the colour taken out by the same share, the
+rows brought into the cache before and written out after, as `tools/gr4v120/datestamp/datestamp.c` does. The
+screen is the 3:2 frame: a photo of another shape is its middle, a smaller copy with bars has the photo's shape
+fitted first. Once per press: the other frames of a continuous series get nothing; a JPEG step more than 300
+live view frames after the press gets nothing; a raw-only picture has no JPEG step (the flag goes at the next
+full press). Nothing is drawn into the DNG. Not known before a camera shows it: how long the drawing takes on a
+26 MP picture when most zones are tinted, and whether the step that is hooked is entered for every JPEG the
+settings can give (the date imprint is, by the same hook).
+
+`test_view.py` runs all of it in a built firmware: the hand-over kept back or not in every order of the two
+tasks, the planes byte for byte against the same arithmetic written again in Python for a 3:2, a 1:1 and a 16:9
+photo with a smaller picture of another shape, the cache calls, the registers; `test_menu.py` the second line,
+its submenu and lists, and the ADJ function. The state file is version 5 (2472 bytes; `read_mv.py`): `blocks`
+counts the full presses kept back, `burns` the pictures drawn into.
 
     python3 tools/gr4v120/meter/test_menu.py BUILT_RTOS.bin OFFICIAL_RTOS_LENGTH   # 0x140b600 (1.20), 0x140ce00 (1.21)
