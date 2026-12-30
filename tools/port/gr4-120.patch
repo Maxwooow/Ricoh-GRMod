@@ -701,7 +701,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -46,29 +57,46 @@
+@@ -46,29 +57,47 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
@@ -720,7 +720,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +import { installMovieExposure } from './movieexp';
 +import { installLockProtect } from './lockprotect';
 +import { installAfDistance } from './afdist';
-+import { MOVIE_4K_BIT, MOVIE4K_LATCH, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
++import { MOVIE_3K_BIT, MOVIE_4K_BIT, MOVIE4K_LATCH, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
++import { installMovie3k } from './movie3k';
 +import { VIDEOAF_FRESH, installMovie4kAf } from './movie4kaf';
 +import { installMovieSr, installMovieSrAssets } from './moviesr';
 +import { installDistanceFeet } from './units';
@@ -756,7 +757,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -91,10 +119,10 @@
+@@ -91,10 +120,10 @@
    return id;
  }
  
@@ -770,7 +771,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -153,19 +181,23 @@
+@@ -153,19 +182,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -797,7 +798,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,39 +207,51 @@
+@@ -175,40 +208,53 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -824,6 +825,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    sensorShift?: boolean;
 +  /** 4K movies: Frame Rate / Resolution in the movie menu (`movie4k.ts`); 1.20 and 1.21. Off unless asked for. */
    movie4k?: boolean;
++  /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (`movie3k.ts`); 1.20 and 1.21. With `movie4k` the Resolution list has FHD, 3K and 4K. */
+   movie3k?: boolean;
 +  /** Movie SR with Off / Sensor Shift / Electronic (`moviesr.ts`); 1.20 and 1.21. Off unless asked for. */
    movieSr?: boolean;
 -  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/units.ts`; the engine refuses it on 1.11): distances in feet. */
@@ -866,7 +869,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    iosStyle?: boolean;
    /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
    hlgPhoto?: boolean;
-@@ -215,16 +259,33 @@
+@@ -216,16 +262,33 @@
  
  /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
  export interface TestOptions {
@@ -901,7 +904,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -387,7 +448,7 @@
+@@ -388,7 +451,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -910,7 +913,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -399,8 +460,15 @@
+@@ -400,8 +463,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -928,7 +931,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -431,7 +499,10 @@
+@@ -432,7 +502,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -940,7 +943,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -523,7 +594,7 @@
+@@ -524,7 +597,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -949,7 +952,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -652,7 +723,7 @@
+@@ -653,7 +726,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -958,7 +961,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -715,7 +786,7 @@
+@@ -716,7 +789,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -967,7 +970,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -736,8 +807,8 @@
+@@ -737,8 +810,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -978,7 +981,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -823,7 +894,7 @@
+@@ -824,7 +897,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -987,7 +990,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -957,7 +1028,7 @@
+@@ -958,7 +1031,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -996,7 +999,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1095,6 +1166,18 @@
+@@ -1096,6 +1169,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1015,12 +1018,12 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1104,9 +1187,16 @@
+@@ -1105,9 +1190,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
 -  const extra = !!features.brightAuto || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.ratioShade || !!features.shadowLearn;
-+  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.iosStyle || !!features.afDistance || !!features.handheldNight;
++  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.iosStyle || !!features.afDistance || !!features.handheldNight;
    if (features.customGrid && (!validCustomGrid(features.customGrid) || isCameraGrid(features.customGrid))) fail('internal', 'a custom grid must differ from the camera’s');
 +  if (features.framing && features.customGrid) fail('internal', 'custom grid lines and framing guides together');
 +  if (features.framing) {
@@ -1033,7 +1036,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1116,9 +1206,22 @@
+@@ -1117,9 +1209,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1051,14 +1054,14 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (features.awbLearn !== undefined && typeof features.awbLearn !== 'boolean') fail('bad-edit', 'awbLearn must be boolean');
 +  if (features.movieExposure !== undefined && typeof features.movieExposure !== 'boolean') fail('bad-edit', 'movieExposure must be boolean');
 +  if (features.constantLight !== undefined && typeof features.constantLight !== 'boolean') fail('bad-edit', 'constantLight must be boolean');
-+  for (const name of ['sensorShift', 'movie4k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
++  for (const name of ['sensorShift', 'movie4k', 'movie3k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
 +  if (features.wbPerLook !== undefined && typeof features.wbPerLook !== 'boolean') fail('bad-edit', 'wbPerLook must be boolean');
 +  if (features.wbPerLook && slots.length === 0) fail('bad-edit', 'white balance per look needs at least one added Image Control slot');
 +  if (features.halationAll !== undefined && typeof features.halationAll !== 'boolean') fail('bad-edit', 'halationAll must be boolean');
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1132,33 +1235,84 @@
+@@ -1133,33 +1238,84 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1151,7 +1154,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1166,9 +1320,10 @@
+@@ -1167,9 +1323,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1164,7 +1167,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1176,7 +1331,7 @@
+@@ -1177,7 +1334,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1173,7 +1176,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1187,19 +1342,95 @@
+@@ -1188,19 +1345,97 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1192,7 +1195,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
 +  // With the movie AF as well, Movie SR is Off or Sensor Shift (FHD and 4K): Electronic's margin would cut the AF's phase data.
 +  const movieSr = features.movieSr ? installMovieSr(patch, shift, { electronic: !features.videoAf }) : null;
-+  const movie4k = features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
++  const movieRes = features.movie3k ? installMovie3k(patch, { uhd: !!features.movie4k, phaseAf: !!features.videoAf })
++    : features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
    // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
 -  if (adjSlots > 0) installAdjSlots(patch, adjSlots);
 +  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
@@ -1200,7 +1204,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
    // Last: wraps every other settings save/load and user-mode recall hook.
 -  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}) });
-+  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) } : {}) });
++  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k || features.movie3k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) | (features.movie3k ? MOVIE_3K_BIT : 0) } : {}) });
    if (features.brightAuto) installBrightAuto(patch, features.brightAuto === 'balanced' ? 'balanced' : 'bright');
    if (features.batteryPercent) icons = installBatteryPercent(patch, icons, !!test.batteryDiag);
    // After the ratios: the diagonals take the point setter the grid view's layout calls then.
@@ -1220,14 +1224,15 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  }
 +  // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
 +  // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
-+  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : {});
++  // (with 3K movies: the latch alone, 1 in a 3K live view, which has no phase data: the module leaves the lens to the camera there)
++  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : features.movie3k ? { latch: MOVIE4K_LATCH } : {});
 +  // The learned auto white balance: last of the additions (its tables are large), so that everything appended
 +  // before it stays where it is in builds without it.
 +  if (features.awbLearn) installAwbLearn(patch);
    // Very last: the zero fill over the sbrk arena; the additions above expect it at 0x55839040 or its official end.
 -  if (features.batteryPercent) extendBatteryZeroFill(patch);
 +  // (Movie AF and the learned white balance keep their state pointers in the arena: they need the zero fill there too.)
-+  if (features.batteryPercent || features.videoAf || features.awbLearn || features.constantLight || features.sensorShift || features.movieSr || features.movie4k) extendBatteryZeroFill(patch);
++  if (features.batteryPercent || features.videoAf || features.awbLearn || features.constantLight || features.sensorShift || features.movieSr || features.movie4k || features.movie3k) extendBatteryZeroFill(patch);
 +  // Exposure modes for movies: after everything, so that a build with it differs from the one without only by its
 +  // own words (and the record of the additions).
 +  if (features.movieExposure) installMovieExposure(patch);
@@ -1268,12 +1273,12 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  // The iOS Style live view's touch on its right side (uiskin/apple-touch.ts): after everything, the movie AF's 4K part included, as it moves the heap start after
 +  // every other addition's RAM; the theme's live view and all it appends stay where they are. The grid's ratio cell reads the
 +  // build's ratios, its Handheld Night cell is there only with Handheld Night, the movie cells read 4K and Movie SR when built.
-+  if (iosStyle) installAppleTouch(patch, { ratios: ratios.map((r) => ({ id: r.id, ratio: r.ratio })), hn: features.handheldNight ? ((h) => ({ listSet: h.listSet, switchByte: h.switchByte }))(HN_LAST_LAYOUT ?? fail('internal', 'handheld night has no layout')) : null, latch: features.movie4k ? MOVIE4K_LATCH : 0, slotNames: slots.map((x) => x.name), movie: { resSet: movie4k?.resSet ?? 0, srSet: movieSr?.srSet ?? 0, srCurrent: movieSr?.srCurrent ?? 0, srElectronic: !features.videoAf } });
++  if (iosStyle) installAppleTouch(patch, { ratios: ratios.map((r) => ({ id: r.id, ratio: r.ratio })), hn: features.handheldNight ? ((h) => ({ listSet: h.listSet, switchByte: h.switchByte }))(HN_LAST_LAYOUT ?? fail('internal', 'handheld night has no layout')) : null, latch: movieRes ? MOVIE4K_LATCH : 0, slotNames: slots.map((x) => x.name), movie: { resSet: movieRes?.resSet ?? 0, srSet: movieSr?.srSet ?? 0, srCurrent: movieSr?.srCurrent ?? 0, srElectronic: !features.videoAf } });
    if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
    if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
 -  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
 -}
-+  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
++  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/datestamp-menu.ts b/core/src/fw/gr4v120/aspect/datestamp-menu.ts
 --- a/core/src/fw/gr4v120/aspect/datestamp-menu.ts
@@ -3737,7 +3742,7 @@ diff --git a/core/src/fw/gr4v120/aspect/guard.ts b/core/src/fw/gr4v120/aspect/gu
    if (o.hdr) lines.push(`ldrb r2,[r0,#${HDR_SWITCH}]`, 'cmp r2,#1', 'movhi r2,#0', `strbhi r2,[r0,#${HDR_SWITCH}]`);
 +  if (o.exposurePreview) lines.push(`ldrb r2,[r0,#${EXPOSURE_PREVIEW}]`, 'cmp r2,#2', 'movhi r2,#0', `strbhi r2,[r0,#${EXPOSURE_PREVIEW}]`);
 +  if (o.movieBits !== undefined) {
-+    if (!(Number.isInteger(o.movieBits) && o.movieBits > 0 && o.movieBits < 4)) fail('internal', 'guard: the movie options');
++    if (!(Number.isInteger(o.movieBits) && o.movieBits > 0 && o.movieBits < 8)) fail('internal', 'guard: the movie options');
 +    lines.push(`ldrb r2,[r0,#${MOVIE_BYTE_OFFSET}]`, `and r2,r2,#${o.movieBits}`, `strb r2,[r0,#${MOVIE_BYTE_OFFSET}]`);
 +  }
    lines.push('bx lr');
@@ -6751,11 +6756,299 @@ diff --git a/core/src/fw/gr4v120/aspect/monounlock.ts b/core/src/fw/gr4v120/aspe
    for (const at of LOOK_FLAGS) {
      const word = patch.word(at & ~3);
      const shift = (at & 3) * 8;
+diff --git a/core/src/fw/gr4v120/aspect/movie3k.ts b/core/src/fw/gr4v120/aspect/movie3k.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/movie3k.ts
+@@ -0,0 +1,283 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * Zero-crop 3K (3072x1728, 28mm full-width) movies for GR IV 1.20 and 1.21, alone or next to 4K (`movie4k.ts`).
++ * By cqkking (PR #97); the choice between 3K and 4K at run time was added to it afterwards.
++ *
++ * 3K uses the camera's own hidden 4K path (drive modes 5 / 6, image map 0x12, `movie_size = 3`), as 4K does, with other numbers in it:
++ * the sensor's 2x2 binning read-out over its whole width instead of a 1:1 crop, and 3072x1728 in the encoder. So everything here that
++ * the two resolutions share asks which one is meant:
++ *
++ *  - The setting: `movie4k.ts` keeps "3K" in bit 2 (value 4) of MOVIE_BYTE, "4K" in bit 1.
++ *  - Where a live view is started (the call of 0x5365B9A8 in StartLiveView, before anything of the live view is set up) the values of
++ *    image map 0x12 are made 3K's or put back to the official ones (`MAP12_GROUPS`). The camera builds them once at start-up, in the
++ *    table object of ImageMapParameterSettingLiveViewKb636 and in the map's own objects; its code (0x538A9140, 0x538AA110) stays
++ *    official. The list below is every halfword that differs in those objects between the official code and the code with 3K's
++ *    constants in it (both were run in an emulator, 1.20 and 1.21; the lists are the same).
++ *  - A few instructions later the live view's latch is set (`movie4k.ts`): 0x41 for 3K, by the map as it is now, so that the two
++ *    cannot disagree. Bit 6 is 3K, bit 0 "the high resolution path", as for 4K.
++ *  - The sensor mode, the pixel pitch and the skip of map 0x12, the encoder's sizes, the macroblocks and the bitrate ask bit 6 each time;
++ *    without it they answer what the official firmware answers, which is 4K's.
++ *  - Playback: the two functions that turn a clip's size into the decoder's take 3072x1728 as well as 3840x2160 and set or clear bit 6,
++ *    so that the sizes the decoder and its buffers ask for next are the clip's. The live view is not running then, and its next start
++ *    sets the latch anew.
++ *  - The sensor driver's mode 5, which the official firmware does not implement, is there for good: only 3K selects it.
++ *
++ * Sensor: Sony IMX571BQR read-out mode 5 on the 10-bit register base (reg 0x0002 = 0x3d) with 0x005a/5b = 0x0096 and 0x0062/63 = 0x01ec,
++ * the camera's own SyncSignal 0x1f (XHS 680, VMAX 2116). UpdateCisMode keeps WINMODE = 1 (the vertical window, 16:9 centred; without it
++ * the picture moved during touch AF) and sets the two horizontal crops to 0.
++ */
++import { FirmwareError } from '../../types';
++import { assembleWords, branchWord } from './arm';
++import { Patch, expectWord, u16le } from './build';
++import { LATCH_3K_BIT, LVP_MAP_SETTING, MAP12_TILE_W, MAP12_TILE_W_3K, MOVIE4K_LATCH, MOVIE_3K_BIT, MOVIE_BYTE, installMovie4k } from './movie4k';
++import { byRelease } from '../target';
++
++function patchWord(patch: Patch, address: number, expected: number, value: number, reason: string): void {
++  expectWord(patch, address, expected);
++  patch.setWord(address, value, reason);
++}
++
++// --- The sensor and the live view (1.20 / 1.21) ---
++const PHASE_BUF_SZ = byRelease({ '1.20': 0x53650080, '1.21': 0x536509c0 });
++
++const IMX_JT1_5 = byRelease({ '1.20': 0x5397aa70, '1.21': 0x5397c038 });
++const IMX_JT1_5_ORIG = byRelease({ '1.20': 0x5397c62c, '1.21': 0x5397dbf4 });
++const IMX_M6_BASE = byRelease({ '1.20': 0x5397c270, '1.21': 0x5397d838 });
++const IMX_M0A_FLUSH = byRelease({ '1.20': 0x5397ae84, '1.21': 0x5397c44c });
++const IMX_JT2_5 = byRelease({ '1.20': 0x5397b6c8, '1.21': 0x5397cc90 });
++const IMX_JT2_5_ORIG = byRelease({ '1.20': 0x5397c658, '1.21': 0x5397dc20 });
++const IMX_REG0001_SET = byRelease({ '1.20': 0x5397c5bc, '1.21': 0x5397db84 });
++
++const SYNC_SIG_JT5 = byRelease({ '1.20': 0x539738c0, '1.21': 0x53974e88 });
++const SYNC_SIG_ORIG = byRelease({ '1.20': 0x53973990, '1.21': 0x53974f58 });
++const SYNC_SIG_RET = byRelease({ '1.20': 0x53973900, '1.21': 0x53974ec8 });
++// Stock SyncSig 0x1f (XHS=680, f4=1, VMAX=2116, fA=692 -> 37.53 fps) is used unmodified.
++
++const CIS_MODE5 = byRelease({ '1.20': 0x5388373c, '1.21': 0x538843e4 });
++const CIS_WINMODE = byRelease({ '1.20': 0x53883750, '1.21': 0x538843f8 });
++const CIS_MASK12 = byRelease({ '1.20': 0x5388376c, '1.21': 0x53884414 });
++
++
++const PITCH_H_JT12 = byRelease({ '1.20': 0x538a9f84, '1.21': 0x538aac2c });
++const PITCH_H_ORIG = byRelease({ '1.20': 0x538a9f8c, '1.21': 0x538aac34 });
++const PITCH_H_RET = byRelease({ '1.20': 0x538a9f90, '1.21': 0x538aac38 });
++const PITCH_V_JT12 = byRelease({ '1.20': 0x538aa054, '1.21': 0x538aacfc });
++const PITCH_V_ORIG = byRelease({ '1.20': 0x538aa05c, '1.21': 0x538aad04 });
++const PITCH_V_RET = byRelease({ '1.20': 0x538aa060, '1.21': 0x538aad08 });
++
++const VSKIP_JT_0B = byRelease({ '1.20': 0x53882ff4, '1.21': 0x53883c9c });
++const VSKIP_ORIG = byRelease({ '1.20': 0x53883058, '1.21': 0x53883d00 });
++const VSKIP_RET = byRelease({ '1.20': 0x5388305c, '1.21': 0x53883d04 });
++
++// --- Recording and playback (1.20 / 1.21) ---
++/** The live view resolution manager's movie width and height. */
++const SIZE_W = byRelease({ '1.20': 0x538b2db0, '1.21': 0x538b3a58 });
++const SIZE_H = byRelease({ '1.20': 0x538b2dd8, '1.21': 0x538b3a80 });
++
++const SLOT3_W1 = byRelease({ '1.20': 0x538997e0, '1.21': 0x5389a488 });
++const SLOT3_W2 = byRelease({ '1.20': 0x53899820, '1.21': 0x5389a4c8 });
++const SLOT3_H_169 = byRelease({ '1.20': 0x5389986c, '1.21': 0x5389a514 });
++const SLOT3_H_DEF = byRelease({ '1.20': 0x53899890, '1.21': 0x5389a538 });
++const SLOT3_YUV_SZ = byRelease({ '1.20': 0x538998e8, '1.21': 0x5389a590 });
++
++const CODEC_W = byRelease({ '1.20': 0x53898f7c, '1.21': 0x53899c24 });
++const CODEC_Y_SZ = byRelease({ '1.20': 0x53898fbc, '1.21': 0x53899c64 });
++const CODEC_UV_SZ = byRelease({ '1.20': 0x53899000, '1.21': 0x53899ca8 });
++const CODEC_INIT = byRelease({ '1.20': 0x5389959c, '1.21': 0x5389a244 });
++
++const VPU_JT_0D = byRelease({ '1.20': 0x530fb404, '1.21': 0x530fb404 });
++const VPU_JT_0D_ORIG = 0x530fb774;
++const VPU_JT_0D_3K = 0x530fbea4;
++const VPU_MB_ALLOC = byRelease({ '1.20': 0x530f0794, '1.21': 0x530f0794 });
++
++const PB_H264_CHK1 = byRelease({ '1.20': 0x536e7c14, '1.21': 0x536e85bc });
++const PB_H264_CHK2 = byRelease({ '1.20': 0x536e7cb4, '1.21': 0x536e865c });
++
++const BITRATE_MOVW = byRelease({ '1.20': 0x538b488c, '1.21': 0x538b5534 });
++const BITRATE_MOVT = byRelease({ '1.20': 0x538b4894, '1.21': 0x538b553c });
++
++/** StartLiveView's call of the live view process's start, and that function. */
++const LV_START_CALL = byRelease({ '1.20': 0x53652148, '1.21': 0x53652a88 });
++const LV_START = byRelease({ '1.20': 0x5365b9a8, '1.21': 0x5365c2e8 });
++/** The vtable of the object the live view process keeps at LVP_MAP_SETTING (ImageMapParameterSettingLiveViewKb636). */
++const MAP_SETTING_VTABLE = byRelease({ '1.20': 0x540062c8, '1.21': 0x54007aa8 });
++const MAP_SETTING_INIT = byRelease({ '1.20': 0x538a9140, '1.21': 0x538a9de8 });
++/** In it: image map n's object at + 4 + 4 n. */
++const MAP12_OBJECT = 4 + 4 * 0x12;
++
++/**
++ * Image map 0x12: [offset, official (4K), 3K], halfwords. `tables`: in the setting object itself; otherwise the pointers to follow from map
++ * 0x12's object. The same offsets in both releases. The 3K numbers: 3136 x 1760 read, 3072 x 1744 used, two tiles of 1536 (1472 + 1632
++ * read), 12 optical black lines (10 for the clamp, which must be even), the 64 x 64 AE / AWB grid inside a tile (128 + 20 x 64).
++ */
++export const MAP12_GROUPS: readonly { path: 'tables' | readonly number[]; values: readonly (readonly [number, number, number])[] }[] = [
++  { path: 'tables', values: [[0x1c0, 4736, 3136], [0x1c2, 2584, 1744], [0x1c4, 4592, 3072], [0x1c6, 2584, 1744], [0x1c8, 4592, 3072], [0x1ca, 2584, 1744], [0x434, 54, 24], [0x43a, 22, 10], [0x43e, 106, 94], [0x442, 1600, 1744], [0x444, 62, 128], [0x446, 138, 120], [0x448, 32, 20], [0x734, 2304, 1536], [0x736, 2592, 1760], [0x738, 48, 24], [0x73a, 106, 94], [0x73c, 800, 0], [0x73e, 796, 162], [0x740, 821, 349], [0x748, 22, 12], [0x74a, 2, 0], [0x74c, 4736, 3126], [0x74e, 2592, 1760], [0x752, 106, 94], [0x756, 1, 2], [0x758, 6272, 3136], [0xdba, 2360, 1600], [0xdca, 2232, 1472], [0xdcc, 2360, 1600]] },
++  { path: [], values: [[0x10a, 4592, 3072], [0x10c, 2584, 1744], [0x112, 4736, 3136], [0x114, 2584, 1744], [0x116, 4592, 3072], [0x118, 2584, 1744], [0x12c, 4592, 3072], [0x12e, 2584, 1744], [0x130, 230, 154], [0x132, 129, 87]] },
++  { path: [0x4], values: [[0x2, 62, 128], [0x4, 138, 120], [0x6, 32, 20], [0xe, 32, 20], [0x12, 32, 20]] },
++  { path: [0xc8], values: [[0x10, 24, 12], [0x18, 800, 0], [0x1a, 4736, 3126], [0x1c, 796, 162], [0x1e, 2592, 1760], [0x20, 821, 349], [0x22, 104, 92], [0x26, 1, 2]] },
++  { path: [0xd8], values: [[0x0, 4736, 3136], [0x2, 2698, 1854], [0x4, 4736, 3126], [0x6, 2592, 1760], [0xe, 22, 10], [0x10, 54, 24], [0x1e, 22, 10], [0x20, 54, 24], [0x46, 4736, 3136]] },
++  { path: [0xc4, 0x0], values: [[0x6, 2232, 1472], [0xc, 2360, 1600], [0xe, 2360, 1600]] },
++  { path: [0xc4, 0x4], values: [[0x4, 2316, 1548], [0x6, 2706, 1874], [0xc, 2304, 1536], [0xe, 2592, 1760], [0x18, 2422, 1638], [0x1a, 2422, 1638], [0x28, 2368, 1608], [0x2a, 2368, 1608], [0x30, 50, 26], [0x32, 50, 26]] },
++  { path: [0xc4, 0x8], values: [[0x0, 2400, 1632], [0x2, 2584, 1744], [0x4, 48, 24], [0x6, 106, 94]] },
++  { path: [0xf0, 0x0], values: [[0x6, 2232, 1472], [0xc, 2360, 1600], [0xe, 2360, 1600]] },
++  { path: [0xf0, 0xc0], values: [[0x2, 106, 94], [0x4, 4732, 3122], [0x6, 2592, 1760]] },
++  { path: [0xec], values: [[0x2, 4736, 3136], [0x14, 54, 24], [0x1a, 22, 10], [0x1c, 22, 10], [0x20, 106, 94], [0x24, 1600, 1744]] },
++  { path: [0xf4], values: [[0x2, 2400, 1632], [0x4, 2698, 1854], [0x10, 3600, 2448], [0x1c, 48, 24], [0x1e, 106, 94], [0x20, 2304, 1536], [0x22, 2592, 1760], [0x28, 4800, 3264]] },
++  { path: [0xf8], values: [[0x2, 2400, 1632], [0x4, 2698, 1854], [0x10, 3600, 2448], [0x1c, 48, 24], [0x1e, 106, 94], [0x20, 2304, 1536], [0x22, 2592, 1760], [0x28, 4800, 3264]] },
++  { path: [0xfc], values: [[0x2, 2400, 1632], [0x4, 2698, 1854], [0x10, 3600, 2448], [0x1c, 48, 24], [0x1e, 106, 94], [0x20, 2304, 1536], [0x22, 2592, 1760], [0x28, 4800, 3264]] },
++  { path: [0x100], values: [[0x2, 2400, 1632], [0x4, 2698, 1854], [0x10, 3600, 2448], [0x1c, 48, 24], [0x1e, 106, 94], [0x20, 2304, 1536], [0x22, 2592, 1760], [0x28, 4800, 3264]] },
++];
++
++const NONE = 0xff00;
++const TABLES = 0xff01;
++/** The list as the stub reads it: per group two pointer offsets (NONE: not followed; first TABLES: the setting object), the count, the values. */
++function mapTable(): Uint8Array {
++  const out: number[] = [];
++  for (const { path, values } of MAP12_GROUPS) {
++    out.push(path === 'tables' ? TABLES : path[0] ?? NONE, path === 'tables' ? NONE : path[1] ?? NONE, values.length);
++    for (const value of values) out.push(...value);
++  }
++  out.push(NONE, NONE, 0);
++  return u16le(out);
++}
++
++const lo = (v: number): number => v & 0xffff;
++const hi = (v: number): number => v >>> 16;
++/** `reg` = the latch, and the flags: NE in 3K. */
++const LATCH = (reg: string): string => `movw ${reg}, #${lo(MOVIE4K_LATCH)}; movt ${reg}, #${hi(MOVIE4K_LATCH)}; ldrb ${reg}, [${reg}]; tst ${reg}, #${LATCH_3K_BIT}`;
++
++/** The word at `address` (which must be `expected`) goes to a stub made of `source`. */
++function hook(patch: Patch, address: number, expected: number, source: string, reason: string): void {
++  expectWord(patch, address, expected);
++  patch.setWord(address, branchWord(address, patch.append((at) => assembleWords(source, at), 16)), reason);
++}
++/** The jump table entry at `address` (to `expected`) goes to a stub made of `source`. */
++function entry(patch: Patch, address: number, expected: number, source: string, reason: string): void {
++  patchWord(patch, address, expected, patch.append((at) => assembleWords(source, at), 16), reason);
++}
++/** A getter's `moveq r0, #` for size 3 (r3 free; the instruction after it and the return stay for the other sizes). */
++function chooseEq(patch: Patch, address: number, expected: number, official: number, threeK: number, what: string): void {
++  hook(patch, address, expected, `bne #${address + 4}; ${LATCH('r3')}; movne r0, #${threeK}; moveq r0, #${official}; bx lr`, `3K movies: ${what} of size 3 by the resolution`);
++}
++/** The same where it is `mov r0, #; movt r0, #; movne r0, #other; bx lr`. */
++function chooseWide(patch: Patch, address: number, expected: number, next: number, official: number, threeK: number, what: string): void {
++  expectWord(patch, address + 4, next);
++  expectWord(patch, address + 12, 0xe12fff1e); // bx lr
++  hook(patch, address, expected, `bne #${address + 8}; ${LATCH('r3')}; movwne r0, #${lo(threeK)}; movtne r0, #${hi(threeK)}; movweq r0, #${lo(official)}; movteq r0, #${hi(official)}; bx lr`,
++    `3K movies: ${what} of size 3 by the resolution`);
++}
++
++/** `uhd`: 4K is in the build as well; `phaseAf`: the movie AF is too (then `movie4kaf.ts` sizes the phase buffers). */
++export function installMovie3k(patch: Patch, options: { uhd?: boolean; phaseAf?: boolean } = {}): { resSet: number } {
++  const menu = installMovie4k(patch, { phaseAf: !!options.uhd && !!options.phaseAf, resolutions: options.uhd ? ['3K', '4K'] : ['3K'] });
++
++  // --- Image map 0x12, where a live view is started: r0 is the live view process. Nothing is written unless the values must change.
++  const table = patch.append(mapTable(), 16);
++  expectWord(patch, LV_START, 0xe1a0c00d);
++  expectWord(patch, LV_START_CALL, branchWord(LV_START_CALL, LV_START, 14, true));
++  expectWord(patch, MAP_SETTING_VTABLE + 8, MAP_SETTING_INIT);
++  const maps = patch.append((at) => assembleWords(
++    `push {r0, r1, r2, r3, r4, r5, r6, r7, r8, lr}
++     ldr r4, [r0, #${LVP_MAP_SETTING}]
++     cmp r4, #0; beq out
++     ldr r3, [r4]; movw r2, #${lo(MAP_SETTING_VTABLE)}; movt r2, #${hi(MAP_SETTING_VTABLE)}
++     cmp r3, r2; bne out
++     ldr r6, [r4, #${MAP12_OBJECT}]
++     cmp r6, #0; beq out
++     movw r3, #${lo(MOVIE_BYTE)}; movt r3, #${hi(MOVIE_BYTE)}; ldrb r3, [r3]
++     tst r3, #${MOVIE_3K_BIT}; movne r5, #4; moveq r5, #2
++     add r3, r4, #0x700; ldrh r3, [r3, #${MAP12_TILE_W - 0x700}]
++     cmp r3, #${MAP12_TILE_W_3K}; moveq r3, #4; movne r3, #2
++     cmp r3, r5; beq out
++     movw r7, #${lo(table)}; movt r7, #${hi(table)}
++     group: ldrh r0, [r7]; ldrh r1, [r7, #2]; ldrh r2, [r7, #4]; add r7, r7, #6
++     cmp r2, #0; beq out
++     mov r8, r6
++     cmp r0, #${NONE}; movhi r8, r4; ldrlo r8, [r6, r0]
++     cmp r1, #${NONE}; ldrlo r8, [r8, r1]
++     item: ldrh r0, [r7]; add r1, r7, r5; ldrh r1, [r1]
++     add r0, r8, r0; strh r1, [r0]
++     add r7, r7, #6; subs r2, r2, #1; bne item
++     b group
++     out: pop {r0, r1, r2, r3, r4, r5, r6, r7, r8, lr}
++     b #${LV_START}`, at), 16);
++  patch.setWord(LV_START_CALL, branchWord(LV_START_CALL, maps, 14, true), '3K movies: image map 0x12 is made 3K or 4K where a live view is started');
++
++  // --- The live view's phase buffers: 16 instead of 10 x (`movie4kaf.ts` does it with 4K and the movie AF).
++  if (!options.uhd || !options.phaseAf) patchWord(patch, PHASE_BUF_SZ, 0xe3a0600a, 0xe3a06010, '3K movies: the live view\'s phase buffers 16 x (officially 10 x)');
++
++  // --- The sensor driver's mode 5 (not implemented officially): the 10-bit base of mode 6, two registers of its own, read-out mode 5.
++  patchWord(patch, IMX_JT1_5, IMX_JT1_5_ORIG, IMX_M6_BASE, '3K movies: IMX571 mode 5 on the 10-bit register base');
++  hook(patch, IMX_M0A_FLUSH, 0xe5943000,
++    `ldr r3, [fp, #-0x30]; cmp r3, #5; bne done
++     mov r2, #0x96; strh r2, [r4, #0xc8]
++     mov r2, #0; strh r2, [r4, #0xca]
++     mov r2, #0xec; strh r2, [r4, #0xd8]
++     mov r2, #1; strh r2, [r4, #0xda]
++     done: ldr r3, [r4]
++     b #${IMX_M0A_FLUSH + 4}`, '3K movies: IMX571 mode 5: 0x005a/5b = 0x0096, 0x0062/63 = 0x01ec');
++  entry(patch, IMX_JT2_5, IMX_JT2_5_ORIG, `mov r3, #5; b #${IMX_REG0001_SET}`, '3K movies: IMX571 mode 5: register 0x0001 = 5 (2x2)');
++  entry(patch, SYNC_SIG_JT5, SYNC_SIG_ORIG, `mov r0, #0x1f; b #${SYNC_SIG_RET}`, '3K movies: the sync signal of mode 5 is the camera\'s 0x1f');
++
++  // --- UpdateCisMode's 4K branch (r3 is read after the first word, r2 after the second).
++  hook(patch, CIS_MODE5, 0xe3a02006, `${LATCH('r2')}; movne r2, #5; moveq r2, #6; b #${CIS_MODE5 + 4}`, '3K movies: sensor mode 5 in 3K, 6 in 4K');
++  expectWord(patch, CIS_WINMODE, 0xe3a03001); // mov r3, #1
++  expectWord(patch, CIS_WINMODE + 4, 0xe5c4301b); // strb r3, [r4, #0x1b]: the vertical window stays
++  expectWord(patch, CIS_WINMODE + 12, 0xe312000f); // tst r2, #0xf
++  expectWord(patch, CIS_WINMODE + 16, 0xe5c43024); // strb r3, [r4, #0x24]
++  hook(patch, CIS_WINMODE + 8, 0xe5c43020, `${LATCH('r3')}; movne r3, #0; moveq r3, #1; strb r3, [r4, #0x20]; b #${CIS_WINMODE + 12}`, '3K movies: no horizontal crops in 3K');
++  expectWord(patch, CIS_MASK12, 0xe3032ff0); // the 10-bit mask stays
++
++  // --- Map 0x12's pixel pitch and its vertical skip: 2 in 3K, 1 in 4K.
++  for (const [at, orig, ret, what] of [[PITCH_H_JT12, PITCH_H_ORIG, PITCH_H_RET, 'horizontal pitch'], [PITCH_V_JT12, PITCH_V_ORIG, PITCH_V_RET, 'vertical pitch']] as const) {
++    expectWord(patch, orig, 0xe3a04001); // mov r4, #1
++    entry(patch, at, orig, `${LATCH('r4')}; movne r4, #2; moveq r4, #1; b #${ret}`, `3K movies: map 0x12's ${what} is 2 in 3K`);
++  }
++  expectWord(patch, VSKIP_ORIG, 0xe3a00001); // mov r0, #1
++  entry(patch, VSKIP_JT_0B, VSKIP_ORIG, `${LATCH('r0')}; movne r0, #2; moveq r0, #1; b #${VSKIP_RET}`, '3K movies: vertical skip 2 in 3K');
++
++  // --- The size recorded (the byte at + 9 is 1 for the high resolution).
++  for (const [at, threeK, what] of [[SIZE_W, 3072, 'width'], [SIZE_H, 1728, 'height']] as const) {
++    hook(patch, at, 0xe5d03009, `ldrb r3, [r0, #9]; cmp r3, #1; bne back; ${LATCH('r3')}; movne r0, #${threeK}; bxne lr
++       mov r3, #1; back: b #${at + 4}`, `3K movies: the size recorded, ${what}`);
++  }
++  chooseEq(patch, SLOT3_W1, 0x03a00c0f, 3840, 3072, 'width');
++  chooseEq(patch, SLOT3_W2, 0x03a00c0f, 3840, 3072, 'width');
++  chooseEq(patch, SLOT3_H_169, 0x03a00e87, 2160, 1728, 'height');
++  chooseEq(patch, SLOT3_H_DEF, 0x03a00d22, 2176, 1728, 'height in memory');
++  chooseWide(patch, SLOT3_YUV_SZ, 0xe3a00901, 0xe34000bf, 0xbf4000, 0x798000, 'bytes of a picture');
++  chooseEq(patch, CODEC_W, 0x03a00c0f, 3840, 3072, 'codec width');
++  chooseWide(patch, CODEC_Y_SZ, 0xe3a00902, 0xe340007f, 0x7f8000, 0x510000, 'bytes of Y');
++  chooseEq(patch, CODEC_UV_SZ, 0x03a009ff, 0x3fc000, 0x288000, 'bytes of UV');
++  // The encoder's parameters: width, bytes of Y and of UV (the official code goes on by storing r3 as the last).
++  expectWord(patch, CODEC_INIT + 0x04, 0xe3a02c0f);
++  expectWord(patch, CODEC_INIT + 0x08, 0xe50b2470);
++  expectWord(patch, CODEC_INIT + 0x0c, 0xe340307f);
++  expectWord(patch, CODEC_INIT + 0x10, 0xe50b346c);
++  expectWord(patch, CODEC_INIT + 0x14, 0xe3a039ff);
++  hook(patch, CODEC_INIT, 0xe3a03902,
++    `${LATCH('r3')}; mov r3, #0x8000; beq #${CODEC_INIT + 4}
++     mov r2, #3072; str r2, [fp, #-0x470]
++     mov r3, #0x510000; str r3, [fp, #-0x46c]
++     mov r3, #0x288000; b #${CODEC_INIT + 0x18}`, '3K movies: the encoder\'s width and plane sizes in 3K');
++  // The codec's size 0x0d: its own 3840x2160 and room for 32400 macroblocks, or the official code for 192 x 108 macroblocks and 20736.
++  entry(patch, VPU_JT_0D, VPU_JT_0D_ORIG, `${LATCH('r3')}; bne #${VPU_JT_0D_3K}; b #${VPU_JT_0D_ORIG}`, '3K movies: the codec\'s macroblocks in 3K');
++  hook(patch, VPU_MB_ALLOC, 0xe3073e90, `${LATCH('r3')}; movwne r3, #0x5100; movweq r3, #0x7e90; b #${VPU_MB_ALLOC + 4}`, '3K movies: the codec\'s macroblock count in 3K');
++  // The target bitrate at 30p in kbps (24p: 4 / 5 of it): 75000 in 4K, 40000 in 3K.
++  expectWord(patch, BITRATE_MOVW + 4, 0xe3081889); // movw r1, #0x8889
++  expectWord(patch, BITRATE_MOVT, 0xe3403001);
++  hook(patch, BITRATE_MOVW, 0xe30234f8, `${LATCH('r3')}; movw r3, #0x24f8; beq #${BITRATE_MOVW + 4}; movw r3, #40000; movw r1, #0x8889; b #${BITRATE_MOVT + 4}`, '3K movies: the bitrate in 3K');
++
++  // --- Playback: both sizes, and the latch's 3K bit is the clip's (r2, r3 free at these functions' entries; the flags go on as the official test's).
++  for (const at of [PB_H264_CHK1, PB_H264_CHK2]) {
++    expectWord(patch, at + 4, 0x03510e87); // cmpeq r1, #2160
++    hook(patch, at, 0xe3500c0f,
++      `movw r3, #${lo(MOVIE4K_LATCH)}; movt r3, #${hi(MOVIE4K_LATCH)}; ldrb r2, [r3]
++       cmp r0, #3072; cmpeq r1, #1728; orreq r2, r2, #${LATCH_3K_BIT}; beq keep
++       cmp r0, #3840; cmpeq r1, #2160; bne #${at + 8}
++       bic r2, r2, #${LATCH_3K_BIT}
++       keep: strb r2, [r3]
++       b #${at + 8}`, '3K movies: playback takes 3072x1728 and 3840x2160');
++  }
++  return menu;
++}
 diff --git a/core/src/fw/gr4v120/aspect/movie4k.ts b/core/src/fw/gr4v120/aspect/movie4k.ts
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/movie4k.ts
-@@ -0,0 +1,316 @@
+@@ -0,0 +1,375 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * 4K movies (GR IV firmware 1.20 and 1.21): the movie menu's Frame Rate line becomes
@@ -6795,8 +7088,11 @@ new file mode 100644
 + *    of the sbrk arena (`battery.ts`) where the live view is started (the call of 0x538B376C at
 + *    0x5365BA0C, in 0x5365B9A8, before any of the other three questions), and the switch answers
 + *    that byte: zero from start-up until the first live view.
-+ * After the resolution is changed the camera therefore takes it at the next start of the live
-+ * view (the shooting mode changed, or the camera switched on).
++ * After the resolution is changed the camera therefore takes it at the next start of the live view. That is as soon as the menu is
++ * left: the camera stops the live view for the menu and starts it again after it. Every screen says what it does with the live view when
++ * it opens (ApplyLiveViewProperty, 1.21 0x53185164, the byte + 0x12C of the screen: 0 start, 2 stop); the menu's three screens have 2,
++ * the shooting screen 0, and the start reaches 0x5365B9A8 (1.21: LiveViewControl's ChangeStateLiveView 0x536533D0, StartLiveView
++ * 0x53652A20). The shooting mode need not be changed.
 + *
 + * With the movie AF in the build as well (`phaseAf`), a live view started with 4K takes the latch 0x3F instead of 1 (bits 1 .. 5:
 + * the phase data, the restart rule, the position window, the repack, channel B alone; `movie4kaf.ts`), and in such a live view process
@@ -6820,12 +7116,22 @@ new file mode 100644
 +export const MOVIE_BYTE_OFFSET = 0x775;
 +export const MOVIE_SENSOR_SR_BIT = 1;
 +export const MOVIE_4K_BIT = 2;
++/** Bit 2 of the same byte: 3K (`movie3k.ts`), never together with 4K (the Resolution list sets one of them; should both be there, 3K counts). */
++export const MOVIE_3K_BIT = 4;
++export const MOVIE3K_TEXT_IDS = { hd3: 1052, hd3x30: 1053, hd3x24: 1054 } as const;
 +export const MOVIE4K_TEXT_IDS = { title: 1044, resolution: 1045, fhd: 1046, uhd: 1047, uhd30: 1048, uhd24: 1049 } as const;
 +export const FRAME_RATE_MENU_ID = 0x020001e0;
 +export const RESOLUTION_LIST_ID = 0x020001e1;
 +
 +/** The 4K latch in a live view started with 4K when the movie AF is in the build (`movie4kaf.ts`, movie4kaf.c). */
 +export const LATCH_4K_AF = 0x3f;
++/** The latch in a live view started with 3K: bit 0 as in 4K without phase data (the movie AF leaves the lens to the camera), bit 6 3K. */
++export const LATCH_3K_BIT = 0x40;
++export const LATCH_3K = LATCH_3K_BIT | 1;
++/** With 3K: the live view process's image map setting object, map 0x12's tile width in it (halfword) and 3K's value of that (`movie3k.ts`). */
++export const LVP_MAP_SETTING = 0x3a4;
++export const MAP12_TILE_W = 0x734;
++export const MAP12_TILE_W_3K = 1536;
 +/** The live view's process types' rows (8 bytes each, copied to the recipe at + 0xBBC by 0x53667A3C); 0x536680EC (the recipe's set-up by
 + * process type) calls it here, the type in r1. */
 +const SET_RECIPE_MANAGE = byRelease({ '1.20': 0x53667a3c, '1.21': 0x5366837c });
@@ -6888,7 +7194,14 @@ new file mode 100644
 + * addition that copies the submenu or the list table (it adds records the same way), and after the
 + * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
 + */
-+export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): { resSet: number } {
++export function installMovie4k(patch: Patch, options: { phaseAf?: boolean; resolutions?: readonly ('3K' | '4K')[] } = {}): { resSet: number } {
++  // The rows of the Resolution list after FHD. With 3K in the build (`movie3k.ts`) there are two bits, and what reads them has a second form.
++  const T3 = MOVIE3K_TEXT_IDS;
++  const rows = (options.resolutions ?? ['4K']).map((r) => r === '3K' ? { bit: MOVIE_3K_BIT, text: T3.hd3 as number } : { bit: MOVIE_4K_BIT, text: MOVIE4K_TEXT_IDS.uhd as number });
++  const three = rows.some((r) => r.bit === MOVIE_3K_BIT);
++  const HIGH_BITS = rows.reduce((bits, r) => bits | r.bit, 0);
++  // 3K counts when both bits are there: it is looked at last.
++  const last3k = rows.map((r, k) => ({ ...r, row: k + 1 })).sort((a, b) => a.bit - b.bit);
 +  if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
 +  // --- The switch and its four callers.
 +  expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -6927,13 +7240,21 @@ new file mode 100644
 +  // --- Texts.
 +  const T = MOVIE4K_TEXT_IDS;
 +  const same = (text: string): string[] => new Array<string>(LANGUAGES).fill(text);
-+  widenTextRows(patch, T.uhd24);
++  widenTextRows(patch, three ? T3.hd3x24 : T.uhd24);
 +  installTexts(patch, [{ id: T.title, names: movie4kTitles(patch) }, { id: T.resolution, names: RESOLUTION_NAMES }, { id: T.fhd, names: same('FHD') }, { id: T.uhd, names: same('4K') },
-+    { id: T.uhd30, names: same('4K 30p') }, { id: T.uhd24, names: same('4K 24p') }]);
++    { id: T.uhd30, names: same('4K 30p') }, { id: T.uhd24, names: same('4K 24p') },
++    ...(three ? [{ id: T3.hd3, names: same('3K') }, { id: T3.hd3x30, names: same('3K 30p') }, { id: T3.hd3x24, names: same('3K 24p') }] : [])]);
 +
 +  // --- The switch: 4K chosen, as it was when this live view was started (the call there has only r0 for the function).
-+  const latch = patch.append((at) => assembleWords(
-+    `${BYTE}; ldrb r3, [r3]
++  // With 3K: which of the two it is goes by image map 0x12 as `movie3k.ts` has just left it (r4 is the live view process here).
++  const latch = patch.append((at) => assembleWords(three
++    ? `${BYTE}; ldrb r3, [r3]
++     ands r3, r3, #${HIGH_BITS}; beq store
++     ldr ip, [r4, #${LVP_MAP_SETTING}]; add ip, ip, #0x700; ldrh ip, [ip, #${MAP12_TILE_W - 0x700}]
++     cmp ip, #${MAP12_TILE_W_3K}; moveq r3, #${LATCH_3K}; movne r3, #${options.phaseAf ? LATCH_4K_AF : 1}
++     store: movw ip, #${lo(MOVIE4K_LATCH)}; movt ip, #${hi(MOVIE4K_LATCH)}; strb r3, [ip]
++     b #${MOVIE_SIZE}`
++    : `${BYTE}; ldrb r3, [r3]
 +     ands r3, r3, #${MOVIE_4K_BIT}; movne r3, #${options.phaseAf ? LATCH_4K_AF : 1}
 +     movw ip, #${lo(MOVIE4K_LATCH)}; movt ip, #${hi(MOVIE4K_LATCH)}; strb r3, [ip]
 +     b #${MOVIE_SIZE}`, at), 16);
@@ -6949,18 +7270,34 @@ new file mode 100644
 +  // is left without OK (+0x3c), both by calling 0x531D4D08 directly, and neither must lose the Resolution.
 +  const rate = patch.append((at) => assembleWords(
 +    `cmp r1, #0; bne #${FR_SET}
-+     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_4K_BIT}; strb ip, [r3]
++     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${HIGH_BITS}; strb ip, [r3]
 +     b #${FR_SET}`, at), 16);
 +
 +  // --- The Resolution list: FHD, 4K (this = r0; draw: item = r1, row = r2; set, current: row = r1).
-+  const count = patch.append((at) => assembleWords('mov r0, #2; bx lr', at), 16);
-+  const draw = patch.append((at) => assembleWords(
-+    `cmp r2, #1; bxhi lr
++  const count = patch.append((at) => assembleWords(`mov r0, #${1 + rows.length}; bx lr`, at), 16);
++  const draw = patch.append((at) => assembleWords(three
++    ? `cmp r2, #${rows.length}; bxhi lr
++     mov r0, r1
++     movw r1, #${T.fhd}
++     ${last3k.map((r) => `cmp r2, #${r.row}; movweq r1, #${r.text}`).join('; ')}
++     b #${LIST_TEXT_ROW}`
++    : `cmp r2, #1; bxhi lr
 +     mov r0, r1
 +     movweq r1, #${T.uhd}; movwne r1, #${T.fhd}
 +     b #${LIST_TEXT_ROW}`, at), 16);
-+  const set = patch.append((at) => assembleWords(
-+    `cmp r1, #1; bxhi lr
++  const set = patch.append((at) => assembleWords(three
++    ? `cmp r1, #${rows.length}; bxhi lr
++     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_3K_BIT | MOVIE_4K_BIT}
++     ${last3k.map((r) => `cmp r1, #${r.row}; orreq ip, ip, #${r.bit}`).join('; ')}
++     strb ip, [r3]
++     cmp r1, #0; bxeq lr
++     ${RATE}; cmp r2, #0; bxne lr
++     push {r4, lr}
++     bl #${APP}; bl #${GET_SETTINGS}
++     mov r1, #1
++     pop {r4, lr}
++     b #${FRAME_RATE_SET}`
++    : `cmp r1, #1; bxhi lr
 +     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_4K_BIT}; orreq ip, ip, #${MOVIE_4K_BIT}; strb ip, [r3]
 +     bxne lr
 +     ${RATE}; cmp r2, #0; bxne lr
@@ -6970,8 +7307,13 @@ new file mode 100644
 +     pop {r4, lr}
 +     b #${FRAME_RATE_SET}`, at), 16);
 +  // current: 4K only with the setting and a frame rate that has it (as the line and the submenu show it).
-+  const current = patch.append((at) => assembleWords(
-+    `${BYTE}; ldrb r3, [r3]; ${RATE}
++  const current = patch.append((at) => assembleWords(three
++    ? `${BYTE}; ldrb r3, [r3]; ${RATE}
++     mov ip, #0
++     cmp r2, #0; beq row
++     ${last3k.map((r) => `tst r3, #${r.bit}; movne ip, #${r.row}`).join('; ')}
++     row: cmp ip, r1; moveq r0, #1; movne r0, #0; bx lr`
++    : `${BYTE}; ldrb r3, [r3]; ${RATE}
 +     tst r3, #${MOVIE_4K_BIT}; cmpne r2, #0
 +     movne r3, #1; moveq r3, #0
 +     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`, at), 16);
@@ -7000,8 +7342,14 @@ new file mode 100644
 +     mov r1, r0; mov r0, r4
 +     pop {r4, r5, r6, lr}
 +     b #${SUBMENU_LINE_TEXT}`, at), 16);
-+  const lineResolution = patch.append((at) => assembleWords(
-+    `mov r0, r1
++  const lineResolution = patch.append((at) => assembleWords(three
++    ? `mov r0, r1
++     ${BYTE}; ldrb r3, [r3]; ${RATE}
++     movw r1, #${T.fhd}
++     cmp r2, #0; beq have
++     ${last3k.map((r) => `tst r3, #${r.bit}; movwne r1, #${r.text}`).join('; ')}
++     have: b #${SUBMENU_LINE_TEXT}`
++    : `mov r0, r1
 +     ${BYTE}; ldrb r3, [r3]; ${RATE}
 +     tst r3, #${MOVIE_4K_BIT}; cmpne r2, #0
 +     movwne r1, #${T.uhd}; movweq r1, #${T.fhd}
@@ -7031,7 +7379,11 @@ new file mode 100644
 +    `push {r4, r5, r6, lr}
 +     mov r4, r1
 +     ${BYTE}; ldrb r3, [r3]; ${RATE}
-+     tst r3, #${MOVIE_4K_BIT}; beq plain
++     ${three ? `tst r3, #${MOVIE_3K_BIT}; beq not3k
++     cmp r2, #1; movweq r1, #${T3.hd3x30}; beq have
++     cmp r2, #2; movweq r1, #${T3.hd3x24}; beq have
++     b plain
++     not3k: ` : ''}tst r3, #${HIGH_BITS & MOVIE_4K_BIT}; beq plain
 +     cmp r2, #1; movweq r1, #${T.uhd30}; beq have
 +     cmp r2, #2; movweq r1, #${T.uhd24}; beq have
 +     plain: mov r5, r2
@@ -7048,7 +7400,7 @@ new file mode 100644
 +    patch.setWord(at.id, FRAME_RATE_MENU_ID, '4K movies: Frame Rate / Resolution opens the submenu');
 +  }
 +  if (options.phaseAf) installMovie4kPhase(patch);
-+  // The iOS Style theme's movie grid sets the resolution as this list does (row 0 FHD, 1 4K; r0 unused)
++  // The iOS Style theme's movie grid sets the resolution as this list does (row 0 FHD, then `rows`; r0 unused)
 +  return { resSet: set };
 +}
 +
@@ -7959,7 +8311,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
  /** Second feature byte: bit 5, the learned Auto for Shadow Correction (`shadowml.ts`). */
  const FEATURE2_SHADOW_LEARN = 32;
  /** Second feature byte: bit 7, a third feature byte follows (after the bytes of bits 1 and 2). */
-@@ -95,10 +104,52 @@
+@@ -95,10 +104,54 @@
  const FEATURE3_BATTERY = 4;
  /** Third feature byte: bit 3, custom grid lines (`grid.ts`); two bytes follow, the 3x3 and the 4x4 style's lines. */
  const FEATURE3_CUSTOM_GRID = 8;
@@ -8010,10 +8362,12 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +const FEATURE5_MORE = 128;
 +/** Sixth feature byte: bit 0, the iOS Style live view on the Modern theme (`uiskin/apple-live.ts`; only with the Modern theme). */
 +const FEATURE6_IOS_STYLE = 1;
++/** Sixth feature byte: bit 1, zero-crop 3K movies (`movie3k.ts`). */
++const FEATURE6_MOVIE_3K = 2;
  
  /**
   * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
-@@ -113,7 +164,8 @@
+@@ -113,7 +166,8 @@
      bytes.push(r.length, ...r, n.length, ...n);
    }
    const slots = features.extraSlots?.length ?? 0;
@@ -8023,7 +8377,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    const pictures = features.shutdown?.pictures.length ?? 0;
    const layout = features.lookLayout;
    if (revision >= 3) bytes.push((features.adjSoftFocus ? FEATURE_ADJ_SOFT_FOCUS : 0) | (features.dateStamp ? FEATURE_DATE_STAMP : 0) | (features.monoUnlock ? FEATURE_MONO_UNLOCK : 0) | (slots > 0 ? FEATURE_EXTRA_SLOTS : 0) | (pictures > 0 ? FEATURE_SHUTDOWN : 0) | (features.guard ? FEATURE_GUARD : 0) | (layout ? FEATURE_LOOK_LAYOUT : 0) | (features.directFlash ? FEATURE_DIRECT_FLASH : 0));
-@@ -131,20 +183,30 @@
+@@ -131,20 +185,30 @@
    if (tone !== 'dark' && tone !== 'light') fail('internal', 'unknown shade tone');
    if (tone !== 'dark' && !features.ratioShade) fail('internal', 'a shade tone needs the live-view shade');
    if (features.ratioShade && specs.length === 0) fail('internal', 'the live-view shade needs an added ratio');
@@ -8037,7 +8391,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +  if (features.wbPerLook && totalSlots === 0) fail('internal', 'white balance per look needs added slots');
 +  if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
 +  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
-+  const f6 = features.iosStyle ? FEATURE6_IOS_STYLE : 0;
++  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0);
 +  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
 +  const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
 +  if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
@@ -8060,7 +8414,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    }
    while (bytes.length % 4) bytes.push(0);
    return Uint8Array.from(bytes);
-@@ -235,8 +297,11 @@
+@@ -235,8 +299,11 @@
      if (f & FEATURE_DIRECT_FLASH) features.directFlash = true;
      if (p < rec.length) {
        const f2 = rec[p++];
@@ -8073,7 +8427,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
        if (f2 & FEATURE2_ADJ_SLOTS) {
          if (p >= rec.length) return null;
          const n = rec[p++];
-@@ -253,7 +318,11 @@
+@@ -253,7 +320,11 @@
        if (f2 & FEATURE2_MORE) {
          if (p >= rec.length) return null;
          const f3 = rec[p++];
@@ -8086,7 +8440,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
          if (f3 & FEATURE3_RATIO_SHADE) {
            if (count === 0) return null;
            features.ratioShade = true;
-@@ -269,16 +338,51 @@
+@@ -269,16 +340,52 @@
          const f4 = p < rec.length ? rec[p] : 0;
          if (f4 !== 0) {
            p++;
@@ -8126,9 +8480,10 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +            if (f5 & FEATURE5_MORE) {
 +              if (p >= rec.length) return null;
 +              const f6 = rec[p++];
-+              if (f6 === 0 || (f6 & ~FEATURE6_IOS_STYLE) !== 0) return null;
++              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K)) !== 0) return null;
 +              if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
 +              if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
++              if (f6 & FEATURE6_MOVIE_3K) features.movie3k = true;
 +            }
 +            if (f5 & FEATURE5_WB_PER_LOOK) {
 +              if (totalSlots === 0) return null;
@@ -8140,7 +8495,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
      }
      if (extraSlots + (features.hlgPhoto ? 1 : 0) > MAX_EXTRA_SLOTS) return null;
 -    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.shadowLearn && !features.hlgPhoto) return null;
-+    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
++    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movie3k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
    }
    for (; p < rec.length; p++) if (rec[p] !== 0) return null;
    return { specs: out, features, extraSlots, shutdownPictures };
@@ -16951,7 +17306,7 @@ diff --git a/core/src/fw/gr4v120/patch.ts b/core/src/fw/gr4v120/patch.ts
    // Additions that append code or icons need the grown layout. The monochrome looks change 13
    // words in place: on their own (or with only same-length edits) the file keeps the official layout.
 -  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.shadowLearn;
-+  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
++  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
    const inPlaceMono = !grows && !!features.monoUnlock;
    const inPlaceLooks = !grows && !!features.lookLayout;
    const { fw, DEC, img, ranges } = await editPayload(officialRaw, edits, clarity, inPlaceMono, inPlaceLooks ? features.lookLayout : undefined);

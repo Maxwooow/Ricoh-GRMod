@@ -29,6 +29,7 @@ export function featureRows(s: FirmwareSummary, family?: string): { label: strin
     { label: t('navFlashTtl'), on: !!s.flashTtl },
     // Video Recording Enhancements: the three together; a firmware of an earlier version may hold some of them, which are then named
     { label: t('navVideoPlus'), on: videoParts.length > 0, detail: videoParts.length > 0 && videoParts.length < 3 ? videoParts.join(' + ') : undefined },
+    { label: t('navMovie3k'), on: !!s.movie3k },
     { label: t('navAwb'), on: !!s.awbLearn },
     { label: t('navMovieExp'), on: !!s.movieExposure },
     { label: t('navLamp'), on: !!s.constantLight },

@@ -35,7 +35,14 @@ and for Movie SR on, whatever the margin; C no movie live view has the margin, a
 (Off, Sensor Shift), both leave Movie SR off, Movie SR on shows as Sensor Shift in the list and in the icons; A the places of the
 4K phase data (movie4kaf.ts, checked by tools/movie4kaf/check.py) differ as well; F a live view started with 4K takes the latch 0x3F.
 
-    python3 check.py 1.20|1.21 BUILT-WITHOUT-RTOS BUILT-WITH-RTOS [shift] [af]
+With 3K in the second build (`3k`; movie3k.ts, whose own places are checked by tools/movie3k/check.py) the Resolution list is FHD / 3K / 4K, or
+FHD / 3K with `no4k`: F goes through the start of the live view from StartLiveView's call on, so that image map 0x12 is made the one or the other
+first, and the latch is 0x41 for 3K; G knows both bits. On 1.21 also:
+
+  I. what makes a changed setting count: the menu's screens stop the live view when they open and the shooting screen starts it (the camera's
+     ApplyLiveViewProperty on the state its own constructors give each), and the start reaches the call where the setting is taken.
+
+    python3 check.py 1.20|1.21 BUILT-WITHOUT-RTOS BUILT-WITH-RTOS [shift] [af] [3k] [no4k]
     (shift: Sensor Shift is in both builds; af: the movie AF is in both builds)
 """
 import itertools
@@ -48,6 +55,12 @@ from unicorn.arm_const import *
 release, without_path, with_path = sys.argv[1:4]
 with_shift = 'shift' in sys.argv[4:]
 with_af = 'af' in sys.argv[4:]
+with_3k = '3k' in sys.argv[4:]
+with_4k = 'no4k' not in sys.argv[4:]
+HIGH = (4 if with_3k else 0) | (2 if with_4k else 0)
+def choice(byte):
+    """The resolution a value of the settings' byte means (3K counts when both bits are there)."""
+    return '3K' if with_3k and byte & 4 else '4K' if with_4k and byte & 2 else 'FHD'
 if release not in ('1.20', '1.21'): sys.exit('release: 1.20 or 1.21')
 B = lambda a120, a121: a121 if release == '1.21' else a120
 BASE = 0x53000000
@@ -78,7 +91,7 @@ DM_STUBS = [(B(0x53891e48, 0x53892af0), 0x5e000800), (B(0x53891f18, 0x53892bc0),
 FR_SET, FR_SET_CLOSE, FR_SET_KEPT, FRAME_RATE_SET, FRAME_RATE_TEXT = B(0x531d4d08, 0x531d5310), B(0x531dc390, 0x531dc998), B(0x531d4d38, 0x531d5340), B(0x53332cb0, 0x53333500), B(0x5338f348, 0x5338fbf8)
 LINE_VALUE_TEXT, TOP_SET_TITLE, SUBMENU_LINE_TEXT = B(0x5359d740, 0x5359e068), B(0x5359d48c, 0x5359ddb4), B(0x535a64b4, 0x535a6ddc)
 MOVIE_MENU, FRAME_RATE_LINE_DRAW = B(0x53dc7bd0, 0x53dc9238), B(0x531b2a0c, 0x531b2df0)
-T = dict(title=1044, resolution=1045, fhd=1046, uhd=1047, uhd30=1048, uhd24=1049, sensor=1050, electronic=1051, off=2)
+T = dict(title=1044, resolution=1045, fhd=1046, uhd=1047, uhd30=1048, uhd24=1049, sensor=1050, electronic=1051, off=2, hd3=1052, hd3x30=1053, hd3x24=1054)
 ICON_OFF, ICON_ON, ICON_E = 467, 469, 740
 FR_MENU_ID, RES_LIST_ID, FR_LIST_ID = 0x020001e0, 0x020001e1, 0x020000a0
 STOP, SCR, STK = 0x5f000000, 0x5e000000, 0x5e800000
@@ -144,8 +157,15 @@ named = {SR_STATE_MOVIE, SR_PROPERTY, MARGIN_SETUP, MARGIN_UPDATE, LINE_ICON_CAL
 if sr_record < OFFICIAL_END: named |= {sr_record + o for o in (0x0c, 0x14, 0x24, 0x2c)}
 named |= {MOVIE_MENU + 0x8c + 12 * 8, MOVIE_MENU + 0x1bc + 12 * 4}
 # with the movie AF: the 4K phase data's places (movie4kaf.ts, and movie4k.ts's recipe row), the heap's start and the zero fill's end
-if with_af: named |= {B(0x53650080, 0x536509c0), B(0x53a868f0, 0x53a87eb8), B(0x53621f6c, 0x536228ac), B(0x53664f28, 0x53665868), B(0x5365d660, 0x5365dfa0),
+if with_af and with_4k: named |= {B(0x53650080, 0x536509c0), B(0x53a868f0, 0x53a87eb8), B(0x53621f6c, 0x536228ac), B(0x53664f28, 0x53665868), B(0x5365d660, 0x5365dfa0),
                       B(0x5365ea54, 0x5365f394), B(0x53668118, 0x53668a58), B(0x53ad3684, 0x53ad4c4c), 0x53000460}
+LV_START_CALL, LV_START = B(0x53652148, 0x53652a88), B(0x5365b9a8, 0x5365c2e8)
+if with_3k: named |= {LV_START_CALL, *B(
+    (0x5397aa70, 0x5397ae84, 0x5397b6c8, 0x539738c0, 0x5388373c, 0x53883758, 0x538a9f84, 0x538aa054, 0x53882ff4, 0x538b2db0, 0x538b2dd8, 0x538997e0, 0x53899820,
+     0x5389986c, 0x53899890, 0x538998e8, 0x53898f7c, 0x53898fbc, 0x53899000, 0x5389959c, 0x530fb404, 0x530f0794, 0x538b488c, 0x536e7c14, 0x536e7cb4),
+    (0x5397c038, 0x5397c44c, 0x5397cc90, 0x53974e88, 0x538843e4, 0x53884400, 0x538aac2c, 0x538aacfc, 0x53883c9c, 0x538b3a58, 0x538b3a80, 0x5389a488, 0x5389a4c8,
+     0x5389a514, 0x5389a538, 0x5389a590, 0x53899c24, 0x53899c64, 0x53899ca8, 0x5389a244, 0x530fb404, 0x530f0794, 0x538b5534, 0x536e85bc, 0x536e865c))}
+if with_3k and not (with_af and with_4k): named.add(B(0x53650080, 0x536509c0))
 # may differ: the menus' shared places (the controller factory, the two "current menu" functions, the end of the official
 # list records), which another addition's menu changes as well; Movie SR's record in the official table when the table is copied later
 shared = {B(0x531871bc, 0x531871bc), B(0x531d7860, 0x531d7e68), B(0x531e361c, 0x531e3c24), B(0x531d87a0, 0x531d8da8)} | {B(0x53dcd470, 0x53dceb08) + 62 * 0x4c + o for o in (0x0c, 0x14, 0x24, 0x2c)}
@@ -298,7 +318,18 @@ print(f'E. Movie SR: the list (' + ('Off / Sensor Shift; Movie SR on counts as S
 def start(e, byte, before):
     """The live view is started: the call of the size function there. Returns what the switch's byte holds afterwards."""
     e.w8(MOVIE_BYTE, byte); e.w8(LATCH_4K, before); e.w8(LATCH_4K - 1, 0x77); e.w8(LATCH_4K + 1, 0x88)
-    e.call(START_SIZE_CALL, [0x1234], stops=[MOVIE_SIZE, START_SIZE_CALL + 4])
+    lvp = 0
+    if with_3k:                                                # the live view process, its map setting object, map 0x12's object and what it points to
+        lvp, setting, obj = SCR + 0x50000, SCR + 0x60000, SCR + 0x70000
+        if not e.r32(lvp + 0x3a4):
+            e.w32(lvp + 0x3a4, setting); e.w32(setting, B(0x540062c8, 0x54007aa8)); e.w32(setting + 0x4c, obj); e.mu.mem_write(setting + 0x734, struct.pack('<H', 2304))
+            for o in range(0, 0x190, 4):
+                e.w32(obj + o, obj + 0x1000 + o * 0x400)
+                for q in range(0, 0x200, 4): e.w32(obj + 0x1000 + o * 0x400 + q, SCR + 0x100000)
+        e.call(LV_START_CALL, [lvp, 1, 2, 3], stops=[LV_START, LV_START_CALL + 4])
+        assert e.stopped == LV_START and e.mu.reg_read(UC_ARM_REG_LR) == LV_START_CALL + 4 and e.kept(range(12)), 'the start of the live view'
+        assert struct.unpack('<H', e.mu.mem_read(setting + 0x734, 2))[0] == (1536 if byte & 4 else 2304)
+    e.call(START_SIZE_CALL, [0x1234], regs={4: lvp} if with_3k else None, stops=[MOVIE_SIZE, START_SIZE_CALL + 4])
     assert e.stopped == MOVIE_SIZE and e.r(0) == 0x1234 and e.mu.reg_read(UC_ARM_REG_LR) == START_SIZE_CALL + 4 and e.kept((0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11)), (byte, before)
     assert e.r8(MOVIE_BYTE) == byte and e.r8(LATCH_4K - 1) == 0x77 and e.r8(LATCH_4K + 1) == 0x88
     return e.r8(LATCH_4K)
@@ -318,15 +349,16 @@ def drive(e, fps):
 n = 0
 UHD_LATCH = 0x3f if with_af else 1                 # the latch of a live view started with 4K (movie4k.ts: LATCH_4K_AF with the movie AF)
 assert target(plain, START_SIZE_CALL) == MOVIE_SIZE
-for fps, byte, before in itertools.product((0, 1, 2), (0, 1, 2, 3, 0xfd, 0xff), (0, 1)):
-    uhd = bool(byte & 2)
+for fps, byte, before in itertools.product((0, 1, 2), (0, 1, 2, 3, 0xfd, 0xff) + ((4, 0, 2, 5, 4, 6) if with_3k else ()), (0, 1)):
+    uhd = choice(byte) != 'FHD'
+    latch_of = {'FHD': 0, '3K': 0x41, '4K': UHD_LATCH}[choice(byte)]
     ep.w8(MOVIE_BYTE, byte); ep.w8(LATCH_4K, before)
     assert drive(ep, fps) == ((4, 3, 2)[fps], 2, 0)
-    assert start(ew, byte, before) == (UHD_LATCH if uhd else 0), (byte, before)
-    for later in (byte, byte ^ 2, 0, 0xff):                    # the setting changed while the live view runs: the answers stay those of its start
+    assert start(ew, byte, before) == latch_of, (byte, before)
+    for later in (byte, byte ^ 2, byte ^ 4, 0, 0xff):                    # the setting changed while the live view runs: the answers stay those of its start
         ew.w8(MOVIE_BYTE, later)
         assert drive(ew, fps) == ((4, 6 if uhd else 3, 5 if uhd else 2)[fps], 1 if uhd and fps else 2, int(uhd)), (fps, byte, later, drive(ew, fps))
-        assert ew.r8(LATCH_4K) == (UHD_LATCH if uhd else 0) and ew.r8(MOVIE_BYTE) == later
+        assert ew.r8(LATCH_4K) == latch_of and ew.r8(MOVIE_BYTE) == later
         n += 1
 ew.w8(LATCH_4K, 0); ew.w8(MOVIE_BYTE, 0xff)                    # from start-up to the first live view: FHD
 assert drive(ew, 1) == (3, 2, 0)
@@ -340,10 +372,11 @@ rate = select + 57 * 0x4c
 assert u32(plain, select_plain + 57 * 0x4c + 0x24) == FR_SET and u32(img, rate + 0x24) >= OFFICIAL_END
 assert [u32(img, rate + o) for o in (0x34, 0x3c)] == [FR_SET_CLOSE, FR_SET_KEPT] and u32(img, rate) == 0x00010200
 assert target(img, FR_SET_CLOSE + 0x10) == FR_SET and target(img, FR_SET_KEPT + 4) == FR_SET and u32(img, FR_SET) == u32(plain, FR_SET) == 0xe1a0c00d
-for i, byte in itertools.product((0, 1, 2), (0, 1, 2, 3)):
+BYTES = range(8) if with_3k else range(4)
+for i, byte in itertools.product((0, 1, 2), BYTES):
     ew.w8(MOVIE_BYTE, byte)
     ew.call(u32(img, rate + 0x24), [SCR + 0x800, i], stops=[FR_SET])
-    assert ew.stopped == FR_SET and ew.r(0) == SCR + 0x800 and ew.r(1) == i and ew.mu.reg_read(UC_ARM_REG_LR) == STOP and ew.kept() and ew.r8(MOVIE_BYTE) == (byte & ~2 if i == 0 else byte), (i, byte)
+    assert ew.stopped == FR_SET and ew.r(0) == SCR + 0x800 and ew.r(1) == i and ew.mu.reg_read(UC_ARM_REG_LR) == STOP and ew.kept() and ew.r8(MOVIE_BYTE) == (byte & ~HIGH if i == 0 else byte), (i, byte)
     for how in (FR_SET_CLOSE, FR_SET_KEPT):                   # before OK: the bit is left alone
         ew.w8(MOVIE_BYTE, byte); ew.w8(SCR + 0x800 + 0x1a6, i)
         ew.call(how, [SCR + 0x800, i], stops=[FR_SET + 4])
@@ -358,12 +391,14 @@ for k in range(126, 200):
 assert res is not None, 'the Resolution list record'
 R = {k: u32(img, res + o) for k, o in (('count', 0x0c), ('draw', 0x14), ('set', 0x24), ('current', 0x2c))}
 assert all(u32(img, res + o) == 0 for o in (0x10, 0x18, 0x1c, 0x20, 0x28, 0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x48)), 'the Resolution list sets a row by OK only'
-assert ew.call(R['count'], [SCR]) == 2
+ROWS = ['FHD'] + (['3K'] if with_3k else []) + (['4K'] if with_4k else [])
+TEXT = {'FHD': T['fhd'], '3K': T['hd3'], '4K': T['uhd']}; BIT = {'FHD': 0, '3K': 4, '4K': 2}
+assert ew.call(R['count'], [SCR]) == len(ROWS)
 rows = []
 ew.stubs[LIST_TEXT_ROW] = lambda e: rows.append((e.r(0), e.r(1))) or None
-for i in range(4): ew.call(R['draw'], [SCR, SCR + 0x700, i])
-assert rows == [(SCR + 0x700, T['fhd']), (SCR + 0x700, T['uhd'])], rows
-for how, i, byte, fps in itertools.product(('set',), range(3), (0, 1, 2, 3), (0, 1, 2)):
+for i in range(5): ew.call(R['draw'], [SCR, SCR + 0x700, i])
+assert rows == [(SCR + 0x700, TEXT[r]) for r in ROWS], rows
+for how, i, byte, fps in itertools.product(('set',), range(5), BYTES, (0, 1, 2)):
     ew.w8(MOVIE_BYTE, byte); ew.w8(FRAME_RATE, fps); log = []
     ew.stubs[APP_GET] = lambda e: 0x5e00a000
     ew.stubs[SETTINGS_GET] = lambda e: S
@@ -371,11 +406,12 @@ for how, i, byte, fps in itertools.product(('set',), range(3), (0, 1, 2, 3), (0,
     ew.stubs[LIST_AFTER_SET] = lambda e: log.append(('after', e.r(0))) or None
     ctrl = SCR + 0x800; ew.w8(ctrl + 0x1a6, i)
     ew.call(R[how], [ctrl, i]); assert ew.kept()
-    want = [] if i > 1 else ([('rate', S, 1)] if i == 1 and fps == 0 else [])
-    assert log == want and ew.r8(MOVIE_BYTE) == (byte if i > 1 else (byte & ~2) | (2 if i == 1 else 0)), (how, i, byte, fps, log)
+    known = i < len(ROWS)
+    want = [('rate', S, 1)] if known and i > 0 and fps == 0 else []
+    assert log == want and ew.r8(MOVIE_BYTE) == ((byte & ~(6 if with_3k else 2)) | BIT[ROWS[i]] if known else byte), (how, i, byte, fps, log)
     for rate_now in (0, 1, 2):                                # current: 4K only with the bit and a frame rate that has it
         ew.w8(FRAME_RATE, rate_now)
-        for j in range(3): assert ew.call(R['current'], [ctrl, j]) == int(j == int(bool(ew.r8(MOVIE_BYTE) & 2) and rate_now != 0))
+        for j in range(5): assert ew.call(R['current'], [ctrl, j]) == int(j == (ROWS.index(choice(ew.r8(MOVIE_BYTE))) if rate_now else 0))
     n += 1
 # the menu line and the submenu's two lines
 line = u32(img, MOVIE_MENU + 0x8c + 12 * 8)
@@ -388,20 +424,51 @@ sub = sub[-1] - 0x14
 assert struct.unpack_from('<HHBB', img, sub + 2 - BASE)[0] == T['title'] and img[sub + 6 - BASE] == 2 and struct.unpack_from('<HH', img, sub + 8 - BASE) == (299, T['resolution']), 'submenu record'
 line_rate, line_res = u32(img, sub + 0x3c), u32(img, sub + 0x44)
 assert u32(img, sub + 0x14) == FR_LIST_ID and u32(img, sub + 0x40) == 0 and u32(img, sub + 0x48) == 0
-for byte, fps in itertools.product((0, 1, 2, 3), (0, 1, 2)):
+for byte, fps in itertools.product(BYTES, (0, 1, 2)):
     ew.w8(MOVIE_BYTE, byte); ew.w8(FRAME_RATE, fps); log = []
     ew.stubs[APP_GET] = lambda e: 0x5e00a000
     ew.stubs[RESOURCES_GET] = lambda e: 0x5e00b000
     ew.stubs[LINE_VALUE_TEXT] = lambda e: log.append(('value', e.r(0), e.r(1))) or None
     ew.stubs[TOP_SET_TITLE] = lambda e: log.append(('title', e.r(0), e.r(1))) or None
     ew.stubs[SUBMENU_LINE_TEXT] = lambda e: log.append(('sub', e.r(0), e.r(1))) or None
-    uhd = bool(byte & 2) and fps != 0
+    now = choice(byte) if fps else 'FHD'
     ew.call(line, [SCR, SCR + 0x900]); assert ew.kept()
-    assert log == [('value', SCR + 0x900, (T['uhd30'], T['uhd24'])[fps - 1] if uhd else 301 + fps), ('title', SCR + 0x900, T['title'])], (byte, fps, log)
+    assert log == [('value', SCR + 0x900, {'3K': (T['hd3x30'], T['hd3x24']), '4K': (T['uhd30'], T['uhd24'])}[now][fps - 1] if now != 'FHD' else 301 + fps), ('title', SCR + 0x900, T['title'])], (byte, fps, log)
     log.clear(); ew.call(line_rate, [SCR, SCR + 0x900]); assert ew.kept() and log == [('sub', SCR + 0x900, 301 + fps)], log
-    log.clear(); ew.call(line_res, [SCR, SCR + 0x900]); assert ew.kept() and log == [('sub', SCR + 0x900, T['uhd'] if uhd else T['fhd'])], log
+    log.clear(); ew.call(line_res, [SCR, SCR + 0x900]); assert ew.kept() and log == [('sub', SCR + 0x900, TEXT[now])], log
     n += 1
 print(f'G. the menu: 60p confirmed sets FHD (not the row under the cursor, not the row set again on leaving), 4K at 60p sets 30p; the Resolution list (set by OK only), the line and the submenu\'s two lines ({n})')
+# ---- I: when a changed setting counts (1.21)
+if release == '1.21':
+    CTOR, APPLY, UI_START, UI_STOP, UI_SEND = 0x53183f80, 0x53185164, 0x5326fe7c, 0x532706b0, 0x5326fc34
+    LVC_MESSAGE, LVC_STOP, START_CALL, START_FN = 0x53653c44, 0x53652f4c, 0x53652a88, 0x5365c2e8
+    byte_of = {}
+    for screen, vtable in (('TopMenu', 0x53dc8160), ('SubMenu', 0x53dd2500), ('SelectMenu', 0x53dcea68), ('LiveView', 0x53dc0d48)):
+        e = machine(img); obj = SCR + 0x80000
+        for a in (0x5392597c, 0x5326c5e4, 0x5326c6f4): e.stubs[a] = lambda e: 0
+        e.call(CTOR, [obj]); e.w32(obj, vtable)                 # the screens' common constructor, then the screen's own set-up of its properties
+        e.call(u32(img, vtable + 0x10), [obj, obj + 0x124], stops=[0x5326c6f4])
+        byte_of[screen] = e.r8(obj + 0x12c)
+        asked, model = [], SCR + 0x90000
+        for a in (0x53240cac, 0x532410c0, 0x53270914, 0x532414e0, 0x5339e800, 0x53241540, 0x533a17c0): e.stubs[a] = lambda e: model
+        e.stubs[UI_START] = lambda e: asked.append('start') or 1
+        e.stubs[UI_STOP] = lambda e: asked.append('stop') or 1
+        e.call(APPLY, [obj]); assert asked == (['start'] if screen == 'LiveView' else ['stop']), (screen, asked)
+    assert byte_of == {'TopMenu': 2, 'SubMenu': 2, 'SelectMenu': 2, 'LiveView': 0}, byte_of
+    e = machine(img); sent = []; model = SCR + 0x90000
+    e.stubs[0x5326c948] = lambda e: 1
+    e.stubs[UI_SEND] = lambda e: sent.append(e.r(1)) or 1
+    e.w8(model + 8, 2); e.call(UI_STOP, [model, SCR + 0x91000]); e.w8(model + 8, 1); e.call(UI_START, [model, SCR + 0x91000])
+    assert sent == [2, 1], sent                                # the state asked for: 2 stop, 1 start (message 0x4241080D to the camera side)
+    e = machine(img); lvc, lvp, done = SCR + 0xa0000, SCR + 0x50000, []
+    e.w32(lvc + 0x3c, lvp); e.w8(lvc + 0x58, 1); e.w8(lvc + 0x5c, 0)
+    for a in (0x53909f74, 0x53909ec0, 0x5390a920, 0x536529c8, 0x53750a58, 0x5377d748, 0x53903c80, 0x53916230): e.stubs[a] = lambda e: SCR + 0xb0000
+    e.stubs[LVC_STOP] = lambda e: done.append('stop') or 1
+    e.call(LVC_MESSAGE, [lvc, 0x4241080d, 2]); assert done == ['stop'], done
+    e.w8(lvc + 0x58, 0); e.call(LVC_MESSAGE, [lvc, 0x4241080d, 1], stops=[START_CALL])
+    assert e.stopped == START_CALL and e.r(0) == lvp
+    assert target(plain, START_CALL) == START_FN and START_FN < START_SIZE_CALL < START_FN + 0x100
+    print('I. the menu, a submenu and a list stop the live view when they open, the shooting screen starts it; the start goes through the call where the Resolution setting is taken: it counts as soon as the menu is left')
 # ---- H: what the unit gets
 D = SCR + 0x3000; HEAP = SCR + 0x200000
 copy_hook = target(img, COPY_SENT)

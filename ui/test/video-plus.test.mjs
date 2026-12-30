@@ -44,7 +44,7 @@ const gr4Info = (version = '1.21') => ({
     hlgPhoto: true,
     wbPerLook: version !== '1.11',
     halationAll: version !== '1.11',
-    ...(version !== '1.11' ? { videoAf: true, movie4k: true, movieSr: true, sensorShift: true } : {}),
+    ...(version !== '1.11' ? { videoAf: true, movie4k: true, movie3k: true, movieSr: true, sensorShift: true } : {}),
   },
   looks: {
     factory: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32],
@@ -212,5 +212,17 @@ describe('Video Recording Enhancements', () => {
     expect(opts.videoAf ?? false).toBe(false);
     expect(opts.movie4k ?? false).toBe(false);
     expect(opts.movieSr ?? false).toBe(false);
+  });
+
+  it('gives 3K and 4K together, also from a state saved without 3K; 3K only where the engine has it', () => {
+    expect(store.movie3kOn()).toBe(false);
+    store.setVideoPlus(true);
+    expect([store.videoPlusOn(), store.movie3kOn(), store.movie4kOn(), store.movieSrOn(), store.videoAfOn()]).toEqual([true, true, true, true, true]);
+    store.setVideoPlus(false);
+    expect([store.videoPlusOn(), store.movie3kOn(), store.movie4kOn(), store.movieSrOn(), store.videoAfOn()]).toEqual([false, false, false, false, false]);
+    const info = gr4Info();
+    expect(store.movie3kOn({ videoAf: true, movie4k: true, movieSr: true, info })).toBe(true);
+    delete info.features.movie3k;
+    expect(store.movie3kOn({ videoAf: true, movie4k: true, movieSr: true, info })).toBe(false);
   });
 });

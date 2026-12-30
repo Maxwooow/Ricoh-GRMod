@@ -37,8 +37,11 @@
  *    of the sbrk arena (`battery.ts`) where the live view is started (the call of 0x538B376C at
  *    0x5365BA0C, in 0x5365B9A8, before any of the other three questions), and the switch answers
  *    that byte: zero from start-up until the first live view.
- * After the resolution is changed the camera therefore takes it at the next start of the live
- * view (the shooting mode changed, or the camera switched on).
+ * After the resolution is changed the camera therefore takes it at the next start of the live view. That is as soon as the menu is
+ * left: the camera stops the live view for the menu and starts it again after it. Every screen says what it does with the live view when
+ * it opens (ApplyLiveViewProperty, 1.21 0x53185164, the byte + 0x12C of the screen: 0 start, 2 stop); the menu's three screens have 2,
+ * the shooting screen 0, and the start reaches 0x5365B9A8 (1.21: LiveViewControl's ChangeStateLiveView 0x536533D0, StartLiveView
+ * 0x53652A20). The shooting mode need not be changed.
  *
  * With the movie AF in the build as well (`phaseAf`), a live view started with 4K takes the latch 0x3F instead of 1 (bits 1 .. 5:
  * the phase data, the restart rule, the position window, the repack, channel B alone; `movie4kaf.ts`), and in such a live view process
@@ -62,12 +65,22 @@ export const MOVIE_BYTE = adr(0x550832a8) + 4 + 0x771;
 export const MOVIE_BYTE_OFFSET = 0x775;
 export const MOVIE_SENSOR_SR_BIT = 1;
 export const MOVIE_4K_BIT = 2;
+/** Bit 2 of the same byte: 3K (`movie3k.ts`), never together with 4K (the Resolution list sets one of them; should both be there, 3K counts). */
+export const MOVIE_3K_BIT = 4;
+export const MOVIE3K_TEXT_IDS = { hd3: 1052, hd3x30: 1053, hd3x24: 1054 } as const;
 export const MOVIE4K_TEXT_IDS = { title: 1044, resolution: 1045, fhd: 1046, uhd: 1047, uhd30: 1048, uhd24: 1049 } as const;
 export const FRAME_RATE_MENU_ID = 0x020001e0;
 export const RESOLUTION_LIST_ID = 0x020001e1;
 
 /** The 4K latch in a live view started with 4K when the movie AF is in the build (`movie4kaf.ts`, movie4kaf.c). */
 export const LATCH_4K_AF = 0x3f;
+/** The latch in a live view started with 3K: bit 0 as in 4K without phase data (the movie AF leaves the lens to the camera), bit 6 3K. */
+export const LATCH_3K_BIT = 0x40;
+export const LATCH_3K = LATCH_3K_BIT | 1;
+/** With 3K: the live view process's image map setting object, map 0x12's tile width in it (halfword) and 3K's value of that (`movie3k.ts`). */
+export const LVP_MAP_SETTING = 0x3a4;
+export const MAP12_TILE_W = 0x734;
+export const MAP12_TILE_W_3K = 1536;
 /** The live view's process types' rows (8 bytes each, copied to the recipe at + 0xBBC by 0x53667A3C); 0x536680EC (the recipe's set-up by
  * process type) calls it here, the type in r1. */
 const SET_RECIPE_MANAGE = byRelease({ '1.20': 0x53667a3c, '1.21': 0x5366837c });
@@ -130,7 +143,14 @@ export function movie4kTitles(patch: Patch): string[] {
  * addition that copies the submenu or the list table (it adds records the same way), and after the
  * menus are made wide when they are (`menuItemWords` then names the copy the camera reads).
  */
-export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}): { resSet: number } {
+export function installMovie4k(patch: Patch, options: { phaseAf?: boolean; resolutions?: readonly ('3K' | '4K')[] } = {}): { resSet: number } {
+  // The rows of the Resolution list after FHD. With 3K in the build (`movie3k.ts`) there are two bits, and what reads them has a second form.
+  const T3 = MOVIE3K_TEXT_IDS;
+  const rows = (options.resolutions ?? ['4K']).map((r) => r === '3K' ? { bit: MOVIE_3K_BIT, text: T3.hd3 as number } : { bit: MOVIE_4K_BIT, text: MOVIE4K_TEXT_IDS.uhd as number });
+  const three = rows.some((r) => r.bit === MOVIE_3K_BIT);
+  const HIGH_BITS = rows.reduce((bits, r) => bits | r.bit, 0);
+  // 3K counts when both bits are there: it is looked at last.
+  const last3k = rows.map((r, k) => ({ ...r, row: k + 1 })).sort((a, b) => a.bit - b.bit);
   if (RESOLUTION_NAMES.length !== LANGUAGES) fail('internal', '4K movies: texts');
   // --- The switch and its four callers.
   expectWord(patch, SWITCH, 0xe3a00000); // mov r0, #0
@@ -169,13 +189,21 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
   // --- Texts.
   const T = MOVIE4K_TEXT_IDS;
   const same = (text: string): string[] => new Array<string>(LANGUAGES).fill(text);
-  widenTextRows(patch, T.uhd24);
+  widenTextRows(patch, three ? T3.hd3x24 : T.uhd24);
   installTexts(patch, [{ id: T.title, names: movie4kTitles(patch) }, { id: T.resolution, names: RESOLUTION_NAMES }, { id: T.fhd, names: same('FHD') }, { id: T.uhd, names: same('4K') },
-    { id: T.uhd30, names: same('4K 30p') }, { id: T.uhd24, names: same('4K 24p') }]);
+    { id: T.uhd30, names: same('4K 30p') }, { id: T.uhd24, names: same('4K 24p') },
+    ...(three ? [{ id: T3.hd3, names: same('3K') }, { id: T3.hd3x30, names: same('3K 30p') }, { id: T3.hd3x24, names: same('3K 24p') }] : [])]);
 
   // --- The switch: 4K chosen, as it was when this live view was started (the call there has only r0 for the function).
-  const latch = patch.append((at) => assembleWords(
-    `${BYTE}; ldrb r3, [r3]
+  // With 3K: which of the two it is goes by image map 0x12 as `movie3k.ts` has just left it (r4 is the live view process here).
+  const latch = patch.append((at) => assembleWords(three
+    ? `${BYTE}; ldrb r3, [r3]
+     ands r3, r3, #${HIGH_BITS}; beq store
+     ldr ip, [r4, #${LVP_MAP_SETTING}]; add ip, ip, #0x700; ldrh ip, [ip, #${MAP12_TILE_W - 0x700}]
+     cmp ip, #${MAP12_TILE_W_3K}; moveq r3, #${LATCH_3K}; movne r3, #${options.phaseAf ? LATCH_4K_AF : 1}
+     store: movw ip, #${lo(MOVIE4K_LATCH)}; movt ip, #${hi(MOVIE4K_LATCH)}; strb r3, [ip]
+     b #${MOVIE_SIZE}`
+    : `${BYTE}; ldrb r3, [r3]
      ands r3, r3, #${MOVIE_4K_BIT}; movne r3, #${options.phaseAf ? LATCH_4K_AF : 1}
      movw ip, #${lo(MOVIE4K_LATCH)}; movt ip, #${hi(MOVIE4K_LATCH)}; strb r3, [ip]
      b #${MOVIE_SIZE}`, at), 16);
@@ -191,18 +219,34 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
   // is left without OK (+0x3c), both by calling 0x531D4D08 directly, and neither must lose the Resolution.
   const rate = patch.append((at) => assembleWords(
     `cmp r1, #0; bne #${FR_SET}
-     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_4K_BIT}; strb ip, [r3]
+     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${HIGH_BITS}; strb ip, [r3]
      b #${FR_SET}`, at), 16);
 
   // --- The Resolution list: FHD, 4K (this = r0; draw: item = r1, row = r2; set, current: row = r1).
-  const count = patch.append((at) => assembleWords('mov r0, #2; bx lr', at), 16);
-  const draw = patch.append((at) => assembleWords(
-    `cmp r2, #1; bxhi lr
+  const count = patch.append((at) => assembleWords(`mov r0, #${1 + rows.length}; bx lr`, at), 16);
+  const draw = patch.append((at) => assembleWords(three
+    ? `cmp r2, #${rows.length}; bxhi lr
+     mov r0, r1
+     movw r1, #${T.fhd}
+     ${last3k.map((r) => `cmp r2, #${r.row}; movweq r1, #${r.text}`).join('; ')}
+     b #${LIST_TEXT_ROW}`
+    : `cmp r2, #1; bxhi lr
      mov r0, r1
      movweq r1, #${T.uhd}; movwne r1, #${T.fhd}
      b #${LIST_TEXT_ROW}`, at), 16);
-  const set = patch.append((at) => assembleWords(
-    `cmp r1, #1; bxhi lr
+  const set = patch.append((at) => assembleWords(three
+    ? `cmp r1, #${rows.length}; bxhi lr
+     ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_3K_BIT | MOVIE_4K_BIT}
+     ${last3k.map((r) => `cmp r1, #${r.row}; orreq ip, ip, #${r.bit}`).join('; ')}
+     strb ip, [r3]
+     cmp r1, #0; bxeq lr
+     ${RATE}; cmp r2, #0; bxne lr
+     push {r4, lr}
+     bl #${APP}; bl #${GET_SETTINGS}
+     mov r1, #1
+     pop {r4, lr}
+     b #${FRAME_RATE_SET}`
+    : `cmp r1, #1; bxhi lr
      ${BYTE}; ldrb ip, [r3]; bic ip, ip, #${MOVIE_4K_BIT}; orreq ip, ip, #${MOVIE_4K_BIT}; strb ip, [r3]
      bxne lr
      ${RATE}; cmp r2, #0; bxne lr
@@ -212,8 +256,13 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
      pop {r4, lr}
      b #${FRAME_RATE_SET}`, at), 16);
   // current: 4K only with the setting and a frame rate that has it (as the line and the submenu show it).
-  const current = patch.append((at) => assembleWords(
-    `${BYTE}; ldrb r3, [r3]; ${RATE}
+  const current = patch.append((at) => assembleWords(three
+    ? `${BYTE}; ldrb r3, [r3]; ${RATE}
+     mov ip, #0
+     cmp r2, #0; beq row
+     ${last3k.map((r) => `tst r3, #${r.bit}; movne ip, #${r.row}`).join('; ')}
+     row: cmp ip, r1; moveq r0, #1; movne r0, #0; bx lr`
+    : `${BYTE}; ldrb r3, [r3]; ${RATE}
      tst r3, #${MOVIE_4K_BIT}; cmpne r2, #0
      movne r3, #1; moveq r3, #0
      cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`, at), 16);
@@ -242,8 +291,14 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
      mov r1, r0; mov r0, r4
      pop {r4, r5, r6, lr}
      b #${SUBMENU_LINE_TEXT}`, at), 16);
-  const lineResolution = patch.append((at) => assembleWords(
-    `mov r0, r1
+  const lineResolution = patch.append((at) => assembleWords(three
+    ? `mov r0, r1
+     ${BYTE}; ldrb r3, [r3]; ${RATE}
+     movw r1, #${T.fhd}
+     cmp r2, #0; beq have
+     ${last3k.map((r) => `tst r3, #${r.bit}; movwne r1, #${r.text}`).join('; ')}
+     have: b #${SUBMENU_LINE_TEXT}`
+    : `mov r0, r1
      ${BYTE}; ldrb r3, [r3]; ${RATE}
      tst r3, #${MOVIE_4K_BIT}; cmpne r2, #0
      movwne r1, #${T.uhd}; movweq r1, #${T.fhd}
@@ -273,7 +328,11 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
     `push {r4, r5, r6, lr}
      mov r4, r1
      ${BYTE}; ldrb r3, [r3]; ${RATE}
-     tst r3, #${MOVIE_4K_BIT}; beq plain
+     ${three ? `tst r3, #${MOVIE_3K_BIT}; beq not3k
+     cmp r2, #1; movweq r1, #${T3.hd3x30}; beq have
+     cmp r2, #2; movweq r1, #${T3.hd3x24}; beq have
+     b plain
+     not3k: ` : ''}tst r3, #${HIGH_BITS & MOVIE_4K_BIT}; beq plain
      cmp r2, #1; movweq r1, #${T.uhd30}; beq have
      cmp r2, #2; movweq r1, #${T.uhd24}; beq have
      plain: mov r5, r2
@@ -290,7 +349,7 @@ export function installMovie4k(patch: Patch, options: { phaseAf?: boolean } = {}
     patch.setWord(at.id, FRAME_RATE_MENU_ID, '4K movies: Frame Rate / Resolution opens the submenu');
   }
   if (options.phaseAf) installMovie4kPhase(patch);
-  // The iOS Style theme's movie grid sets the resolution as this list does (row 0 FHD, 1 4K; r0 unused)
+  // The iOS Style theme's movie grid sets the resolution as this list does (row 0 FHD, then `rows`; r0 unused)
   return { resSet: set };
 }
 
