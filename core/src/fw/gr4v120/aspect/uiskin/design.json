@@ -391,7 +391,8 @@
       "centerY": 318,
       "maximumAngle": 15,
       "assetX": 280,
-      "assetY": 40
+      "assetY": 40,
+      "nativeGap": 10
     }
   },
   "direct": {
