@@ -133,7 +133,13 @@
   "Modern theme with every addition but ADJ slots 6-8, 3K movies": "43d11639aa20cf034437960bc22959245b47e6e52fd88b353fba6b151fbb4896",
   "Modern theme with every addition but ADJ slots 6-8, 3K movies / inspect": "eb042c6a30cbe09bea1fbc0f78ff092e1a81d8989ed4f41b6742346b9b31c3b3",
   "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures, 3K movies": "b70c837d0854b5dea1782fd0d9d4cfc8ec42555c6c895ae8445f6fec0e623a17",
-  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures, 3K movies / inspect": "6e4e3e8bef7c1b03dd787712383668ff7f448740c2d4ccfc7d338fd9b5c50926"
+  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures, 3K movies / inspect": "6e4e3e8bef7c1b03dd787712383668ff7f448740c2d4ccfc7d338fd9b5c50926",
+  "Modern theme, ADJ slots 8": "3e28c66cfb4fb98baaa19a633b6e1e2b3c1f0e68f1b8f0b98c9a843e06caea43",
+  "Modern theme, ADJ slots 8 / inspect": "edadc285a39687aab75bbb185a55dca571089357f5b13a5588f25787f1c5554a",
+  "Modern theme with every addition including ADJ slots 6-8": "5de5d01fa235ba880c5352af250fa85b8025ad396aea9d865faeaa958b0e2e26",
+  "Modern theme with every addition including ADJ slots 6-8 / inspect": "cd2dd640818df3256023e9b8a713104e6ca73e3b00a7327c6360e1466814e026",
+  "Modern theme with every addition including ADJ slots 6-8, 3K movies": "ddc3c16c866fb53852538142c4afeb4abab266f4eb07a562221b53cb8f64ccf9",
+  "Modern theme with every addition including ADJ slots 6-8, 3K movies / inspect": "575757c73d6656d7734947c43bda6390918415370e7c9e507850e7ca85bfa844"
  },
  "gr4-1.21": {
   "version": "1.21",
@@ -210,7 +216,13 @@
   "Modern theme with every addition but ADJ slots 6-8, 3K movies": "bcacf26c2e43a07cd51d0d6aa63013b404289347c499a6cee223e25a977c0f5a",
   "Modern theme with every addition but ADJ slots 6-8, 3K movies / inspect": "bdb2d72272d5823bcf6c5b5dfb2cbfc26267b4e45ea958fbdb249e0ba0436c6e",
   "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures, 3K movies": "1e0099f8ac2a663275c8d504357095080d764bb4ad8604e6487a53154582ad7a",
-  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures, 3K movies / inspect": "d5670abd88075c6d067544c8fb5547caf1ac87ab49bd960cd3675b6bf034e4f1"
+  "iOS Style with every addition but ADJ slots 6-8 and shutdown pictures, 3K movies / inspect": "d5670abd88075c6d067544c8fb5547caf1ac87ab49bd960cd3675b6bf034e4f1",
+  "Modern theme, ADJ slots 8": "ebc64656719f8cbee37ec7379b90f0ad9dabd707561d44c17596293feb956e5b",
+  "Modern theme, ADJ slots 8 / inspect": "3605c595c64df17558c891724649dfea9a425337829bc42edab89caf15b4f852",
+  "Modern theme with every addition including ADJ slots 6-8": "c458240bf4207e5ae76cbef3fa26a8cac40c424aa1b735ca4e157216eeb90965",
+  "Modern theme with every addition including ADJ slots 6-8 / inspect": "0d82623b424cc45f3570d5bd7b01cf0ed6efc5f4546fa38acccf3be2417a97f9",
+  "Modern theme with every addition including ADJ slots 6-8, 3K movies": "3b04cc9f558455357a0fc0e400595e565dd9cca43300b61f4c54faeda102532f",
+  "Modern theme with every addition including ADJ slots 6-8, 3K movies / inspect": "329e38e0e4ee0673228a1e7f1f9825eaffe7a1de9b75571531f0a8010937c5f7"
  },
  "gr3-2.10": {
   "version": "2.10",

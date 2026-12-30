@@ -93,8 +93,8 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
     ];
   }
 
-  /** The Modern theme and iOS Style (1.20 / 1.21): each alone, and with every addition that can go with it (all but ADJ slots 6-8; iOS Style
-   *  also without the shutdown pictures, which take it over the size limit). */
+  /** The Modern theme and iOS Style (1.20 / 1.21): each alone, and with every addition that can go with it (the Modern theme with and
+   *  without ADJ slots 6-8; iOS Style without them, and without the shutdown pictures, which take it over the size limit). */
   function themeRecipes(): [string, () => Args][] {
     const f = eng.info.features;
     const additions: BuildOptions = { dateStamp: true, adjSoftFocus: true, monoUnlock: true, directFlash: true, hdrGainMap: true, ...preview, brightAuto: 'balanced',
@@ -105,6 +105,9 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
       ['Modern theme', () => [[], [], [], { theme: 'modern' }]],
       ['Modern theme with every addition but ADJ slots 6-8', () => [testPresetRequests(eng), testRatios(eng), [],
         { ...additions, theme: 'modern', extraSlots: [slot('A1'), slot('Halo', true)], shutdownPictures: pictures(), lookLayout: { order, hidden: [looks.factory[9]] } }]],
+      ['Modern theme, ADJ slots 8', () => [[], [], [], { theme: 'modern', adjSlots: 8 }]],
+      ['Modern theme with every addition including ADJ slots 6-8', () => [testPresetRequests(eng), testRatios(eng), [],
+        { ...additions, theme: 'modern', adjSlots: 8, extraSlots: [slot('A1'), slot('Halo', true)], shutdownPictures: pictures(), lookLayout: { order, hidden: [looks.factory[9]] } }]],
       ['iOS Style', () => [[], [], [], { theme: 'ios' }]],
       // with the shutdown pictures as well, the file is over the theme's size limit (budget.ts) and refused
       ['iOS Style with every addition but ADJ slots 6-8 and shutdown pictures', () => [testPresetRequests(eng), testRatios(eng), [],
