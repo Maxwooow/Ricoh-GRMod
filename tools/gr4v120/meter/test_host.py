@@ -3,7 +3,7 @@
 
     test_host.py                         the checks
     test_host.py RECORD.BIN OUT.png      also: a meter log record's blocks drawn in the three layouts, as the camera will draw them
-                                         (zones against the frame's mean; the record of tools/gr4v120/meterlog, version 2 or 3)"""
+                                         (zones against the exposure set; a record of tools/gr4v120/meterlog, version 3)"""
 import ctypes, math, os, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +15,7 @@ L = ctypes.CDLL(lib)
 class Layout(ctypes.Structure):
     _fields_ = [(k, ctypes.c_uint16) for k in ('rows', 'n', 'r', 'hw', 'zones', 'scale')]
 FILL = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32)
-L.meter_log2.restype = ctypes.c_int32; L.meter_float_q8.restype = ctypes.c_int32; L.meter_thirds.restype = ctypes.c_int32; L.meter_label.restype = ctypes.c_uint32
+L.meter_log2.restype = ctypes.c_int32; L.meter_falloff.restype = ctypes.c_int32; L.meter_scene.restype = ctypes.c_int32; L.meter_udiv.restype = ctypes.c_uint32; L.meter_crop.restype = ctypes.c_uint32; L.meter_float_q8.restype = ctypes.c_int32; L.meter_thirds.restype = ctypes.c_int32; L.meter_label.restype = ctypes.c_uint32
 W, H = 720, 480
 fails = 0
 def check(name, ok):
@@ -28,12 +28,14 @@ def centre(l, z):
     x, y = ctypes.c_int32(), ctypes.c_int32(); L.meter_centre(ctypes.byref(l), z, ctypes.byref(x), ctypes.byref(y)); return x.value, y.value
 def label(t):
     b = ctypes.create_string_buffer(6); n = L.meter_label(t, b); return b.value.decode(), n
-def zones(l, lum, columns, rows):
+def block_map(l, columns, rows, crop=65536):
+    m = (ctypes.c_uint8 * (rows * columns))(); L.meter_map(ctypes.byref(l), columns, rows, crop, m, (ctypes.c_int32 * 224)()); return m
+def zones(l, lum, columns, rows, crop=65536):
     raw = (ctypes.c_uint32 * (rows * 5 * columns))()
     for j in range(rows):
         for i in range(columns): raw[j * 5 * columns + i] = lum[j][i]
     s = (ctypes.c_uint32 * 80)(); c = (ctypes.c_uint16 * 80)()
-    L.meter_zones(ctypes.byref(l), raw, columns, rows, s, c)
+    L.meter_zones(ctypes.byref(l), block_map(l, columns, rows, crop), raw, columns, rows, s, c)
     return list(s)[:l.zones], list(c)[:l.zones]
 def rects(l, z, t):
     out = []
@@ -58,7 +60,11 @@ f = lambda v: struct.unpack('<I', struct.pack('<f', v))[0]
 vals = [0.0, 1.0, -1.0, 3.0, 5.0, 5.406, 7.594, -2.3333, 0.3333, 9.96578, 0.001, 100.0, -100.0, 1 / 512, 127.99, 128.0, 1e9]
 check('floats to q8: rounded to 1/256, clamped at 128', all(L.meter_float_q8(f(v)) == max(-32767, min(32767, int(math.floor(abs(struct.unpack('<f', struct.pack('<f', v))[0]) * 256 + .5)) * (1 if v >= 0 else -1))) for v in vals))
 check('thirds: rounded half away from zero', [L.meter_thirds(q) for q in (0, 42, 43, 85, 128, 213, 214, 256, -42, -43, -256, 768, -810)] == [0, 0, 1, 1, 2, 2, 3, 3, 0, -1, -3, 9, -9])
-check('labels', [label(t)[0] for t in (0, 1, 2, 3, 4, 8, 9, 10, -1, -2, -3, -9, -10, 30)] == ['0', '+0.3', '+0.7', '+1.0', '+1.3', '+2.7', '+3.0', '+', '-0.3', '-0.7', '-1.0', '-3.0', '-', '+'])
+check('labels: none within 1 EV, the sign alone beyond 3 EV', [label(t)[0] for t in (0, 1, 2, 3, 4, 5, 6, 8, 9, 10, -1, -2, -3, -7, -9, -10, 30)] == ['', '', '', '+1.0', '+1.3', '+1.7', '+2.0', '+2.7', '+3.0', '+', '', '', '-1.0', '-2.3', '-3.0', '-', '+'])
+import random
+random.seed(1)
+pairs = [(0, 1), (1, 1), (5, 7), (7, 5), (0xffffffff, 1), (0xffffffff, 0xffffffff), (0x80000000, 3), (123456789, 1000)] + [(random.getrandbits(random.randint(1, 32)), random.getrandbits(random.randint(1, 32)) or 1) for _ in range(20000)]
+check('division', all(L.meter_udiv(a, b) == a // b for a, b in pairs))
 
 # 3. the zones: every block whose centre is in a hexagon counts once; a flat frame gives every zone the same mean
 for d in range(3):
@@ -73,6 +79,37 @@ for d in range(3):
     near = min(range(l.zones), key=lambda z: (centre(l, z)[0] - px) ** 2 + (centre(l, z)[1] - py) ** 2)
     check(f'layout {d}: one bright block lands in one zone, of the nearest centre (or in none, between hexagons)', hit in ([near], []))
 
+# 3b. the crops: the screen shows the middle of the frame, so a zone's blocks come from there; a block outside the crop is in no zone
+for d in range(3):
+    l = layout(d); ok = True
+    for idx, share in ((1, 4944 / 6192), (2, 3504 / 6192)):
+        crop = L.meter_crop(idx); m = block_map(l, 64, 64, crop)
+        ok &= abs(crop / 65536 - share) < 1e-4
+        for j in range(64):
+            for i in range(64):
+                u, v = (i + .5) / 64 - .5, (j + .5) / 64 - .5; z = m[j * 64 + i]
+                if abs(u) > share / 2 + .01 or abs(v) > share / 2 + .01: ok &= z == 0xff
+                elif z != 0xff:
+                    cx, cy = centre(l, z); ok &= abs((u / share + .5) * W - cx) <= l.hw + 2 and abs((v / share + .5) * H - cy) <= l.r + 2
+        s_, c = zones(l, [[1600] * 64 for _ in range(64)], 64, 64, crop)
+        ok &= all(s_[z] == c[z] * 100 and c[z] > 0 for z in range(l.zones))
+    check(f'layout {d}: the 35 and 50 mm crops: blocks of the middle 79.8 % and 56.6 % only, each in the zone drawn over it, no zone empty', ok)
+
+# 3c. the fall-off and the zero point
+for d in range(3):
+    l = layout(d); ok = True
+    for crop in (65536, L.meter_crop(1), L.meter_crop(2)):
+        for z in range(l.zones):
+            cx, cy = centre(l, z); r2 = (((cx - W / 2) ** 2 + (cy - H / 2) ** 2) / ((W / 2) ** 2 + (H / 2) ** 2)) * (crop / 65536) ** 2
+            ok &= abs(L.meter_falloff(ctypes.byref(l), z, crop) / 256 - (0.92 * r2 + 0.08 * r2 * r2)) < 0.02
+    check(f'layout {d}: the fall-off at every zone, whole frame and crops: 0.92 r^2 + 0.08 r^4 EV to 0.02', ok)
+# test firmware 170, the spot-metered wall (record 21): the middle 8 x 8 blocks at 398.9 a pixel, gain 30816 of 16111, 16652 us, f/2.8; Tv 5, Av 3, Sv 5.034
+q = lambda v: int(round(v * 256))
+d0 = L.meter_scene(int(398.9 * 96 / 16 * 64), 64, 30816, 16111, 16652, q(3.0), 0) - (q(5.0) + q(3.0) - q(5.034) + 5 * 256) - 2214
+check(f'zero point: the spot-metered wall of test firmware 170 reads {d0 / 256:+.3f} EV', abs(d0) <= 4)
+d2 = L.meter_scene(int(2305.0 * 96 / 16 * 64), 64, 179104, 16111, 16652, q(3.0), 0) - (q(5.0) + q(3.0) - q(7.567) + 5 * 256) - 2214
+check(f'the same wall at +2 EV of compensation (multi-segment metering) reads {d2 / 256:+.2f} EV', abs(d2 / 256 - 2.52) < 0.05)
+
 # 4. the drawing: rectangles inside the zone's hexagon and the screen, no overlap between the tint and the outline, the label centred
 for d in range(3):
     l = layout(d); ok = True; most = 0
@@ -84,28 +121,35 @@ for d in range(3):
             ok &= all(abs(x - cx) <= l.hw and abs(x + w - cx) <= l.hw and abs(y - cy) <= l.r and abs(y + h - cy) <= l.r for x, y, w, h, c in rs)
             tint = [r for r in rs if r[4] in (1, 2)]; ok &= bool(tint) == (abs(t) >= 3) and all(r[4] == (1 if t > 0 else 2) for r in tint)
             tx = [r for r in rs if r[4] in (3, 4)]
-            plate = [r for r in rs if r[4] == 5]; ok &= len(plate) == (1 if abs(t) < 3 else 0) and all(any(p[0] <= r[0] and p[1] <= r[1] and r[0] + r[2] <= p[0] + p[2] and r[1] + r[3] <= p[1] + p[3] for p in plate) for r in tx if plate)
+            ok &= bool(tx) == (abs(t) >= 3) and all(r[4] == (4 if t > 0 else 3) for r in tx) and not [r for r in rs if r[4] > 4]
             if tx:
                 x0, x1 = min(r[0] for r in tx), max(r[0] + r[2] for r in tx); y0, y1 = min(r[1] for r in tx), max(r[1] + r[3] for r in tx)
                 ok &= abs((x0 + x1) / 2 - cx) <= l.scale * 1.5 and abs((y0 + y1) / 2 - cy) <= l.scale and x1 - x0 < 2 * l.hw - 12
-    check(f'layout {d}: every zone drawn inside its hexagon, tinted from +-1 EV, its label centred and narrower than the zone; at most {most} rectangles a zone', ok)
+    check(f'layout {d}: every zone drawn inside its hexagon; from +-1 EV tinted with its label, centred and narrower than the zone, nothing but the outline below; at most {most} rectangles a zone', ok)
 
 def picture(path, out):
+    """A version 3 record as the camera would show it: zones against the exposure set, the fall-off taken off."""
     from PIL import Image
     d = open(path, 'rb').read(); h = struct.unpack_from('<32I', d, 0)
-    n = 12 if h[1] == 2 else 13; sizes = h[16:16 + n]; o = 128 + sum(sizes[:10])
-    columns, rows = h[10], h[11]; w = struct.unpack_from(f'<{rows * 5 * columns}I', d, o)
+    if h[1] != 3: sys.exit('a version 3 record is needed (the exposure fields)')
+    sizes = h[16:29]; off = [128 + sum(sizes[:k]) for k in range(13)]
+    f32 = lambda o: struct.unpack_from('<f', d, o)[0]; u32 = lambda o: struct.unpack_from('<I', d, o)[0]
+    tv, av, sv = f32(off[0] + 0xd0), f32(off[0] + 0xd4), f32(off[0] + 0xd8)
+    gain, time_us, base, lv_av, crop = u32(off[2] + 0x9c), u32(off[2] + 0xa0), u32(off[1] + 0x94), f32(off[4] + 0x28), L.meter_crop(d[off[7] + 0x3b2])
+    columns, rows = h[10], h[11]; w = struct.unpack_from(f'<{rows * 5 * columns}I', d, off[10])
     lum = [[w[j * 5 * columns + i] for i in range(columns)] for j in range(rows)]
-    ref = L.meter_log2(sum(map(sum, lum)) // (columns * rows) >> 4)
+    exposure = q(tv) + q(av) - q(sv) + 5 * 256
     top = max(map(max, lum))
-    colours = {0: (255, 255, 255, 230), 1: (255, 255, 255, 150), 2: (0, 0, 0, 128), 3: (255, 255, 255, 255), 4: (0, 0, 0, 255), 5: (0, 0, 0, 128)}
+    colours = {0: (255, 255, 255, 179), 1: (255, 255, 255, 114), 2: (0, 0, 0, 141), 3: (255, 255, 255, 253), 4: (0, 0, 0, 253)}
     sheet = Image.new('RGB', (W, 3 * H + 20), (20, 20, 20))
     for dn in range(3):
-        l = layout(dn); s, c = zones(l, lum, columns, rows)
+        l = layout(dn); s, c = zones(l, lum, columns, rows, crop)
         bg = Image.new('L', (columns, rows)); bg.putdata([min(255, int(255 * (v / top) ** .4545)) for row in lum for v in row])
-        im = bg.resize((W, H), Image.BILINEAR).convert('RGBA')
+        share = crop / 65536; box = (columns * (1 - share) / 2, rows * (1 - share) / 2, columns * (1 + share) / 2, rows * (1 + share) / 2)
+        im = bg.resize((W, H), Image.BILINEAR, box=box).convert('RGBA')
         for z in range(l.zones):
-            t = L.meter_thirds(L.meter_log2(s[z] // c[z]) - ref)
+            if not c[z]: continue
+            t = L.meter_thirds(L.meter_scene(s[z], c[z], gain, base, time_us, q(lv_av), L.meter_falloff(ctypes.byref(l), z, crop)) - exposure - 2214)
             for x, y, ww, hh, col in rects(l, z, t):
                 ov = Image.new('RGBA', (ww, hh), colours[col]); im.alpha_composite(ov, (x, y))
         sheet.paste(im.convert('RGB'), (0, dn * (H + 10)))

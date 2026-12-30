@@ -67,6 +67,7 @@ import { GRID_SELECT, shadeSetting, installGridStyleMenu, installShadeList, inst
 import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
+import { installMeterView } from './meterview';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
@@ -277,6 +278,8 @@ export interface TestOptions {
   flashTtlFiles?: boolean;
   /** The live view's block statistics written to the card at a half-press (`meterlog.ts`); not with flash TTL (the same call). */
   meterLog?: boolean;
+  /** The zone metering display, first version on the camera (`meterview.ts`). */
+  meterView?: boolean;
 }
 
 /** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -1379,6 +1382,14 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter log cannot be built together with the HDR diagnostics (same RAM word)');
     if (features.sensorShift) fail('bad-edit', 'the meter log cannot be built together with sensor shift (the same two hooks of the keys)');
     installMeterLog(patch);
+  }
+  if (test.meterView) {
+    if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
+    if (features.flashTtl) fail('bad-edit', 'the meter view cannot be built together with flash TTL (the same call)');
+    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics (same RAM word)');
+    if (features.sensorShift) fail('bad-edit', 'the meter view cannot be built together with sensor shift (the same hook of the keys)');
+    if (features.ratioShade) fail('bad-edit', 'the meter view cannot be built together with the live-view shade (the same two ends of the layer render)');
+    installMeterView(patch);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
   // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)

@@ -86,4 +86,32 @@ start records).
     $PY tools/gr4v121/meterlog/test_arm.py BUILT_121_RTOS.bin
     npx vitest run test/meterlog.test.ts                      # in core/
 
-Version 3 has not run on a camera yet.
+## What version 3 showed on the camera (test firmware 170, GR IV 1.21, 2026-12-30)
+
+174 records of three power-ons, 21 pictures (a plain wall in the four metering modes, exposure compensation +2 / -2,
+Av f/2.8 and f/8, M at the indicator's 0 and two stops under; a small bright object in three places; the 35 and
+50 mm crops; manual focus; two half-presses without a picture). Nothing failed to be written.
+
+- The release is switch 2 (half-press) and switch 3 (full press) of SwitchModel::Notify, event kind 2 = pressed,
+  1 = released; both in manual focus too. Byte 0xB of the focus request state is set from the autofocus of a
+  half-press until the release (not in manual focus), byte 9 while that autofocus runs.
+- The AE interface gets 0x42410808 and 0x42410824 at a half-press, 0x42410809 and 0x42410825 at its release,
+  0x68c40807 / 0x68c40808 around the autofocus, 0x42410901 and seven more at a full press, 0x61c40804 every frame.
+- The frame hook stops for 0.35 to 0.7 s during the autofocus of a half-press and for 0.3 s at a picture, and runs
+  all the time a half-press is held after that (and in manual focus without a stop).
+- The timer counts down, 27 counts a microsecond, and wraps every 159 s.
+- The blocks are the sensor's raw data: against the DNG's green pixels averaged on the same 64 x 64 grid the ratio
+  is flat to 0.03 EV (standard deviation), 0.1 EV at most in a corner. They cover the whole 3:2 frame, in the 35
+  and 50 mm crops too (the crop is the middle 4944 / 6192 and 3504 / 6192 of the grid). Byte 0x3B2 of the AE
+  settings snapshot ([object + 0x20]) is the crop: 0, 1, 2.
+- The live view is exposed as the picture will be: with the exposure set (Tv + Av - Sv of the AE record), the live
+  view's gain and time and its aperture, D = log2(L / (gain / base * seconds)) + lvAv - (Tv + Av - (Sv - 5)) of
+  the middle blocks (L = luminance word / 96) follows the JPEG's level there: D = 8.56 to 8.68 where the JPEG is
+  middle grey (118 of 255) in ten pictures, +2 / -2 EV of compensation and M included. The camera's spot metering
+  puts the middle at D = 8.65: the display's zero.
+- The aperture field (object + 0x1488) can be one frame ahead of the gain: in the last record before a full press
+  in M at f/8 it said f/4 with the gain of f/8, 2 EV off. The display must not take a single frame's jump.
+- The camera's JPEG is corrected for the lens' fall-off and the blocks are not. With the JPEG's tone curve taken
+  from the wall at three exposures (a polynomial in log2 of the level, 0.02 EV residual), the correction is radial:
+  0.92 r^2 + 0.08 r^4 EV, r = 1 at a corner, the same at f/2.8 and f/8 (the raw fall-off is the same there).
+- Metering mode and exposure compensation need not be read: they are in the exposure the AE record holds.

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Read the meter view's state files (C:\\MVbbbbnn.BIN, written at each release of a half-press; struct state in meterview.c).
+
+    read_mv.py FILE.BIN ...     per file: the keys' state, the counters of every step, what was measured and what was shown"""
+import struct, sys
+
+ZONES = [14, 33, 67]
+BYTES = ['half', 'full', 'frozen', 'show', 'density', 'crop', 'map_density', 'map_crop', 'dump', 'jump', 'have', 'spare']
+COUNTS = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps']
+INPUTS = ['columns', 'rows', 'gain', 'base', 'time_us', 'lv_av_bits', 'tv_bits', 'av_bits', 'sv_bits']
+
+
+def parse(d):
+    magic, version, size, boot = struct.unpack_from('<4I', d, 0)
+    if magic != 0x564d5247 or version != 1 or size != 2340 or len(d) < size: raise ValueError('not a meter view state of version 1')
+    r = dict(boot=boot)
+    r.update(zip(BYTES, d[16:28])); r.update(zip(COUNTS, struct.unpack_from('<17I', d, 28))); r.update(zip(INPUTS, struct.unpack_from('<9I', d, 96)))
+    r['exposure'], r['mean'] = struct.unpack_from('<2i', d, 132)
+    r['surface'] = struct.unpack_from('<4I', d, 140); r['root'], r['map'] = struct.unpack_from('<2I', d, 156)
+    for k, name in enumerate(('scene', 'older', 'fresh', 'falloff')): r[name] = struct.unpack_from('<80h', d, 164 + 160 * k)
+    r['shown'] = struct.unpack_from('<80b', d, 804); r['next'] = struct.unpack_from('<80b', d, 884)
+    r['sum'] = struct.unpack_from('<80I', d, 964); r['count'] = struct.unpack_from('<80H', d, 1284)
+    f = lambda bits: struct.unpack('<f', struct.pack('<I', bits))[0]
+    r['tv'], r['av'], r['sv'], r['lv_av'] = (f(r[k]) for k in ('tv_bits', 'av_bits', 'sv_bits', 'lv_av_bits'))
+    return r
+
+
+def main(argv):
+    for path in argv:
+        r = parse(open(path, 'rb').read()); n = ZONES[r['density']] if r['density'] < 3 else 0
+        print(f"{path}: boot {r['boot']:08x}  layout {r['density']} ({n} zones)  crop {r['crop']}  keys: half {r['half']} full {r['full']} frozen {r['frozen']} shown {r['show']}")
+        print('  ' + '  '.join(f"{k} {r[k]}" for k in COUNTS))
+        print(f"  blocks {r['columns']} x {r['rows']}  live view: gain {r['gain']} / {r['base']}, {r['time_us']} us, Av {r['lv_av']:.2f}  set: Tv {r['tv']:.3f} Av {r['av']:.3f} Sv {r['sv']:.3f} -> {r['exposure'] / 256:.3f}  frame mean {r['mean'] / 256:.3f}")
+        print(f"  surface: format {r['surface'][0]}, {r['surface'][1]} x {r['surface'][2]}, buffer {r['surface'][3]:#x}  root {r['root']:#x}")
+        ev = lambda v: '   .' if v == -32768 else f"{(v - r['exposure'] - 2214) / 256:+.1f}"
+        print('  zones, EV against the exposure set (last frame): ' + ' '.join(ev(v) for v in r['scene'][:n]))
+        print('  shown, thirds: ' + ' '.join(f'{v:+d}' for v in r['shown'][:n]))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
