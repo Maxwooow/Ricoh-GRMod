@@ -1178,7 +1178,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1185,19 +1348,98 @@
+@@ -1185,19 +1348,100 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1236,6 +1236,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (test.meterView) {
 +    if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
 +    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics');
++    // Not with an interface theme (uiskin/): the theme's own controls sit where the zones are drawn; the owner's decision, 2026-12-31.
++    if (features.modernTheme) fail('bad-edit', 'the zone metering display cannot be combined with an interface theme');
 +    installMeterView(patch, meter!);
 +  }
 +  // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.

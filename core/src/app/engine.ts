@@ -1393,6 +1393,9 @@ export class Engine {
     if (flashTtl && !this.info.features.flashTtl) throw new FirmwareError('bad-edit', 'flash TTL needs GR IV firmware 1.20 or 1.21');
     if (options && options.meterLog && (!this.info.features.flashTtl || flashTtl)) throw new FirmwareError('bad-edit', 'the meter log (test builds) needs GR IV firmware 1.20 or 1.21, without flash TTL');
     if (options && options.meterView && (!this.info.features.flashTtl || options.meterLog)) throw new FirmwareError('bad-edit', 'the meter view (test builds) needs GR IV firmware 1.20 or 1.21, without the meter log');
+    // The zone metering display is not made for the interface themes (their own controls sit where the zones are drawn; the owner's
+    // decision, 2026-12-31): one or the other. The app undoes one when the other is chosen; this is the build's own refusal.
+    if (options && options.meterView && options.theme !== undefined && options.theme !== 'original') throw new FirmwareError('bad-edit', 'the zone metering display cannot be combined with an interface theme (Modern, iOS Style)');
     if (flashTtl && clarity.length > 0) throw new FirmwareError('bad-clarity', 'flash TTL cannot be combined with the clarity-table soft focus of 0.4.x');
     if (options && options.videoAf !== undefined && typeof options.videoAf !== 'boolean') throw new FirmwareError('bad-edit', 'videoAf must be boolean');
     const videoAf = !!(options && options.videoAf);
