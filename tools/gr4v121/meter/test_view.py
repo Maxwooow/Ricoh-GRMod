@@ -84,15 +84,20 @@ def is_stub(t):       # a push first, and the context loaded into r0 within its 
     return CTX <= t < END and word(t) in (0xe92d4010, 0xe92d500f) and any(word(t + 4 * k) == MOVW0 and word(t + 4 * k + 4) == MOVT0 for k in range(1, 5))
 sites = [BASE + o for o in range(0, len(image) - 4, 4) if image[o + 3] in (0xea, 0xeb) and is_stub(target(BASE + o))]
 bl = [a for a in sites if word(a) >> 24 == 0xeb]; b = [a for a in sites if word(a) >> 24 == 0xea]
-assert len(bl) == 1 and len(b) == 4, (list(map(hex, bl)), list(map(hex, b)))
+assert len(bl) == 1 and len(b) >= 4, (list(map(hex, bl)), list(map(hex, b)))
 FRAME_CALL = bl[0]
 JPEG = [a for a in b if word(target(a) + 4) == 0xe5912008][0]; b = [a for a in b if a != JPEG]      # the stub's `ldr r2, [r1, #8]`
-render = [a for a in b if sum(1 for x in b if target(x) == target(a)) == 2]; NOTIFY = [a for a in b if a not in render][0]
-assert len(render) == 2
+counts = {t: sum(1 for x in b if target(x) == t) for t in {target(x) for x in b}}
+render_all = sorted(a for a in b if counts[target(a)] >= 2); NOTIFY = [a for a in b if counts[target(a)] == 1][0]
+# an interface theme (uiskin/privateframe.ts) has its own copies of the layer render, each with the two branches: pairs 0x20 apart
+assert len(render_all) % 2 == 0 and len([a for a in b if counts[target(a)] == 1]) == 1, list(map(hex, b))
+render = render_all[:2]; THEME_COPIES = [(render_all[k], render_all[k + 1]) for k in range(2, len(render_all), 2)]
+assert all(y - x == 0x20 for x, y in THEME_COPIES)
 last_branch = lambda stub: [a for a in range(stub, stub + 0x40, 4) if word(a) >> 24 == 0xea][0]
 RENDER_END = target(last_branch(target(render[0])))
 NOTIFY_ON = target(last_branch(target(NOTIFY)))          # the camera's second instruction, or sensor shift's stub
-OTHERS = dict(shade=render[1] - render[0] != 0x20, shift=NOTIFY_ON != NOTIFY + 4)
+# (an addition installed later may enter Notify first and come on to this stub: the iOS Style theme's touch module does)
+OTHERS = dict(shade=render[1] - render[0] != 0x20, shift=word(last_branch(target(NOTIFY)) - 4) != 0xe5903760)
 FRAME_AE = None  # found when the stub calls it
 
 mu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
