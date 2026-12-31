@@ -5,7 +5,7 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
-import {isBadgeImage,neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
+import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages} from '../../../theme/neutral-icons';
 import {CAPTIONED,ICON_CANVAS_H} from './captions';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
@@ -18,11 +18,19 @@ import {APPLE_IMAGES} from './apple-data';
 import {APPLE2_IMAGES} from './apple-data2';
 import {APPLE_TILE_SOURCE} from './apple-tiles';
 import {extraIconId} from '../slots';
+import {SOFT_LEVEL_ICON_IDS} from '../exposure';
+import {ADJ_FUNCTION_ICONS} from './wheel';
+import {DATESTAMP_ICON_IDS} from '../datestamp-menu';
+import {directFlashLists} from '../directflash-menu';
+import {GRID_ICON_IDS,SHADE_ICON_IDS} from '../viewmenu';
 import {APPLE3_IMAGES} from './apple-data3';
 import {APPLE3K_IMAGES} from './apple-data-3k';
 import {installAppleBlit} from './apple-blit';
 import {installApplePanels} from './apple-panels';
 import {prepareStockMenu,installStockMenu,type StockMenuReport} from './stockmenu';
+/** The additions' icons on a tile: the functions of the ADJ lever (wheel.ts), soft focus's levels, the date imprint's styles, Direct Flash's values, the custom grids and the shade's levels. */
+export const addedTileIcons=():number[]=>[...ADJ_FUNCTION_ICONS,...SOFT_LEVEL_ICON_IDS,...Object.values(DATESTAMP_ICON_IDS),
+ ...directFlashLists().flatMap(l=>l.icons.map((_,k)=>l.firstIcon+k)),...Object.values(GRID_ICON_IDS),...SHADE_ICON_IDS];
 export interface UiSkinAsset {id:number;width:number;height:number;ink?:readonly number[]}
 export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
 /** iOS Style: the MENU's own icons (stockmenu.ts) in the last install, or null. */
@@ -40,6 +48,7 @@ export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
  * without it is the Modern theme's byte for byte.
  */
 export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;ratios?:readonly {icon:number;label:string}[];adjSlots?:number;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
+ if(!options.appleLive)iconbin=iconbin.slice(); // the additions' own icons are redrawn in place, below
  const c=createSkinCatalog(patch,iconbin);
  // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
  const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
@@ -91,6 +100,18 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  }
  for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
  if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
+ // Modern theme: the icons of GR Mod's additions are drawn as the camera's menu icons, on a dark tile, which stood as a dark square in the
+ // ADJ strip and on the white selection: they get the glyph alone, in the theme's states, the first in the place of the icon itself. (An added look's icon stays as it is: it
+ // is the user's own picture. iOS Style is without this.)
+ if(!options.appleLive){
+  const inTheme=new Set(Object.values(c.assets).map(a=>a.id));
+  for(const id of addedTileIcons()){
+   const at=patch.word(c.catalogAddress+id*4);if(!at||inTheme.has(id))continue;
+   const d=new DataView(patch.read(at,12).buffer),w=d.getUint16(2,true),h=d.getUint16(4,true),from=d.getUint32(8,true)*4;
+   const images=modernTileImages(id,w,h,iconbin.slice(from,from+w*h*4),ADJ_FUNCTION_ICONS.includes(id));if(!images)throw new Error('theme: not a tile, icon '+id);
+   for(const a of images){if(a.name===`icon-${id}-light`){iconbin.set(a.pixels,from);c.aliasNative(a.name,id,a.ink);}else c.register(a.name,c.allocate(),a.width,a.height,a.pixels,'addition '+a.name,a.ink,false,false);}
+  }
+ }
  // iOS Style: its images (apple-data.ts: the live view; apple-data2.ts: the side panels, buttons, vertical fonts; apple-data3.ts: the
  // mode button, the left column's readings, the exposure panel's titles, the quick grid)
  const apple=!!options.appleLive;

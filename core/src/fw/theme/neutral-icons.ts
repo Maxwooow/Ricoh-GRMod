@@ -46,7 +46,7 @@ function compactInk(source: ThemeImage): { mask: Uint8Array; orange?: Uint8Array
 
 /** Menu artwork starts at the left ink edge. Live-view artwork stays centered.
  * Dark variants are composited over the solid white focus bar, as in Modern. */
-function paint(id: number, state: string, width: number, height: number, mask: Uint8Array, orange?: Uint8Array): MenuImage {
+function paint(id: number, state: string, width: number, height: number, mask: Uint8Array, orange?: Uint8Array, centred = false): MenuImage {
   const dark = state === 'dark' || state === 'value-dark';
   const value = state === 'value' || state === 'value-dark';
   const alpha = wheelOpacity[state] ?? 255;
@@ -60,7 +60,7 @@ function paint(id: number, state: string, width: number, height: number, mask: U
     top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
   }
   if (right <= left || top + shiftY < 0) throw new Error('invalid caption-free icon ' + id);
-  const shiftX = state === 'light' ? 0 : -left;
+  const shiftX = state === 'light' || centred ? 0 : -left;
   const ink = [left + shiftX, top + shiftY, right + shiftX, bottom + shiftY];
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i]) continue;
@@ -98,4 +98,55 @@ export function neutralMenuImage(name: string): MenuImage | undefined {
 export function modernRatioImages(id: number, label: string): MenuImage[] {
   const mask = ratioInk(label);
   return ['light', 'dark', 'menu-light', ...Object.keys(wheelOpacity)].map((state) => paint(id, state, 60, 40, mask));
+}
+
+/** The colour of the theme's menu page: 32 at the top, 24 at the bottom. */
+const MENU_PAGE = [28, 28, 29];
+/** The glyph of an icon that GR Mod draws as the camera draws its menu icons: on a dark tile (53, 53, 54) with a grey frame
+ * (128) one pixel wide and nothing around it. The coverage of white over the tile; the date imprint's digits are orange.
+ * undefined when the image is not such a tile. */
+function tileInk(width: number, height: number, rgba: Uint8Array): { mask: Uint8Array; orange: Uint8Array } | undefined {
+  const at = (x: number, y: number) => (y * width + x) * 4;
+  const is = (x: number, y: number, r: number, b: number) => { const p = at(x, y); return rgba[p] === r && rgba[p + 1] === r && rgba[p + 2] === b && rgba[p + 3] === 255; };
+  let x0 = 0, y0 = 0;
+  while (x0 < width && !rgba[at(x0, height >> 1) + 3]) x0++;
+  while (y0 < height && !rgba[at(width >> 1, y0) + 3]) y0++;
+  const x1 = width - 1 - x0, y1 = height - 1 - y0;
+  if (x1 - x0 < 8 || y1 - y0 < 8 || !is(x0 + 1, y0 + 1, 53, 54)) return;
+  const mask = new Uint8Array(width * height), orange = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const p = at(x, y);
+    if (x < x0 || x > x1 || y < y0 || y > y1) { if (rgba[p + 3]) return; continue; }
+    if (x === x0 || x === x1 || y === y0 || y === y1) { if (!is(x, y, 128, 128)) return; continue; }
+    if (rgba[p + 3] !== 255) return;
+    if (rgba[p] > rgba[p + 2] + 32) { mask[p >> 2] = 255; orange[p >> 2] = 1; }
+    else mask[p >> 2] = Math.max(0, Math.round((rgba[p] - 53) * 255 / 202));
+  }
+  return { mask, orange };
+}
+
+/** An addition's icon without its tile, for the theme. The glyph is the addition's own, pixel for pixel and at its place in the image,
+ * soft edges included. An ADJ function's (`adj`) is as grey as the theme's own functions are, and has a state for the ADJ strip, blended over the strip's glass (wheel.ts); the others,
+ * more than sixty and in menus only, have two, to keep the file small: on the menu's page and on the white selection. */
+export function modernTileImages(id: number, width: number, height: number, rgba: Uint8Array, adj = false): MenuImage[] | undefined {
+  const ink = tileInk(width, height, rgba);
+  if (!ink) return;
+  const greys: Record<string, number> = adj ? { 'menu-light': 165, value: 112, strip: 183 } : { light: 255 };
+  return ['light', 'dark', ...(adj ? ['value-dark', 'menu-light', 'value', 'strip'] : [])].map((state) => {
+    const grey = greys[state];
+    if (grey === undefined) return paint(id, state, width, height, ink.mask, ink.orange, true);
+    const image = { ...paint(id, 'light', width, height, ink.mask, ink.orange, true), name: `icon-${id}-${state}` };
+    // The camera's bitmap writer puts an image's opacity in place of the menu's own, so a soft edge would let through what lies under
+    // the menu: on the menu's dark page the glyph is composed with the page's colour, as the dark states are with white.
+    for (let p = 0; p < image.pixels.length; p += 4) {
+      const a = image.pixels[p + 3] / 255;
+      if (!a) continue;
+      for (let c = 0; c < 3; c++) {
+        const tone = ink.orange[p >> 2] ? image.pixels[p + c] : grey;
+        image.pixels[p + c] = state === 'strip' ? tone : Math.round(MENU_PAGE[c] + (tone - MENU_PAGE[c]) * a);
+      }
+      if (state !== 'strip') image.pixels[p + 3] = 255;
+    }
+    return image;
+  });
 }

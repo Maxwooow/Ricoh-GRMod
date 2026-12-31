@@ -11844,7 +11844,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,164 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
@@ -11852,7 +11852,7 @@ new file mode 100644
 + */
 +import type {Patch} from '../build';
 +import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
-+import {isBadgeImage,neutralMenuImage,modernRatioImages} from '../../../theme/neutral-icons';
++import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages} from '../../../theme/neutral-icons';
 +import {CAPTIONED,ICON_CANVAS_H} from './captions';
 +import {createSkinCatalog,type SkinCatalogReport} from './resources';
 +import {installUiSkinRuntime} from './runtime';
@@ -11865,11 +11865,19 @@ new file mode 100644
 +import {APPLE2_IMAGES} from './apple-data2';
 +import {APPLE_TILE_SOURCE} from './apple-tiles';
 +import {extraIconId} from '../slots';
++import {SOFT_LEVEL_ICON_IDS} from '../exposure';
++import {ADJ_FUNCTION_ICONS} from './wheel';
++import {DATESTAMP_ICON_IDS} from '../datestamp-menu';
++import {directFlashLists} from '../directflash-menu';
++import {GRID_ICON_IDS,SHADE_ICON_IDS} from '../viewmenu';
 +import {APPLE3_IMAGES} from './apple-data3';
 +import {APPLE3K_IMAGES} from './apple-data-3k';
 +import {installAppleBlit} from './apple-blit';
 +import {installApplePanels} from './apple-panels';
 +import {prepareStockMenu,installStockMenu,type StockMenuReport} from './stockmenu';
++/** The additions' icons on a tile: the functions of the ADJ lever (wheel.ts), soft focus's levels, the date imprint's styles, Direct Flash's values, the custom grids and the shade's levels. */
++export const addedTileIcons=():number[]=>[...ADJ_FUNCTION_ICONS,...SOFT_LEVEL_ICON_IDS,...Object.values(DATESTAMP_ICON_IDS),
++ ...directFlashLists().flatMap(l=>l.icons.map((_,k)=>l.firstIcon+k)),...Object.values(GRID_ICON_IDS),...SHADE_ICON_IDS];
 +export interface UiSkinAsset {id:number;width:number;height:number;ink?:readonly number[]}
 +export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
 +/** iOS Style: the MENU's own icons (stockmenu.ts) in the last install, or null. */
@@ -11887,6 +11895,7 @@ new file mode 100644
 + * without it is the Modern theme's byte for byte.
 + */
 +export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;ratios?:readonly {icon:number;label:string}[];adjSlots?:number;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
++ if(!options.appleLive)iconbin=iconbin.slice(); // the additions' own icons are redrawn in place, below
 + const c=createSkinCatalog(patch,iconbin);
 + // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
 + const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
@@ -11938,6 +11947,18 @@ new file mode 100644
 + }
 + for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
 + if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
++ // Modern theme: the icons of GR Mod's additions are drawn as the camera's menu icons, on a dark tile, which stood as a dark square in the
++ // ADJ strip and on the white selection: they get the glyph alone, in the theme's states, the first in the place of the icon itself. (An added look's icon stays as it is: it
++ // is the user's own picture. iOS Style is without this.)
++ if(!options.appleLive){
++  const inTheme=new Set(Object.values(c.assets).map(a=>a.id));
++  for(const id of addedTileIcons()){
++   const at=patch.word(c.catalogAddress+id*4);if(!at||inTheme.has(id))continue;
++   const d=new DataView(patch.read(at,12).buffer),w=d.getUint16(2,true),h=d.getUint16(4,true),from=d.getUint32(8,true)*4;
++   const images=modernTileImages(id,w,h,iconbin.slice(from,from+w*h*4),ADJ_FUNCTION_ICONS.includes(id));if(!images)throw new Error('theme: not a tile, icon '+id);
++   for(const a of images){if(a.name===`icon-${id}-light`){iconbin.set(a.pixels,from);c.aliasNative(a.name,id,a.ink);}else c.register(a.name,c.allocate(),a.width,a.height,a.pixels,'addition '+a.name,a.ink,false,false);}
++  }
++ }
 + // iOS Style: its images (apple-data.ts: the live view; apple-data2.ts: the side panels, buttons, vertical fonts; apple-data3.ts: the
 + // mode button, the left column's readings, the exposure panel's titles, the quick grid)
 + const apple=!!options.appleLive;
@@ -13546,7 +13567,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/wheel.ts b/core/src/fw/gr4v120/as
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/wheel.ts
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,139 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Native list records, controller callbacks and hit testing retained; geometry is private to three controllers. */
 +import {UI_SKIN_DESIGN as D} from './design';
@@ -13557,7 +13578,13 @@ new file mode 100644
 +import {CAPTION_LIST_WIDTH,CAPTION_X,captionedAssets,installCaptions} from './captions';
 +import type {SkinAsset,UiSkinRuntimeReport} from './runtime';
 +import {ADJ_FRAMES,ADJ_ICONS} from '../adjslots';
++import {EP_ICON_ID} from '../exposure';
++import {LAMP_ICON_ID} from '../lamp';
++import {SHIFT_ICON_ID} from '../shift';
++import {SOFT_FOCUS_ICON_ID} from '../softfocus';
 +import {adr,adrHex} from '../../target';
++/** The ADJ functions that additions bring: soft focus, exposure preview, constant light, sensor shift. */
++export const ADJ_FUNCTION_ICONS:readonly number[]=[SOFT_FOCUS_ICON_ID,EP_ICON_ID,LAMP_ICON_ID,SHIFT_ICON_ID];
 +export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number;rowsForLanguage?:number;textRow?:number;adjSlots?:number}
 +export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,options:UiSkinWheelOptions={}) {
 + const report:UiSkinRuntimeReport={hooks:[],symbols:{},fallbacks:[]};
@@ -13651,7 +13678,10 @@ new file mode 100644
 + // Selected top function is tagged by a separate exact vtable; no object storage is repurposed.
 + const topSelectedVt=clone('top_selected_icon',adr(0x53ecec40));
 + const selectedTopDraw=emit('top_selected_draw',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#24; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r0,r5; mov r1,#1; bl #${lookup}; mov r7,r0; strh r7,[r4,#0xea]; ldrb r0,[r4,#0xf1]; str r0,[sp]; add r0,sp,#8; mov r1,r4; add r2,r4,#0x30; ldrb r3,[r4,#0xf0]; bl #${adrHex(0x5359a24c)}; add r0,r4,#0x64; str r0,[sp]; mov r0,r6; ldr r1,[sp,#8]; ldr r2,[sp,#12]; mov r3,r7; bl #${blendTop}; cmp r0,#0; beq native; mov r0,r4; mov r1,r6; bl #${adrHex(0x535ab380)}; b end; native: mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; end: strh r5,[r4,#0xea]; add sp,sp,#24; pop {r4,r5,r6,r7,ip,pc}`);
-+ const ordinaryTopDraw=emit('top_ordinary_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r0,r5; mov r1,#0; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}`);
++ // The additions' functions (install.ts, addedTileIcons) have an image for the strip, blended over it as the selected icon is, for their soft edges.
++ const stripOwn=ADJ_FUNCTION_ICONS.filter(id=>assets[`icon-${id}-strip`]);
++ const ownTopDraw=stripOwn.length?emit('top_own_draw',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#24; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ${stripOwn.map(id=>`movw r2,#${id}; cmp r5,r2; movweq r7,#${assets[`icon-${id}-strip`].id}`).join('; ')}; strh r7,[r4,#0xea]; ldrb r0,[r4,#0xf1]; str r0,[sp]; add r0,sp,#8; mov r1,r4; add r2,r4,#0x30; ldrb r3,[r4,#0xf0]; bl #${adrHex(0x5359a24c)}; add r0,r4,#0x64; str r0,[sp]; mov r0,r6; ldr r1,[sp,#8]; ldr r2,[sp,#12]; mov r3,r7; bl #${blendTop}; cmp r0,#0; beq native; mov r0,r4; mov r1,r6; bl #${adrHex(0x535ab380)}; b end; native: mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; end: strh r5,[r4,#0xea]; add sp,sp,#24; pop {r4,r5,r6,r7,ip,pc}`):0;
++ const ordinaryTopDraw=emit('top_ordinary_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ${stripOwn.map(id=>`movw r2,#${id}; cmp r5,r2; beq own; `).join('')}mov r0,r5; mov r1,#0; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}${stripOwn.length?`; own: mov r0,r4; mov r1,r6; pop {r4,r5,r6,lr}; b #${ownTopDraw}`:''}`);
 + patch.setWord(topSelectedVt+0x4c,noDraw,'uiSkin top function root owns single glyph pass');patch.setWord(topIconVt+0x4c,noDraw,'uiSkin top function root owns single glyph pass');
 + // Header+list preparation is called inside each private Controller::Render lock, before native pre-draw.
 + // The header (the page title) is secondary white, ink 233: the text helper's second ink is then 237, transparent, so no dark outline.
