@@ -176,7 +176,7 @@ export const zhTW: Dict = {
   previewLine: '曝光預覽  ·  [拍攝設定] › [曝光設定] › [曝光預覽]和 ADJ（開啟 / 直閃模式時關閉 / 始終關閉）',
   previewLineNoFlash: '曝光預覽  ·  [拍攝設定] › [曝光設定] › [曝光預覽]和 ADJ（開啟 / 關閉）',
   navDate: '時間戳', dateSub: '將日期（可附加影像控制名稱）列印在照片上', dateLine: '時間戳  ·  [拍攝輔助] › [拍攝時間戳]（\'26 10 08 / 2026.10.08 17:34，各可附加名稱）',
-  navTheme: '介面主題', themeOriginal: '原廠', themeModern: '現代化UI', themeSub: '現代化UI（實驗性）：對部分介面UI進行現代化重製；可能出現圖示顯示/版面問題；暫時不能與增加ADJ欄目功能同時使用', themeLine: '現代化UI（實驗性）', themeIos: 'iOS 27 相機風格', themeSubIos: '把取景頁及其白平衡、影像控制面板和濾鏡頁面改成 iPhone 相機的樣式，右側可觸控；MENU 選單保持原廠（Fn 鍵打開的設定頁仍是現代化樣式）；與現代化UI二選一；暫時不能與增加ADJ欄目功能同時使用；樣式仿照 iPhone 相機，GR Mod 與 Apple 無關，也未獲其認可', themeLineIos: 'iOS 27 相機風格介面',
+  navTheme: '介面主題', themeOriginal: '原廠', themeModern: '現代化UI', themeSub: '現代化UI（實驗性）：對部分介面UI進行現代化重製；可能出現圖示顯示/版面問題；暫時不能與增加ADJ欄目功能同時使用；不能與分區測光表同時使用', themeLine: '現代化UI（實驗性）', themeIos: 'iOS 27 相機風格', themeSubIos: '把取景頁及其白平衡、影像控制面板和濾鏡頁面改成 iPhone 相機的樣式，右側可觸控；MENU 選單保持原廠（Fn 鍵打開的設定頁仍是現代化樣式）；與現代化UI二選一；暫時不能與增加ADJ欄目功能同時使用；不能與分區測光表同時使用；樣式仿照 iPhone 相機，GR Mod 與 Apple 無關，也未獲其認可', themeLineIos: 'iOS 27 相機風格介面',
   navAdjSlots: 'ADJ 欄目數', adjSlotsSub: '增加 ADJ 撥杆的欄目數量', adjSlotsLine: 'ADJ 欄目  ·  {n} 個（在[自定義設定] › [ADJ模式設定]中設定）',
   navBrightAuto: '螢幕自動亮度', brightAutoOff: '自動亮度 · 原廠', brightAutoBalanced: '自動亮度 · 稍亮', brightAutoBright: '自動亮度 · 最亮',
   navShadow: '改進版陰影校正', shadowSub: '陰影校正設為[自動]時，根據畫面估計暗部提亮程度（原廠的[自動]因計算溢位，實拍時基本不進行校正）。固定檔位和[關閉]保持不變。',
