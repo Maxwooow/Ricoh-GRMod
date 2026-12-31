@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { Engine, fw } from '../src';
-import { isBadgeImage, modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
+import { CAMERA_ICONS, cameraImage, isBadgeImage, modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
 import { THEME_ADDED, THEME_EXTRA, THEME_ICONS, THEME_MENU, themePixels, type ThemeImage } from '../src/fw/theme/modern-data';
 import { ratioLabel } from '../src/fw/gr4v120/aspect/icon';
 import { CAPTION_FONT, CAPTION_FONT_JA, CAPTION_LIST_WIDTH, CAPTION_TEXTS, ICON_CANVAS_H } from '../src/fw/gr4v120/aspect/uiskin/captions';
@@ -72,7 +72,7 @@ const releases = [
   ['1.21', process.env.GRMOD_GR4_121_FIRMWARE, skin121, runtime121],
 ] as const;
 for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !existsSync(path))(`GR IV ${release}: the tables hold both sets, captioned rows first`, async () => {
-  const engine = await Engine.open(new Uint8Array(readFileSync(path!)));
+  const raw = new Uint8Array(readFileSync(path!)), engine = await Engine.open(raw);
   const built = await engine.buildFirmware([], [{ name: 'Wide', ratio: '65:24' }], [], { theme: 'modern' });
   expect(await engine.inspect(built.file)).toMatchObject({ verified: true, theme: 'modern' });
   const decoded = new fw.Firmware(built.file).decoded;
@@ -89,12 +89,24 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
     for (let a = symbols[table]; word(a); a += 4 * stride) if (word(a) === id) return pixels(word(a + 4 + 4 * column));
     throw new Error(`${table}: no icon ${id}`);
   };
+  // metering's are drawn from the camera's own icons (CAMERA_ICONS), in every language the same
+  const camera = (n: string) => {
+    const [, id, state] = /^icon-(\d+)-(.+)$/.exec(n)!, d = new fw.Firmware(raw).decoded, parts = Object.fromEntries(fw.sectionsOf(d).map((x) => [x.name, Buffer.from(d.buffer, d.byteOffset + x.offset, x.size)]));
+    const at = (a: number) => parts.RTOS.readUInt32LE(a - 0x53000000), record = at((release === '1.20' ? 0x543b3100 : 0x543b4900) + 0x14280 + 4 * +id), from = at(record + 8) * 4;
+    return Buffer.from(cameraImage(+id, state, 40, 40, new Uint8Array(parts.ICONBIN.subarray(from, from + 6400)), images.find((a) => a.n === n)!).pixels);
+  };
   const theme = (n: string) => Buffer.from(themePixels(images.find((a) => a.n === n)!));
   const chinese = (n: string) => (isBadgeImage(n) && neutralMenuImage(n) ? canvas(images.find((a) => a.n === n)!) : neutralMenuImage(n) ? Buffer.from(neutralMenuImage(n)!.pixels) : theme(n));
   const states = ['menu-light', 'dark', ...STEPS];
   for (const id of [...LOOKS, ...FOCUS, ...OTHERS]) states.forEach((s, k) => {
     // an icon without a step of its own is drawn with its menu image there (490)
     const own = `icon-${id}-${s}`, n = images.some((a) => a.n === own) ? own : `icon-${id}-menu-light`, plain = neutralMenuImage(n);
+    if (CAMERA_ICONS.has(id)) {
+      const drawn = camera(n);
+      for (const table of ['wheel05_variant_cn_table', 'wheel05_variant_table']) expect(find(table, 9, id, k).equals(drawn), table + ' ' + n).toBe(true);
+      if (k <= 1) for (const table of ['icon_variant_cn_table', 'icon_variant_table']) expect(find(table, 3, id, k).equals(drawn), table + ' ' + n).toBe(true);
+      return;
+    }
     expect(find('wheel05_variant_cn_table', 9, id, k).equals(chinese(n)), 'zh-CN ' + n).toBe(true);
     expect(find('wheel05_variant_table', 9, id, k).equals(plain ? plain.pixels : theme(n)), n).toBe(true);
     if (k > 1) return;

@@ -5,7 +5,7 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
-import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages,type MenuImage,outdoorImages,OUTDOOR_ICON,OUTDOOR_VALUE_ICONS} from '../../../theme/neutral-icons';
+import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages,type MenuImage,outdoorImages,OUTDOOR_ICON,OUTDOOR_VALUE_ICONS,cameraImage,CAMERA_ICONS,scaleImage,SCALE_ICONS,meteringImages,METERING_ICON} from '../../../theme/neutral-icons';
 import {CAPTIONED,ICON_CANVAS_H} from './captions';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
@@ -52,15 +52,27 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  const c=createSkinCatalog(patch,iconbin);
  // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
  const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
- // Modern theme: Outdoor View Setting's icons, from the camera's own (neutral-icons.ts).
+ // Modern theme: icons drawn from the camera's own (neutral-icons.ts): two ADJ functions with Outdoor View Setting's values, and those of CAMERA_ICONS.
+ const camera=(id:number)=>{const d=new DataView(patch.read(before[id],12).buffer),w=d.getUint16(2,true),h=d.getUint16(4,true),from=d.getUint32(8,true)*4;return[w,h,iconbin.slice(from,from+w*h*4)] as const;};
+ // Equal pictures under one key: one copy in the file.
+ const kept:MenuImage[]=[],same=(a:MenuImage,b:MenuImage)=>a.width===b.width&&a.height===b.height&&a.pixels.every((v,i)=>v===b.pixels[i]);
+ const drawn=(a:MenuImage,id:number,own:boolean,mirror=own)=>{
+  let first=kept.find(b=>same(a,b));if(!first)kept.push(first=a);
+  return c.register(a.name,id,a.width,a.height,a.pixels,'camera '+first.name,a.ink,own,mirror);
+ };
  const outdoor=new Map<string,MenuImage>();
- if(!options.appleLive)for(const id of [OUTDOOR_ICON,...OUTDOOR_VALUE_ICONS]){
-  const d=new DataView(patch.read(before[id],12).buffer),w=d.getUint16(2,true),h=d.getUint16(4,true),from=d.getUint32(8,true)*4;
-  for(const a of outdoorImages(id,w,h,iconbin.slice(from,from+w*h*4)))outdoor.set(a.name,a);
+ if(!options.appleLive){
+  for(const id of [OUTDOOR_ICON,...OUTDOOR_VALUE_ICONS])for(const a of outdoorImages(id,...camera(id)))outdoor.set(a.name,a);
+  for(const a of meteringImages(...camera(METERING_ICON)))outdoor.set(a.name,a);
  }
  const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
   const own=outdoor.get(a.n);
-  if(own){outdoor.delete(a.n);return c.register(a.n,id,own.width,own.height,own.pixels,'outdoor view '+a.n,own.ink,replace,mirror);}
+  if(own){outdoor.delete(a.n);return drawn(own,id,replace,mirror);}
+  const m=options.appleLive?null:/^icon-(\d+)-(.+)$/.exec(a.n),n=m?+m[1]:0;
+  if(m&&(CAMERA_ICONS.has(n)||SCALE_ICONS.includes(n))){
+   const b=CAMERA_ICONS.has(n)?cameraImage(n,m[2],...camera(n),a):scaleImage(n,m[2],...camera(n));
+   return drawn(b,id,replace,mirror);
+  }
   const plain=options.appleLive?null:neutralMenuImage(a.n);
   if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
   // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
@@ -84,6 +96,8 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
   if([514,590,627].includes(native)&&row.variants.some(v=>v.p!==undefined))throw new Error('theme: firmware update icon changed');
   if(!row.variants.some(v=>v.p!==undefined)){
    // Kept as the camera's, but for the current-value dot (499), redrawn in place: every page that draws it shows the theme's.
+   // An icon that the theme leaves on the camera's dark tile: without it.
+   if(!options.appleLive&&CAMERA_ICONS.has(native)){for(const v of row.variants){const b=cameraImage(native,v.variant!,...camera(native));drawn(b,v.variant===row.def?native:c.allocate(),v.variant===row.def);}continue;}
    if(row.opened){put(row.opened,native,true);for(const v of row.variants)if(v.variant!=='light')c.aliasNative(v.n!,native,v.ink);continue;}
    for(const v of row.variants){if(row.action==='preserve-upgrade'&&v.variant==='dark')continue;c.aliasNative(v.n!,native,v.ink);}continue;
   }
@@ -108,7 +122,7 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
  }
  for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
  if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
- for(const [n,a] of outdoor)c.register(n,c.allocate(),a.width,a.height,a.pixels,'outdoor view '+n,a.ink); // the ADJ strip's, which the theme has no picture for
+ for(const a of outdoor.values())drawn(a,c.allocate(),false); // the ADJ strip's, which the theme has no picture for
  // Modern theme: the icons of GR Mod's additions are drawn as the camera's menu icons, on a dark tile, which stood as a dark square in the
  // ADJ strip and on the white selection: they get the glyph alone, in the theme's states, the first in the place of the icon itself. (An added look's icon stays as it is: it
  // is the user's own picture. iOS Style is without this.)

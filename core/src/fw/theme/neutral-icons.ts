@@ -50,7 +50,6 @@ function paint(id: number, state: string, width: number, height: number, mask: U
   const dark = state === 'dark' || state === 'value-dark';
   const value = state === 'value' || state === 'value-dark';
   const alpha = wheelOpacity[state] ?? 255;
-  const shiftY = alpha < 255 ? -2 : 0;
   const pixels = new Uint8Array(width * height * 4);
   let left = width, top = height, right = 0, bottom = 0;
   for (let i = 0; i < mask.length; i++) {
@@ -59,7 +58,8 @@ function paint(id: number, state: string, width: number, height: number, mask: U
     left = Math.min(left, x); right = Math.max(right, x + 1);
     top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
   }
-  if (right <= left || top + shiftY < 0) throw new Error('invalid caption-free icon ' + id);
+  const shiftY = alpha < 255 ? -Math.min(2, top) : 0;
+  if (right <= left) throw new Error('invalid caption-free icon ' + id);
   const shiftX = state === 'light' || centred ? 0 : -left;
   const ink = [left + shiftX, top + shiftY, right + shiftX, bottom + shiftY];
   for (let i = 0; i < mask.length; i++) {
@@ -178,4 +178,149 @@ function centre(mask: Uint8Array, width: number, height: number): Uint8Array {
   const out = new Uint8Array(mask.length), dx = Math.floor((width - right + left) / 2) - left, dy = Math.floor((height - bottom + top) / 2) - top;
   mask.forEach((v, i) => { if (v) out[i + dy * width + dx] = v; });
   return out;
+}
+
+/** Icons that the theme drew as something else than the camera's icon says, or that it left on the camera's dark tile: drawn from the
+ * camera's own pixels, in the theme's states. `base`: the level of the dark tile inside an icon that is more than one tile.
+ * `art`: the theme's own picture of another icon with the right words. `scale`: drawn smaller. `soft`: as grey in the live view as the theme had it. */
+export const CAMERA_ICONS: ReadonlyMap<number, { base?: number; art?: number; soft?: boolean; scale?: number }> = new Map<number, { base?: number; art?: number; soft?: boolean; scale?: number }>([
+  ...[57, 471, 472, 473, 474, // Touch AF: "AF" and a hand for two values, a pencil for Off
+    75, 76, 77, 78, // Electronic Shutter: On and High Speed Only the same
+    79, 80, 81, // Capture Destination: Save to Both as "to IN", both orders of Sequential the same
+    264, 265, 266, // the battery's eco leaf as the charging flash
+    461, 462, // Auto Cancel SR: Off as "Auto On"
+    228, 229, 316, 317, 318, 319, 320, 321, 322, 323, // Highlight / Shadow Correction: Auto of another family, the rest tangled outlines
+    251, 252, // AF Assist Light as a crosshair
+    121, 122, 137, 138, 139, 140, 174, 175, 176, 177, 459, 594, 687, 691, // keys and dials in the hints
+    442, 447, 448, 507, 513, // RAW Development, White Balance adjustment, Base Adjustment ..: without their arrow or slider
+    480, 481, 482, 488, 489, // Airplane Mode Off not struck out, half a leaf, "cancel at power off" On as grey as Off
+    597, 598, 599, 600, // Multi-segment as a chip
+    602, 670, 671, 685, 686, // edit, copyright, bracketing, the two folders
+    74, 88, 372, 373, 622, 695, 696, 697, // the camera's pictures, without the key that is meant
+    403, 404, 405, 419, 439, 463, 464, 465, 466, // left on the tile
+  ].map((id) => [id, {}] as [number, object]),
+  ...[180, 181, 182, 183, 483, 487].map((id) => [id, { soft: true }] as [number, object]), // Wi-Fi: no signal as switched off; with the airplane and the eco leaf of the live view
+  ...[48, 49, 347, 352, 484, 485, 486, 67, 69, 111, 112, 113].map((id) => [id, { base: 54 }] as [number, object]), // "to BW" Off not struck out, the four-way's switch, to Tracking AF; the eco leaf; three of the playback menu's five big ones left in a frame
+  [340, { art: 666 }], // AE Lock as "AFL"
+  [371, { scale: 0.7 }], // the return arrow, close behind "MENU": as wide as the camera's it would touch it
+]);
+/** Coverage of white (and the colour of coloured ink) in a camera icon: over its tile, else over black and its black outline. */
+function cameraInk(width: number, height: number, rgba: Uint8Array, base?: number): { mask: Uint8Array; tint: Map<number, number[]> } {
+  const tile = base === undefined ? tileInk(width, height, rgba) : undefined, tint = new Map<number, number[]>();
+  if (tile && !tile.orange.some((v) => v)) return { mask: tile.mask, tint };
+  const mask = new Uint8Array(width * height), low = base ?? 0;
+  for (let i = 0; i < mask.length; i++) {
+    const [r, g, b, a] = rgba.subarray(i * 4, i * 4 + 4), top = Math.max(r, g, b);
+    const x = i % width, y = Math.floor(i / width);
+    if (low && ((r === 128 && g === 128 && b === 128) || x < 2 || y < 2 || x > width - 3 || y > height - 3)) continue; // a tile's frame
+    mask[i] = Math.max(0, Math.round((top - low) * 255 / (255 - low) * a / 255));
+    if (mask[i] && top - Math.min(r, g, b) > 24) tint.set(i, [r, g, b].map((v) => Math.round(v * 255 / top)));
+  }
+  return { mask, tint };
+}
+/** A mask drawn smaller about the middle: every new pixel the mean of what it covers. */
+function shrink(mask: Uint8Array, width: number, height: number, by: number): Uint8Array {
+  const out = new Uint8Array(mask.length), N = 8;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    let sum = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const u = Math.floor((x + (i + 0.5) / N - width / 2) / by + width / 2), v = Math.floor((y + (j + 0.5) / N - height / 2) / by + height / 2);
+      if (u >= 0 && v >= 0 && u < width && v < height) sum += mask[v * width + u];
+    }
+    out[y * width + x] = Math.round(sum / N / N);
+  }
+  return out;
+}
+/** Where the ink of a theme image begins: seen, not from its notes, which count the shadow. */
+function inkLeft(a: ThemeImage, dark: boolean): number {
+  const px = themePixels(a);
+  for (let x = 0; x < a.w; x++) for (let y = 0; y < a.h; y++) {
+    const p = (y * a.w + x) * 4;
+    if (px[p + 3] > 40 && (dark ? Math.min(px[p], px[p + 1], px[p + 2]) < 200 : Math.max(px[p], px[p + 1], px[p + 2]) > 60)) return x;
+  }
+  return 0;
+}
+/** The theme's image stands where its live-view one does, rather than at the left edge. */
+function inPlace(a: ThemeImage, state: string, light?: ThemeImage): boolean {
+  if (!light || light.p === undefined || a.p === undefined) return false;
+  const own = inkLeft(a, state === 'dark' || state === 'value-dark');
+  return Math.abs(own - inkLeft(light, false)) < own;
+}
+const lightOf = (id: number) => THEME_ICONS.find((r) => r.native === id)?.variants.find((v) => v.variant === 'light');
+/** The theme has this picture for the live view (`light`) too. */
+const sharesLight = (id: number, a: ThemeImage): boolean => a.p !== undefined && a.p === lightOf(id)?.p;
+/** One state of such an icon. `like`: the theme's image that it takes the place of (undefined: the theme has none). */
+export function cameraImage(id: number, state: string, width: number, height: number, rgba: Uint8Array, like?: ThemeImage): MenuImage {
+  const how = CAMERA_ICONS.get(id)!;
+  // Where the theme has one picture for the live view and the menu, so do these. (One for the light selection too would not be seen there: the theme's had a black edge.)
+  const light = lightOf(id);
+  if (state === 'menu-light' && like && sharesLight(id, like)) return { ...cameraImage(id, 'light', width, height, rgba, light as ThemeImage), name: `icon-${id}-${state}` };
+  const art = how.art === undefined ? undefined : THEME_ICONS.find((r) => r.native === how.art)?.variants.find((v) => v.variant === 'light');
+  const { mask: full, tint } = art ? { mask: compactInk(art as ThemeImage).mask, tint: new Map<number, number[]>() } : cameraInk(width, height, rgba, how.base);
+  const mask = how.scale ? shrink(full, width, height, how.scale) : full;
+  const image = paint(id, state, width, height, mask, undefined, !like || !!how.scale || inPlace(like, state, light as ThemeImage | undefined));
+  let grey = 255;
+  if (how.soft && state === 'light' && like) {
+    const own = themePixels(like);
+    grey = 0;
+    for (let p = 0; p < own.length; p += 4) if (own[p + 3] > 200) grey = Math.max(grey, own[p]);
+    for (let p = 0; p < image.pixels.length; p += 4) if (image.pixels[p + 3]) image.pixels.fill(grey, p, p + 3);
+  }
+  const page = state === 'menu-light' || state === 'value' || (!like && state === 'light'), dark = state === 'dark' || state === 'value-dark';
+  if (page) onPage(image, new Uint8Array(mask.length), state === 'value' ? 164 : 255, true);
+  if (tint.size) {
+    const first = mask.findIndex((v) => v > 0), left = mask.reduce((l, v, i) => v ? Math.min(l, i % width) : l, width);
+    const by = (image.ink[1] - Math.floor(first / width)) * width + image.ink[0] - left;
+    for (const [i, colour] of tint) {
+      const p = (i + by) * 4, a = mask[i] / 255;
+      colour.forEach((v, c) => { image.pixels[p + c] = dark ? Math.round(255 - (255 - v) * a) : page ? Math.round(MENU_PAGE[c] + (v - MENU_PAGE[c]) * a) : v; });
+    }
+  }
+  return image;
+}
+
+/** The scales under the parameters of an image control, a filter or a bracket: 400 (280, 284) x 60 (50), a line for the marker with labels or a colour
+ * ramp over it. The theme's lines stood at different heights, some through the labels, half of the ramps were gone, and one, two and three bars were all three. */
+export const SCALE_ICONS: readonly number[] = [13, 20, 21, 22, 23, 24, 25, 26, 27, 28, 47, 59, 68, 195, 197, 198, 201, 209, 210, 211, 212, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 617];
+/** The theme's empty panel, white at 16 % or the light one of the selected row, out of its own scales of the usual size: at every point the one with
+ * the least ink. The line of the light ones is always in the same rows: between those above and below it. */
+function scalePanel(dark: boolean): Uint8Array {
+  const all = SCALE_ICONS.filter((id) => id < 600).map((id) => THEME_ICONS.find((r) => r.native === id)!.variants.find((v) => v.variant === (dark ? 'dark' : 'light')) as ThemeImage).filter((a) => a.w === 400 && a.h === 60).map((a) => themePixels(a));
+  const out = all[0].slice(), W = 400 * 4;
+  for (const px of all) for (let p = 0; p < out.length; p += 4) {
+    if (dark ? px[p + 3] === 255 && Math.min(px[p], px[p + 1], px[p + 2]) > Math.min(out[p], out[p + 1], out[p + 2]) : px[p + 3] < out[p + 3]) out.set(px.subarray(p, p + 4), p);
+  }
+  if (dark) for (let y = 35; y < 45; y++) for (let x = 0; x < W; x++) out[y * W + x] = Math.round((out[34 * W + x] * (45 - y) + out[45 * W + x] * (y - 34)) / 11);
+  return out;
+}
+const panels = new Map<boolean, Uint8Array>();
+/** A scale with everything of the camera's, where the camera has it, on the theme's panel: lines and labels in the theme's ink, colours and ramps as they are. */
+export function scaleImage(id: number, state: string, width: number, height: number, rgba: Uint8Array): MenuImage {
+  const dark = state === 'dark';
+  let panel = panels.get(dark);
+  if (!panel) panels.set(dark, panel = scalePanel(dark));
+  const pixels = new Uint8Array(width * height * 4), tiles = id < 47, under0 = id === 197 ? 0 : 191; // the camera's own panel: black at 75 %, or none
+  const ramp = Array.from({ length: height >> 1 }, (_, y) => { let n = 0; for (let x = 30; x < width - 30; x++) if (rgba[(y * width + x) * 4 + 3] === 255) n++; return n > (width - 60) * 0.9; });
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const p = (y * width + x) * 4, py = y < height >> 1 ? y : 60 - height + y, px = x < width >> 1 ? x : 400 - width + x, q = (py * 400 + px) * 4;
+    const rgb = rgba.subarray(p, p + 3), alpha = rgba[p + 3], top = Math.max(...rgb), low = tiles && y < 36 ? 54 : 0; // (the labels' small tiles, without their fill)
+    const own = top - Math.min(...rgb) > 24 || (ramp[y] && x >= 18 && x < width - 18);
+    const a = own ? Math.max(0, (alpha - under0) / (255 - under0)) : Math.max(0, (top - low) / (255 - low)) * alpha / 255;
+    const under = panel[q + 3] / 255, cover = a + under * (1 - a);
+    if (!cover) continue;
+    for (let c = 0; c < 3; c++) {
+      const ink = own && a ? Math.min(255, rgb[c] * alpha / 255 / a) : dark ? 20 : 255;
+      pixels[p + c] = Math.round((ink * a + panel[q + c] * under * (1 - a)) / cover);
+    }
+    pixels[p + 3] = Math.round(cover * 255);
+  }
+  return { name: `icon-${id}-${state}`, width, height, pixels, ink: [0, 1, width, height] };
+}
+
+/** Metering, an ADJ function: the theme has a camera in a frame. The camera's: the segments' ring, stacked. */
+export const METERING_ICON = 249;
+export function meteringImages(width: number, height: number, rgba: Uint8Array): MenuImage[] {
+  const ink = tileInk(width, height, rgba);
+  if (!ink) throw new Error('theme: not a tile, icon ' + METERING_ICON);
+  return tileStates(METERING_ICON, width, height, ink, true);
 }
