@@ -135,6 +135,8 @@ export interface State {
   constantLight: boolean;
   /** Sensor Shift (GR IV 1.20 / 1.21): the picture moved and turned by hand with the shake reduction unit, from ADJ mode or a button. */
   sensorShift: boolean;
+  /** Zone Metering Display (GR IV 1.20 / 1.21): the difference from the exposure set, zone by zone, on the live view while the shutter button is half-pressed. Not with an interface theme: choosing one undoes the other. */
+  meterView: boolean;
   /** 4K movies (GR IV 1.20 / 1.21): the movie menu's Frame Rate becomes Frame Rate / Resolution. */
   movie4k: boolean;
   /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21); the same switch as 4K. */
@@ -194,7 +196,7 @@ export const emptySlot = (): SlotState => ({ names: {}, icon: { mode: 'keep', te
 export const emptySlots = (): Record<SlotId, SlotState> => Object.fromEntries(SLOT_IDS.map(id => [id, emptySlot()])) as Record<SlotId, SlotState>;
 export let state: State = {
   ready: false, page: 'ic', extrasView: 'list', fwBusy: false, model: 'HDF', lang: cameraLang(), langAuto: uiLangPref() === '',
-  slots: emptySlots(), extras: [], lookOrder: [], lookHidden: [], lookOrder3: [], lookHidden3: [], wall: [], ratios: [], ratioBackdrop: 'photo', brightAuto: false, soft: false, dateStamp: false, monoUnlock: false, directFlash: false, hdr: false, hlgPhoto: false, photoFit: false, exposurePreview: false, filmGrain: false, shadowLearn: false, ratioShade: false, ratioShadeTone: 'dark', shadePreview: '75', battery: false, customGrid: false, gridLines: cameraGrid(), framing: defaultFramingGuides(), flashTtl: false, subjectAf: false, lockProtect: false, theme: 'original', afDistance: false, videoAf: false, dimLightAf: false, handheldNight: false, awbLearn: false, movieExposure: false, sensorShift: false, movie4k: false, movie3k: false, movieSr: false, distanceFeet: false, wbPerLook: false, customsFirst: false, lookMenu: false, halationAll: false, haloPreview: 0, haloColour: 'red', constantLight: false, adjSlots: 5, filmCount: 0, previewMode: 'photo', photoRev: 0, activeSlot: 'CY', compareWith: 'orig', library: [], volumes: [],
+  slots: emptySlots(), extras: [], lookOrder: [], lookHidden: [], lookOrder3: [], lookHidden3: [], wall: [], ratios: [], ratioBackdrop: 'photo', brightAuto: false, soft: false, dateStamp: false, monoUnlock: false, directFlash: false, hdr: false, hlgPhoto: false, photoFit: false, exposurePreview: false, filmGrain: false, shadowLearn: false, ratioShade: false, ratioShadeTone: 'dark', shadePreview: '75', battery: false, customGrid: false, gridLines: cameraGrid(), framing: defaultFramingGuides(), flashTtl: false, subjectAf: false, lockProtect: false, theme: 'original', afDistance: false, videoAf: false, dimLightAf: false, handheldNight: false, awbLearn: false, movieExposure: false, sensorShift: false, movie4k: false, movie3k: false, movieSr: false, distanceFeet: false, wbPerLook: false, customsFirst: false, lookMenu: false, halationAll: false, haloPreview: 0, haloColour: 'red', constantLight: false, meterView: false, adjSlots: 5, filmCount: 0, previewMode: 'photo', photoRev: 0, activeSlot: 'CY', compareWith: 'orig', library: [], volumes: [],
   copySource: 'card', parked: [], backups: [], copySel: [], copyInfo: {}, builds: [], showAll: false, toasts: [], onlineOpen: false, toursSeen: [],
 };
 const listeners = new Set<() => void>();

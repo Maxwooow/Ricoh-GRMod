@@ -86,6 +86,7 @@ export const TOURS: Record<TourId, Step[]> = {
     { target: 'ex-f-awb', title: 'navAwb', body: 'tIcFAwbB' },
     { target: 'ex-f-lamp', title: 'navLamp', body: 'tIcFLampB' },
     { target: 'ex-f-shift', title: 'navShift', body: 'tIcFShiftB' },
+    { target: 'ex-f-meter', title: 'navMeter', body: 'tIcFMeterB' },
     { target: 'ex-f-units', title: 'navUnits', body: 'tIcFUnitsB' },
     { target: 'ex-f-wblook', title: 'navWbLook', body: 'tIcFWbLookB' },
     { target: 'ex-f-customs', title: 'navCustomsFirst', body: 'tIcFCustomsFirstB' },

@@ -152,6 +152,8 @@ const FEATURE5_MORE = 128;
 const FEATURE6_IOS_STYLE = 1;
 /** Sixth feature byte: bit 1, zero-crop 3K movies (`movie3k.ts`). */
 const FEATURE6_MOVIE_3K = 2;
+/** Sixth feature byte: bit 2, the zone metering display (`meterview.ts`, `metermenu.ts`); never with a theme (bit 0, or the fifth byte's bit 5). */
+const FEATURE6_METER_VIEW = 4;
 
 /**
  * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
@@ -190,7 +192,8 @@ function encodeRecord(specs: readonly RatioSpec[], revision: BuildRevision, feat
   if (features.wbPerLook && totalSlots === 0) fail('internal', 'white balance per look needs added slots');
   if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
   if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
-  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0);
+  if (features.meterView && (features.iosStyle || features.modernTheme)) fail('internal', 'the zone metering display is not built with an interface theme');
+  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0) | (features.meterView ? FEATURE6_METER_VIEW : 0);
   const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
   const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
   if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
@@ -371,7 +374,9 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
             if (f5 & FEATURE5_MORE) {
               if (p >= rec.length) return null;
               const f6 = rec[p++];
-              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K)) !== 0) return null;
+              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K | FEATURE6_METER_VIEW)) !== 0) return null;
+              if ((f6 & FEATURE6_METER_VIEW) && ((f6 & FEATURE6_IOS_STYLE) || features.modernTheme)) return null;
+              if (f6 & FEATURE6_METER_VIEW) features.meterView = true;
               if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
               if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
               if (f6 & FEATURE6_MOVIE_3K) features.movie3k = true;

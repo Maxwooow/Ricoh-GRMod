@@ -36,6 +36,14 @@ const findWord = (b: Uint8Array, v: number) => { for (let i = 0; i + 4 <= b.leng
 const movImm = (w: number) => ((w >>> 4) & 0xf000) | (w & 0xfff);
 const loaded = (b: Uint8Array, at: number) => (movImm(word(b, at)) | (movImm(word(b, at + 4)) << 16)) >>> 0;
 
+/** The addresses of the words that differ between two images of one length. */
+function diffWords(a: Uint8Array, b: Uint8Array): number[] {
+  const out: number[] = [];
+  if (a.length !== b.length) return [-1];
+  for (let i = 0; i + 4 <= a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) out.push(0x53000000 + i);
+  return out;
+}
+
 for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releases) describe.skipIf(!existsSync(path))(`meter view ${version}`, () => {
   const raw = existsSync(path) ? new Uint8Array(readFileSync(path)) : new Uint8Array();
   const module = Uint8Array.from(Buffer.from(METERVIEW_CODE, 'base64'));
@@ -49,7 +57,17 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(ctx - 0x53000000).toBeGreaterThanOrEqual(a.length);
     const [, slot, alloc, aeHolder, system, appOf, post, invalidate, gridVtable, object, fileHolder, timerHolder, tick, current] = Array.from({ length: 14 }, (_, k) => word(b, ctx + 4 * k));
     expect(slot).toBe(SLOT);
-    expect([alloc, aeHolder, fileHolder, timerHolder, tick]).toEqual(KNOWN);
+    // The state file of the test builds (`meterViewDump`) is not in a build of the app: no file service in the context, nothing written to the card.
+    expect([alloc, aeHolder, fileHolder, timerHolder, tick]).toEqual(KNOWN.map((v, k) => (k === 2 ? 0 : v)));
+    const dump = rtos((await e.buildFirmware([], [], [], { meterView: true, meterViewDump: true } as BuildOptions)).file);
+    expect(findWord(dump, MAGIC)).toBe(ctx);
+    expect(word(dump, ctx + 4 * 10)).toBe(KNOWN[2]);
+    // Nothing else differs but the checksum of the image's own record (its last word).
+    expect(diffWords(b, dump)).toEqual([ctx + 4 * 10, 0x53000000 + b.length - 4]);
+    // The app reads it back from the file, like every other addition.
+    expect(e.info.features.meterView).toBe(true);
+    expect(await e.inspect(on.file)).toMatchObject({ kind: 'modified', verified: true, meterView: true });
+    expect((await e.inspect(new Uint8Array(raw))).meterView).toBeUndefined();
     if (FIXED) expect([system, appOf, post, invalidate, gridVtable, current]).toEqual(FIXED);
     expect([14, 15, 16, 17, 18, 19].map((k) => word(b, ctx + 4 * k))).toEqual(COLOURS);
     expect(word(b, ctx + 80)).toBe(SETTINGS);
@@ -202,13 +220,14 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
 
   it('not together with the meter log (the same call and no chain between test tools)', async () => {
     const e = await Engine.open(raw);
-    await expect(e.buildFirmware([], [], [], { meterLog: true, meterView: true } as BuildOptions)).rejects.toThrow(/meter view/);
+    await expect(e.buildFirmware([], [], [], { meterLog: true, meterView: true } as BuildOptions)).rejects.toThrow(/zone metering display/);
   }, 120000);
 });
 
 describe.skipIf(!existsSync(file111))('meter view, GR IV 1.11', () => {
   it('is not built there', async () => {
     const e = await Engine.open(new Uint8Array(readFileSync(file111)));
-    await expect(e.buildFirmware([], [], [], { dateStamp: true, meterView: true } as BuildOptions)).rejects.toThrow(/meter view/);
+    expect(e.info.features.meterView).toBeUndefined();
+    await expect(e.buildFirmware([], [], [], { dateStamp: true, meterView: true } as BuildOptions)).rejects.toThrow(/zone metering display/);
   }, 120000);
 });

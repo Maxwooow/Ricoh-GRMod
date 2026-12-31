@@ -801,7 +801,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,40 +211,53 @@
+@@ -175,42 +211,59 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -823,6 +823,13 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 -  /** Not on 1.11 (the engine refuses it there): 1.20 and 1.21 only. */
 +  /** The front lamp kept lit, switched in the still menu, on the ADJ lever and by an Fn function (`lamp.ts`); 1.20 and 1.21. */
    constantLight?: boolean;
+-  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/meterview.ts`; the engine refuses it on 1.11): the zone metering display. */
++  /**
++   * The zone metering display (GR IV 1.20 / 1.21): at a half-press the live view shows, zone by zone, how far the scene is
++   * from the exposure set, and can draw the same into the picture; a line of the still menu with its settings, an ADJ lever
++   * function and an Fn function (`meterview.ts`, `metermenu.ts`). Not with an interface theme.
++   */
+   meterView?: boolean;
 -  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/shift.ts`, `movie4k.ts`, `moviesr.ts`; the engine refuses them on 1.11). */
 +  /** The picture moved and turned by hand with the shake reduction unit (`shift.ts`); 1.20 and 1.21. Off unless asked for. */
    sensorShift?: boolean;
@@ -872,7 +879,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    iosStyle?: boolean;
    /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
    hlgPhoto?: boolean;
-@@ -216,16 +265,37 @@
+@@ -218,16 +271,37 @@
  
  /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
  export interface TestOptions {
@@ -902,8 +909,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  flashTtlFiles?: boolean;
 +  /** The live view's block statistics written to the card at a half-press (`meterlog.ts`); not with flash TTL (the same call). */
 +  meterLog?: boolean;
-+  /** The zone metering display, first version on the camera (`meterview.ts`). */
-+  meterView?: boolean;
++  /** The zone metering display writes its state to the card at each release of a half-press (`meterview.ts`). */
++  meterViewDump?: boolean;
 +}
 +
 +/** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -911,7 +918,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -388,7 +458,7 @@
+@@ -390,7 +464,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -920,7 +927,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -400,8 +470,15 @@
+@@ -402,8 +476,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -938,7 +945,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -432,7 +509,10 @@
+@@ -434,7 +515,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -950,7 +957,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -524,7 +604,7 @@
+@@ -526,7 +610,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -959,7 +966,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -653,7 +733,7 @@
+@@ -655,7 +739,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -968,7 +975,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -716,7 +796,7 @@
+@@ -718,7 +802,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -977,7 +984,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -737,8 +817,8 @@
+@@ -739,8 +823,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -988,7 +995,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -824,7 +904,7 @@
+@@ -826,7 +910,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -997,7 +1004,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -958,7 +1038,7 @@
+@@ -960,7 +1044,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -1006,7 +1013,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1096,6 +1176,18 @@
+@@ -1098,6 +1182,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1025,7 +1032,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1105,9 +1197,16 @@
+@@ -1107,9 +1203,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
@@ -1043,7 +1050,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1117,9 +1216,22 @@
+@@ -1119,9 +1222,23 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1061,6 +1068,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (features.awbLearn !== undefined && typeof features.awbLearn !== 'boolean') fail('bad-edit', 'awbLearn must be boolean');
 +  if (features.movieExposure !== undefined && typeof features.movieExposure !== 'boolean') fail('bad-edit', 'movieExposure must be boolean');
 +  if (features.constantLight !== undefined && typeof features.constantLight !== 'boolean') fail('bad-edit', 'constantLight must be boolean');
++  if (features.meterView !== undefined && typeof features.meterView !== 'boolean') fail('bad-edit', 'meterView must be boolean');
 +  for (const name of ['sensorShift', 'movie4k', 'movie3k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
 +  if (features.wbPerLook !== undefined && typeof features.wbPerLook !== 'boolean') fail('bad-edit', 'wbPerLook must be boolean');
 +  if (features.wbPerLook && slots.length === 0) fail('bad-edit', 'white balance per look needs at least one added Image Control slot');
@@ -1068,7 +1076,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1133,33 +1245,92 @@
+@@ -1135,33 +1252,92 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1092,7 +1100,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  const ep = features.exposurePreview ? lineOpts : null;
 +  if (ep && test.exposurePreviewOff) fail('internal', 'exposure preview: the setting or always off, not both');
 +  // The last ADJ lever function: the camera's 0x14, then exposure preview's, Constant Light's and Sensor Shift's.
-+  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0) + (test.meterView ? 1 : 0);
++  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0) + (features.meterView ? 1 : 0);
 +  if (features.adjSoftFocus) icons = installAdjSoftFocus(patch, icons, lastAdj);
 +  // Test 084: the custom grids as values of the Grid Style list (its record in place, before any
 +  // addition copies the list table), their texts and icons, and the shade's.
@@ -1111,7 +1119,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  }
 +  if (features.ratioShade) stillLines.push(shadeStillLine(patch));
 +  // The zone metering display (test builds): its texts and its line, last of the Exposure Settings page.
-+  if (test.meterView) {
++  if (features.meterView) {
 +    installMeterTexts(patch);
 +    icons = installMeterIcon(patch, icons);
 +    stillLines.push(meterStillLine(patch));
@@ -1149,8 +1157,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 -  if (hdrDraw && (!features.dateStamp || test.dateStampFixed)) installHdrStillLine(patch, hdrDraw);
 -  // Halation: added slots that have it, Cinema slots with a preset that are asked to.
 +  // The zone metering display's module and its place at the JPEG step: after the date imprint, before halation and the HDR gain map.
-+  const meter = test.meterView ? installMeterViewModule(patch) : null;
-+  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : test.meterView ? 'zone metering' : 'handheld night');
++  const meter = features.meterView ? installMeterViewModule(patch, { dump: !!test.meterViewDump }) : null;
++  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : features.meterView ? 'zone metering' : 'handheld night');
 +  // Halation: added slots that have it, Cinema slots with a preset that are asked to; with halationAll
 +  // (halation-all.ts) every look, the factory ones and the added ones.
    const halation: HalationLook[] = [];
@@ -1169,7 +1177,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1167,9 +1338,10 @@
+@@ -1169,9 +1345,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1182,7 +1190,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1177,7 +1349,7 @@
+@@ -1179,7 +1356,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1191,25 +1199,25 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1188,19 +1360,117 @@
+@@ -1190,19 +1367,117 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
 +  if (lineOpts) installExposurePreviewLists(patch, lineOpts);
 +  if (features.ratioShade) installShadeList(patch);
 +  if (lamp) installLampList(patch, lamp);
-+  if (test.meterView) installMeterMenu(patch);
++  if (features.meterView) installMeterMenu(patch);
 +  // Exposure preview on the ADJ lever: the function table copied with a 22nd function (after soft
 +  // focus and Direct Flash, which change its records in place; before the ADJ slots' module, which reads it).
 +  const epTable = ep ? installExposurePreviewAdj(patch, ep) : 0;
 +  // Constant Light on the ADJ lever (one more function, after exposure preview's) and as an Fn function.
 +  const lampTable = lamp ? installLampAdj(patch, lamp, lampAdjFunction(!!ep)) : epTable;
 +  if (lamp) installLampFn(patch, lamp);
-+  if (test.meterView) installMeterFn(patch);
++  if (features.meterView) installMeterFn(patch);
 +  // Sensor Shift on the ADJ lever (one more function, the last) and as an Fn function (after Constant Light's, which copies the lists first).
 +  const shiftTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
-+  // The zone metering display on the ADJ lever (test builds; the last function, after Sensor Shift's).
-+  const adjTable = test.meterView ? installMeterAdj(patch, lastAdj) : shiftTable;
++  // The zone metering display on the ADJ lever (the last function, after Sensor Shift's).
++  const adjTable = features.meterView ? installMeterAdj(patch, lastAdj) : shiftTable;
 +  if (shift) installShiftFn(patch, shift);
 +  // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
 +  // With the movie AF as well, Movie SR is Off or Sensor Shift (FHD and 4K): Electronic's margin would cut the AF's phase data.
@@ -1223,7 +1231,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
    // Last: wraps every other settings save/load and user-mode recall hook.
 -  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}) });
-+  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift || test.meterView ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k || features.movie3k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) | (features.movie3k ? MOVIE_3K_BIT : 0) } : {}) });
++  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift || features.meterView ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k || features.movie3k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) | (features.movie3k ? MOVIE_3K_BIT : 0) } : {}) });
    if (features.brightAuto) installBrightAuto(patch, features.brightAuto === 'balanced' ? 'balanced' : 'bright');
    if (features.batteryPercent) icons = installBatteryPercent(patch, icons, !!test.batteryDiag);
    // After the ratios: the diagonals take the point setter the grid view's layout calls then.
@@ -1247,7 +1255,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    if (features.sensorShift) fail('bad-edit', 'the meter log cannot be built together with sensor shift (the same two hooks of the keys)');
 +    installMeterLog(patch);
 +  }
-+  if (test.meterView) {
++  if (features.meterView) {
 +    if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
 +    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics');
 +    // Not with an interface theme (uiskin/): the theme's own controls sit where the zones are drawn; the owner's decision, 2026-12-31.
@@ -1302,7 +1310,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  }
 +  // The zone metering display's state word: after the additions that move the heap's start from where the camera has it,
 +  // before the one that takes what follows wherever it starts.
-+  if (test.meterView) installMeterViewRam(patch);
++  if (features.meterView) installMeterViewRam(patch);
 +  // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
 +  if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
 +  // The iOS Style live view's touch on its right side (uiskin/apple-touch.ts): after everything, the movie AF's 4K part included, as it moves the heap start after
@@ -1313,7 +1321,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
 -  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
 -}
-+  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
++  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.meterView ? { meterView: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/datestamp-menu.ts b/core/src/fw/gr4v120/aspect/datestamp-menu.ts
 --- a/core/src/fw/gr4v120/aspect/datestamp-menu.ts
@@ -7390,7 +7398,7 @@ diff --git a/core/src/fw/gr4v120/aspect/meterview.ts b/core/src/fw/gr4v120/aspec
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/meterview.ts
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,265 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * The zone metering display, first version on the camera (GR IV 1.20 / 1.21, TEST BUILDS ONLY: `meterView` of
@@ -7505,8 +7513,9 @@ new file mode 100644
 + * which runs before what was there. So a picture is worked on in this order: halation's glow, the zones, the date
 + * (on top of them), and the film grain (its place is the step's second word) over all of it. Drawn before halation,
 + * the white of the zones would get a glow of its own.
++ * `dump` (test builds): the module writes its state to the card at each release of a half-press (`MVbbbbnn.BIN`, 30 at most).
 + */
-+export function installMeterViewModule(p: Patch): MeterViewModule {
++export function installMeterViewModule(p: Patch, o: { dump?: boolean } = {}): MeterViewModule {
 +  const a = places();
 +  const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
 +  // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
@@ -7520,7 +7529,7 @@ new file mode 100644
 +
 +  const module = meterViewModule();
 +  const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
-+  const ctx = p.append(u32le([METERVIEW_MAGIC, METERVIEW_SLOT, a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
++  const ctx = p.append(u32le([METERVIEW_MAGIC, METERVIEW_SLOT, a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, o.dump ? a.fileService : 0, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
 +  const code = p.append(module, 16);
 +  const entry = code + METERVIEW_ENTRY;
 +  const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
@@ -7534,7 +7543,7 @@ new file mode 100644
 +     bl #${entry}
 +     pop {r0,r1,r2,r3,ip,lr}
 +     ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
-+  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
++  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'zone metering display: the JPEG encode step');
 +  return { ctx, code, entry, object: tableAt, jpegStub };
 +}
 +
@@ -7636,11 +7645,11 @@ new file mode 100644
 +     bl #${entry}
 +     mov r0,#1
 +     pop {r4,pc}`, at), 16);
-+  p.setWord(tableAt, tableAt + 4, 'meter view (test build): the posted message\'s object');
-+  p.setWord(tableAt + 4, callbackStub, 'meter view (test build): the posted message\'s object, its function');
-+  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter view (test build): the frame after the live view AE');
-+  p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter view (test build): the release');
-+  for (const at of renderLast) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
++  p.setWord(tableAt, tableAt + 4, 'zone metering display: the posted message\'s object');
++  p.setWord(tableAt + 4, callbackStub, 'zone metering display: the posted message\'s object, its function');
++  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'zone metering display: the frame after the live view AE');
++  p.setWord(a.notify, branchWord(a.notify, keyStub), 'zone metering display: the release');
++  for (const at of renderLast) p.setWord(at, branchWord(at, renderStub), 'zone metering display: after the UI has drawn a root');
 +  return { ...m, frameStub, keyStub, renderStub, callbackStub };
 +}
 +
@@ -9260,7 +9269,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
  /** Second feature byte: bit 5, the learned Auto for Shadow Correction (`shadowml.ts`). */
  const FEATURE2_SHADOW_LEARN = 32;
  /** Second feature byte: bit 7, a third feature byte follows (after the bytes of bits 1 and 2). */
-@@ -95,10 +104,54 @@
+@@ -95,10 +104,56 @@
  const FEATURE3_BATTERY = 4;
  /** Third feature byte: bit 3, custom grid lines (`grid.ts`); two bytes follow, the 3x3 and the 4x4 style's lines. */
  const FEATURE3_CUSTOM_GRID = 8;
@@ -9313,10 +9322,12 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +const FEATURE6_IOS_STYLE = 1;
 +/** Sixth feature byte: bit 1, zero-crop 3K movies (`movie3k.ts`). */
 +const FEATURE6_MOVIE_3K = 2;
++/** Sixth feature byte: bit 2, the zone metering display (`meterview.ts`, `metermenu.ts`); never with a theme (bit 0, or the fifth byte's bit 5). */
++const FEATURE6_METER_VIEW = 4;
  
  /**
   * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
-@@ -113,7 +166,8 @@
+@@ -113,7 +168,8 @@
      bytes.push(r.length, ...r, n.length, ...n);
    }
    const slots = features.extraSlots?.length ?? 0;
@@ -9326,7 +9337,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    const pictures = features.shutdown?.pictures.length ?? 0;
    const layout = features.lookLayout;
    if (revision >= 3) bytes.push((features.adjSoftFocus ? FEATURE_ADJ_SOFT_FOCUS : 0) | (features.dateStamp ? FEATURE_DATE_STAMP : 0) | (features.monoUnlock ? FEATURE_MONO_UNLOCK : 0) | (slots > 0 ? FEATURE_EXTRA_SLOTS : 0) | (pictures > 0 ? FEATURE_SHUTDOWN : 0) | (features.guard ? FEATURE_GUARD : 0) | (layout ? FEATURE_LOOK_LAYOUT : 0) | (features.directFlash ? FEATURE_DIRECT_FLASH : 0));
-@@ -131,20 +185,30 @@
+@@ -131,20 +187,31 @@
    if (tone !== 'dark' && tone !== 'light') fail('internal', 'unknown shade tone');
    if (tone !== 'dark' && !features.ratioShade) fail('internal', 'a shade tone needs the live-view shade');
    if (features.ratioShade && specs.length === 0) fail('internal', 'the live-view shade needs an added ratio');
@@ -9340,7 +9351,8 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +  if (features.wbPerLook && totalSlots === 0) fail('internal', 'white balance per look needs added slots');
 +  if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
 +  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
-+  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0);
++  if (features.meterView && (features.iosStyle || features.modernTheme)) fail('internal', 'the zone metering display is not built with an interface theme');
++  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0) | (features.meterView ? FEATURE6_METER_VIEW : 0);
 +  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
 +  const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
 +  if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
@@ -9363,7 +9375,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    }
    while (bytes.length % 4) bytes.push(0);
    return Uint8Array.from(bytes);
-@@ -235,8 +299,11 @@
+@@ -235,8 +302,11 @@
      if (f & FEATURE_DIRECT_FLASH) features.directFlash = true;
      if (p < rec.length) {
        const f2 = rec[p++];
@@ -9376,7 +9388,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
        if (f2 & FEATURE2_ADJ_SLOTS) {
          if (p >= rec.length) return null;
          const n = rec[p++];
-@@ -253,7 +320,11 @@
+@@ -253,7 +323,11 @@
        if (f2 & FEATURE2_MORE) {
          if (p >= rec.length) return null;
          const f3 = rec[p++];
@@ -9389,7 +9401,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
          if (f3 & FEATURE3_RATIO_SHADE) {
            if (count === 0) return null;
            features.ratioShade = true;
-@@ -269,16 +340,52 @@
+@@ -269,16 +343,54 @@
          const f4 = p < rec.length ? rec[p] : 0;
          if (f4 !== 0) {
            p++;
@@ -9429,7 +9441,9 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +            if (f5 & FEATURE5_MORE) {
 +              if (p >= rec.length) return null;
 +              const f6 = rec[p++];
-+              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K)) !== 0) return null;
++              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K | FEATURE6_METER_VIEW)) !== 0) return null;
++              if ((f6 & FEATURE6_METER_VIEW) && ((f6 & FEATURE6_IOS_STYLE) || features.modernTheme)) return null;
++              if (f6 & FEATURE6_METER_VIEW) features.meterView = true;
 +              if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
 +              if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
 +              if (f6 & FEATURE6_MOVIE_3K) features.movie3k = true;
@@ -18274,7 +18288,7 @@ diff --git a/core/src/fw/gr4v120/patch.ts b/core/src/fw/gr4v120/patch.ts
    // Additions that append code or icons need the grown layout. The monochrome looks change 13
    // words in place: on their own (or with only same-length edits) the file keeps the official layout.
 -  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.shadowLearn;
-+  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
++  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.meterView || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
    const inPlaceMono = !grows && !!features.monoUnlock;
    const inPlaceLooks = !grows && !!features.lookLayout;
    const { fw, DEC, img, ranges } = await editPayload(officialRaw, edits, clarity, inPlaceMono, inPlaceLooks ? features.lookLayout : undefined);

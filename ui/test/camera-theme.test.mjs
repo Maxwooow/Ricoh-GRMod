@@ -26,7 +26,7 @@ vi.mock('../src/preview', () => ({ decodePreview: vi.fn() }));
 const gr4Info = () => ({
   family: 'gr4', version: '1.21', filename: 'fwdc248b.bin', models: ['STANDARD', 'HDF', 'MONO'],
   capabilities: { build: true, presets: true, wallpaper: false, factoryEntry: false, bridge: false, lookLayout: true },
-  features: { modernTheme: true, maxAdjSlots: 8, softFocus: 'adj', dateStamp: true },
+  features: { modernTheme: true, meterView: true, maxAdjSlots: 8, softFocus: 'adj', dateStamp: true },
   looks: { factory: [11, 12, 13], extraFirst: 38, monoOnly: [] },
   slots: [{ id: 'CY', defaultName: 'Cinema Yellow', names: {} }, { id: 'CG', defaultName: 'Cinema Green', names: {} }],
   contentArea: { film: { x0: 0, y0: 0, x1: 1, y1: 1 }, plain: { x: 0, y0: 0, x1: 1, y1: 1 } },
@@ -107,5 +107,55 @@ describe('the camera theme in project.json', () => {
     await start();
     store.setModel('HDF');
     expect(store.getState().theme).toBe('modern');
+  });
+});
+
+// The zone metering display draws on the camera's own interface only: it is not built with a theme, so the two undo each other.
+describe('the zone metering display and the interface theme', () => {
+  it.each(['modern', 'ios'])('choosing %s switches the display off; switching the display on puts the theme back to Original', async (camera) => {
+    await start();
+    await adopt();
+    store.setMeterView(true);
+    expect(store.getState()).toMatchObject({ meterView: true, theme: 'original' });
+    expect(store.meterViewOn()).toBe(true);
+    store.setTheme(camera);
+    expect(store.getState()).toMatchObject({ meterView: false, theme: camera });
+    expect(store.meterViewOn()).toBe(false);
+    store.setMeterView(true);
+    expect(store.getState()).toMatchObject({ meterView: true, theme: 'original' });
+    expect(store.modernThemeOn()).toBe(false);
+  });
+
+  it('Original leaves the display as it is, and switching the display off leaves the theme', async () => {
+    await start();
+    await adopt();
+    store.setMeterView(true);
+    store.setTheme('original');
+    expect(store.getState()).toMatchObject({ meterView: true, theme: 'original' });
+    store.setTheme('modern');
+    store.setMeterView(false);
+    expect(store.getState()).toMatchObject({ meterView: false, theme: 'modern' });
+  });
+
+  it('comes back after a restart; a file that has both keeps the theme', async () => {
+    await start();
+    await adopt();
+    store.setMeterView(true);
+    await flush();
+    expect(saved()).toMatchObject({ meterView: true, cameraTheme: 'original' });
+    await start();
+    await adopt();
+    expect(store.getState()).toMatchObject({ meterView: true, theme: 'original' });
+    put(PROJECT, { v: 1, model: 'HDF', meterView: true, cameraTheme: 'ios' });
+    await start();
+    expect(store.getState()).toMatchObject({ meterView: false, theme: 'ios' });
+  });
+
+  it('stays off on a firmware that cannot have it', async () => {
+    mocks.engine.open.mockResolvedValue({ ...gr4Info(), features: { modernTheme: true, maxAdjSlots: 8, softFocus: 'adj', dateStamp: true } });
+    await start();
+    await adopt();
+    store.setMeterView(true);
+    expect(store.getState().meterView).toBe(false);
   });
 });

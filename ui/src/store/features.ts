@@ -128,10 +128,10 @@ export function setHandheldNight(handheldNight: boolean): void {
   set({ handheldNight }); scheduleSave();
 }
 export function handheldNightOn(s: State = state): boolean { return !!s.handheldNight && !!s.info?.features.handheldNight; }
-/** The interface theme (GR IV 1.20 / 1.21). Modern and iOS Style are not combined with more than five ADJ lever slots: choosing one undoes the other. */
+/** The interface theme (GR IV 1.20 / 1.21). Modern and iOS Style are not combined with more than five ADJ lever slots, nor with the zone metering display: choosing one undoes the other. */
 export function setTheme(theme: 'original' | 'modern' | 'ios'): void {
   if (theme !== 'original' && !state.info?.features.modernTheme) return;
-  set(theme !== 'original' ? { theme, adjSlots: 5 } : { theme }); scheduleSave();
+  set(theme !== 'original' ? { theme, adjSlots: 5, meterView: false } : { theme }); scheduleSave();
 }
 /** Modern or iOS Style (the Modern theme with the iOS Style live view). */
 export function modernThemeOn(s: State = state): boolean { return s.theme !== 'original' && !!s.info?.features.modernTheme; }
@@ -192,6 +192,12 @@ export function setSensorShift(sensorShift: boolean): void {
   set({ sensorShift }); scheduleSave();
 }
 export function sensorShiftOn(s: State = state): boolean { return !!s.sensorShift && !!s.info?.features.sensorShift; }
+/** The zone metering display. The camera's own interface only: switching it on puts the interface theme back to Original (`setTheme` switches it off). */
+export function setMeterView(meterView: boolean): void {
+  if (meterView && !state.info?.features.meterView) return;
+  set(meterView ? { meterView, theme: 'original' } : { meterView }); scheduleSave();
+}
+export function meterViewOn(s: State = state): boolean { return !!s.meterView && s.theme === 'original' && !!s.info?.features.meterView; }
 export function movie4kOn(s: State = state): boolean { return videoPlusOn(s); }
 export function movie3kOn(s: State = state): boolean { return videoPlusOn(s) && !!s.info?.features.movie3k; }
 export function movieSrOn(s: State = state): boolean { return videoPlusOn(s); }
@@ -209,7 +215,7 @@ export function setAdjSlots(adjSlots: number): void {
 /** The ADJ lever slots the build gets (5: none added). */
 export function adjSlotsOf(s: State = state): number { const max = s.info?.features.maxAdjSlots ?? 5; return s.adjSlots > 5 && s.adjSlots <= max ? s.adjSlots : 5; }
 /** Any addition that is not a slot or a ratio. */
-export function extrasOn(s: State = state): boolean { return !!brightAutoOf(s) || exposurePreviewOn(s) || filmGrainOn(s) || flashTtlOn(s) || handheldNightOn(s) || subjectAfOn(s) || lockProtectOn(s) || modernThemeOn(s) || afDistanceOn(s) || videoAfOn(s) || dimLightAfOn(s) || awbLearnOn(s) || wbPerLookOn(s) || hlgPhotoOn(s) || customsFirstOn(s) || lookMenuOn(s) || movieExposureOn(s) || sensorShiftOn(s) || movie4kOn(s) || movie3kOn(s) || movieSrOn(s) || distanceFeetOn(s) || constantLightOn(s) || softOn(s) || !!s.dateStamp || monoUnlockOn(s) || hasLookLayout(s) || directFlashOn(s) || adjSlotsOf(s) > 5 || hdrOn(s) || batteryOn(s) || (!!customGridOf(s) || (!!s.customGrid && !!s.info?.features.framing && framingValuesOn(s))) || shadowLearnOn(s); }
+export function extrasOn(s: State = state): boolean { return !!brightAutoOf(s) || exposurePreviewOn(s) || filmGrainOn(s) || flashTtlOn(s) || handheldNightOn(s) || subjectAfOn(s) || lockProtectOn(s) || modernThemeOn(s) || afDistanceOn(s) || videoAfOn(s) || dimLightAfOn(s) || awbLearnOn(s) || wbPerLookOn(s) || hlgPhotoOn(s) || customsFirstOn(s) || lookMenuOn(s) || movieExposureOn(s) || sensorShiftOn(s) || movie4kOn(s) || movie3kOn(s) || movieSrOn(s) || distanceFeetOn(s) || constantLightOn(s) || meterViewOn(s) || softOn(s) || !!s.dateStamp || monoUnlockOn(s) || hasLookLayout(s) || directFlashOn(s) || adjSlotsOf(s) > 5 || hdrOn(s) || batteryOn(s) || (!!customGridOf(s) || (!!s.customGrid && !!s.info?.features.framing && framingValuesOn(s))) || shadowLearnOn(s); }
 const MINUS = '\u2212';
 const strengthLabel = (st: SoftFocusStrength | 'custom'): string => t(st === 'weak' ? 'softWeak' : st === 'medium' ? 'softMedium' : st === 'strong' ? 'softStrong' : 'softCustom');
 /** "−2 weak / −3 medium" (−1 first), for confirmations and the copies page. */

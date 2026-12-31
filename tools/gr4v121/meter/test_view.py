@@ -150,7 +150,8 @@ def native(uc, address, size, user):
     if ret is not None: uc.reg_write(UC_ARM_REG_R0, ret)        # the instruction there is `bx lr` (written below)
 log['frame_ae'] = target(target(FRAME_CALL) + 4)     # the stub: push, then the camera's call
 log['cache'] = []; CACHE_OBJECT = 0x58500000
-NATIVE = [CACHE, CACHE_IN, CACHE_OUT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, CURRENT, POST, INVALIDATE, FILE_HOLDER, TIMER_HOLDER, TICK, OPEN, WRITE, CLOSE, log['frame_ae']]
+DUMP = FILE_HOLDER != 0       # a test build: the state is written to the card at each release of a half-press; the app's builds write nothing
+NATIVE = [CACHE, CACHE_IN, CACHE_OUT, ALLOC, AE_HOLDER, SYSTEM, APP_OF, CURRENT, POST, INVALIDATE, TIMER_HOLDER, TICK, OPEN, WRITE, CLOSE, log['frame_ae']] + ([FILE_HOLDER] if DUMP else [])
 for a in NATIVE: mu.mem_write(a, struct.pack('<I', 0xe12fff1e))
 for a in NATIVE: mu.hook_add(UC_HOOK_CODE, native, begin=a, end=a)
 REGS = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11, UC_ARM_REG_R12, UC_ARM_REG_SP, UC_ARM_REG_LR]
@@ -312,10 +313,10 @@ n = len(log['post']); ok = key(3, 1) and field('full') == 0 and key(2, 1) and fi
 for _ in range(3): run_frame()
 ok &= field('show') == 0 and len(log['post']) == n + 1 and callback()
 base = blank(); ok &= rendered(0) and surface() == base
-ok &= len(log['files']) == 1 and log['files'][0][0].startswith('C:\\MV') and log['files'][0][0].endswith('01.BIN') and len(log['files'][0][1]) == field('bytes')
+ok &= (len(log['files']) == 1 and log['files'][0][0].startswith('C:\\MV') and log['files'][0][0].endswith('01.BIN') and len(log['files'][0][1]) == field('bytes')) if DUMP else not log['files']
 for _ in range(12): run_frame()
 ok &= field('show') == 0 and len(log['post']) == n + 1
-check('let go after a picture: the values go (a message, the root drawn without them) and stay away; one file of the state', ok)
+check('let go after a picture: the values go (a message, the root drawn without them) and stay away; one file of the state in a test build, none otherwise', ok)
 
 # 6. the next half-press: the next layout, the second record
 load(rec2); n0 = len(log['post'])
@@ -331,7 +332,7 @@ ok = key(2, 1)
 for _ in range(3): run_frame()
 ok &= field('show') == 0
 callback(); base = blank(); ok &= rendered(0) and surface() == base
-check('released without a picture: the values go (a message, the root drawn without them)', ok and len(log['files']) >= 2)
+check('released without a picture: the values go (a message, the root drawn without them)', ok and (len(log['files']) >= 2 if DUMP else not log['files']))
 # the same layout again, a picture, and the third layout
 ok = key(2, 2) and field('density') == 1
 for _ in range(8): run_frame()

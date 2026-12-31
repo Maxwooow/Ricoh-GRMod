@@ -77,6 +77,7 @@ function FirmwareLine({ info, builds, lang, name }: { info: CopyInfo | undefined
           {s.movieExposure && <span className="chip tiny" title={t('movieExpLine')}><b>{t('navMovieExp')}</b></span>}
           {s.constantLight && <span className="chip tiny" title={t('lampLine')}><b>{t('navLamp')}</b></span>}
           {s.sensorShift && <span className="chip tiny" title={t('shiftLine')}><b>{t('navShift')}</b></span>}
+          {s.meterView && <span className="chip tiny" title={t('meterLine')}><b>{t('navMeter')}</b></span>}
           {s.movie4k && !(s.videoAf && s.movieSr) && <span className="chip tiny" title={t('movie4kLine')}><b>{t('navMovie4k')}</b></span>}
           {s.movie3k && <span className="chip tiny" title={t('movie3kLine')}><b>{t('navMovie3k')}</b></span>}
           {s.movieSr && !(s.videoAf && s.movie4k) && <span className="chip tiny" title={t('movieSrLine')}><b>{t('navMovieSr')}</b></span>}

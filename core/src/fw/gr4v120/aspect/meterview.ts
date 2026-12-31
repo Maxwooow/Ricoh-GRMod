@@ -112,8 +112,9 @@ export interface MeterViewLayout extends MeterViewModule { frameStub: number; ke
  * which runs before what was there. So a picture is worked on in this order: halation's glow, the zones, the date
  * (on top of them), and the film grain (its place is the step's second word) over all of it. Drawn before halation,
  * the white of the zones would get a glow of its own.
+ * `dump` (test builds): the module writes its state to the card at each release of a half-press (`MVbbbbnn.BIN`, 30 at most).
  */
-export function installMeterViewModule(p: Patch): MeterViewModule {
+export function installMeterViewModule(p: Patch, o: { dump?: boolean } = {}): MeterViewModule {
   const a = places();
   const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
   // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
@@ -127,7 +128,7 @@ export function installMeterViewModule(p: Patch): MeterViewModule {
 
   const module = meterViewModule();
   const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
-  const ctx = p.append(u32le([METERVIEW_MAGIC, METERVIEW_SLOT, a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
+  const ctx = p.append(u32le([METERVIEW_MAGIC, METERVIEW_SLOT, a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, o.dump ? a.fileService : 0, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
   const code = p.append(module, 16);
   const entry = code + METERVIEW_ENTRY;
   const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
@@ -141,7 +142,7 @@ export function installMeterViewModule(p: Patch): MeterViewModule {
      bl #${entry}
      pop {r0,r1,r2,r3,ip,lr}
      ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
-  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
+  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'zone metering display: the JPEG encode step');
   return { ctx, code, entry, object: tableAt, jpegStub };
 }
 
@@ -243,11 +244,11 @@ export function installMeterView(p: Patch, m: MeterViewModule): MeterViewLayout 
      bl #${entry}
      mov r0,#1
      pop {r4,pc}`, at), 16);
-  p.setWord(tableAt, tableAt + 4, 'meter view (test build): the posted message\'s object');
-  p.setWord(tableAt + 4, callbackStub, 'meter view (test build): the posted message\'s object, its function');
-  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter view (test build): the frame after the live view AE');
-  p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter view (test build): the release');
-  for (const at of renderLast) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
+  p.setWord(tableAt, tableAt + 4, 'zone metering display: the posted message\'s object');
+  p.setWord(tableAt + 4, callbackStub, 'zone metering display: the posted message\'s object, its function');
+  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'zone metering display: the frame after the live view AE');
+  p.setWord(a.notify, branchWord(a.notify, keyStub), 'zone metering display: the release');
+  for (const at of renderLast) p.setWord(at, branchWord(at, renderStub), 'zone metering display: after the UI has drawn a root');
   return { ...m, frameStub, keyStub, renderStub, callbackStub };
 }
 

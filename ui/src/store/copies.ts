@@ -182,6 +182,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.movieExposure) lines.push(t('movieExpLine'));
   if (summary.constantLight) lines.push(t('lampLine'));
   if (summary.sensorShift) lines.push(t('shiftLine'));
+  if (summary.meterView) lines.push(t('meterLine'));
   if (summary.movie4k && !videoPlus) lines.push(t('movie4kLine'));
   if (summary.movie3k) lines.push(t('movie3kLine'));
   if (summary.movieSr && !videoPlus) lines.push(t('movieSrLine'));

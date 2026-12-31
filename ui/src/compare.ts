@@ -34,6 +34,7 @@ export function featureRows(s: FirmwareSummary, family?: string): { label: strin
     { label: t('navMovieExp'), on: !!s.movieExposure },
     { label: t('navLamp'), on: !!s.constantLight },
     { label: t('navShift'), on: !!s.sensorShift },
+    { label: t('navMeter'), on: !!s.meterView },
     { label: t('navUnits'), on: !!s.distanceFeet, detail: s.distanceFeet ? t('unitsFeet') : undefined },
     { label: t('navAdjSlots'), on: !!s.adjSlots, detail: s.adjSlots ? String(s.adjSlots) : undefined },
     { label: t('ratioLive'), on: !!s.ratioShade, detail: s.ratioShade ? toneLabel(s.ratioShadeTone ?? 'dark') : undefined },

@@ -175,3 +175,19 @@ The owner's decision: the display is not made for the themes. A build with both 
 the app is to undo one when the other is chosen, as it does for a theme and more than five ADJ slots
 (`setTheme` / `setAdjSlots` in ui/src/store/features.ts).
 
+
+## In the app (2026-12-31)
+
+`meterView` is an option of the app's builds now (`BuildOptions.meterView`, `info.features.meterView` on GR IV
+1.20 and 1.21; not on 1.11), recorded in the image like every other addition (sixth feature byte, bit 2:
+`package.ts`; `inspect` gives `meterView: true`). A record with the display and a theme is not accepted.
+
+The state file of the test builds (`C:\MVbbbbnn.BIN` at each release of a half-press) is not in a build of the
+app: the context's file holder word is 0 and `write_out` returns at once. `meterViewDump: true` (a test option)
+puts the file service back; `test_view.py` reads the word and expects the files only then.
+
+The card: Additions page, after Sensor Shift (`ui/src/pages/features.tsx`, icon `Ico.meter`, texts `navMeter`,
+`meterSub`, `tIcFMeterB`, `meterLine` in eight languages; the menu words in them are the camera's own, from
+`metermenu.ts`). `setMeterView(true)` puts the interface theme back to Original and `setTheme` of Modern or iOS
+Style switches the display off (`ui/src/store/features.ts`; `ui/test/camera-theme.test.mjs`). A saved project
+that has both keeps the theme.

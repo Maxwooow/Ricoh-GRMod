@@ -5,7 +5,7 @@ import { FirmwareHero } from '../firmware';
 import { t } from '../i18n';
 import {
   useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
-  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setDistanceFeet, setBrightAuto, setCustomGrid,
+  setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setMeterView, setDistanceFeet, setBrightAuto, setCustomGrid,
 } from '../store';
 import { isFirmware } from './files';
 import { GridDetail, GridThumb, closeGrid, openGrid, useGridArrival } from './grid';
@@ -112,6 +112,8 @@ function ExtrasList() {
   const lampOk = useStore((s) => !!s.info?.features.constantLight);
   const shift = useStore((s) => s.sensorShift);
   const shiftOk = useStore((s) => !!s.info?.features.sensorShift);
+  const meter = useStore((s) => s.meterView);
+  const meterOk = useStore((s) => !!s.info?.features.meterView);
   const feet = useStore((s) => s.distanceFeet);
   const unitsOk = useStore((s) => !!s.info?.features.distanceFeet);
   const wbLook = useStore((s) => s.wbPerLook);
@@ -150,6 +152,7 @@ function ExtrasList() {
       {awbOk && <FeatureCapsule icon={Ico.wb} title={t('navAwb')} sub={t('awbSub')} on={awb} onChange={setAwbLearn} tour="ex-f-awb" />}
       {lampOk && <FeatureCapsule icon={Ico.lamp} title={t('navLamp')} sub={t('lampSub')} on={lamp} onChange={setConstantLight} tour="ex-f-lamp" />}
       {shiftOk && <FeatureCapsule icon={Ico.shift} title={t('navShift')} sub={t('shiftSub')} on={shift} onChange={setSensorShift} tour="ex-f-shift" />}
+      {meterOk && <FeatureCapsule icon={Ico.meter} title={t('navMeter')} sub={t('meterSub')} on={meter} onChange={setMeterView} tour="ex-f-meter" />}
       {unitsOk && (
         <ChoiceCapsule icon={Ico.units} title={t('navUnits')} on={feet} tour="ex-f-units"
           value={feet ? 'ft' : 'm'} onChange={(v) => setDistanceFeet(v === 'ft')}

@@ -81,7 +81,20 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
     ['HLG photo with HDR gain map and added slot', () => [[], [], [], { hlgPhoto: true, hdrGainMap: true, extraSlots: [slot('A1')] }]],
     ...(eng.info.features.modernTheme ? themeRecipes() : []),
     ...(eng.info.features.movie3k ? movie3kRecipes() : []),
+    ...(eng.info.features.meterView ? meterRecipes() : []),
   ];
+
+  /** The zone metering display (1.20 / 1.21), never with a theme: alone, with the additions it goes through (flash TTL, Sensor Shift, the live-view
+   *  shade) and the date imprint, and with every addition and eight ADJ slots (the themes' recipe, the theme taken away). */
+  function meterRecipes(): [string, () => Args][] {
+    const every = themeRecipes().find(([name]) => name.startsWith('Modern theme with every addition'))![1];
+    return [
+      ['zone metering display', () => [[], [], [], { meterView: true }]],
+      ['zone metering display, flash TTL, Sensor Shift, live-view shade, date imprint', () => [[], testRatios(eng), [], { meterView: true, flashTtl: true, sensorShift: true, ratioShade: true, dateStamp: true }]],
+      ['zone metering display with every addition, ADJ slots 8, 3K movies', () => { const a = every(); const { theme: _theme, ...rest } = a[3] as BuildOptions; return [a[0], a[1], a[2], { ...rest, meterView: true, adjSlots: 8, ...(eng.info.features.movie3k ? { movie3k: true } : {}) }]; }],
+      ['zone metering display with a theme', () => [[], [], [], { meterView: true, theme: 'ios' }]],
+    ];
+  }
 
   /** 3K movies (1.20 / 1.21) as the app builds them, with 4K, the movie AF and Movie SR: alone, and in the themes' recipes with every addition. */
   function movie3kRecipes(): [string, () => Args][] {

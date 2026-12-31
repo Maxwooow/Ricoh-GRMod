@@ -161,11 +161,11 @@ describe('the dialog renders', () => {
 describe('the features 0.9.2 reports all show', () => {
   it('featureRows has a row for every feature flag of the summary, under the build summary\'s names', () => {
     const flags = { adjSoftFocus: true, dateStamp: true, monoUnlock: true, brightAuto: 'bright', directFlash: true, hdrGainMap: true, exposurePreview: true, batteryPercent: true,
-      customGrid: { g3: [], g4: [] }, shadowLearn: true, filmGrain: true, flashTtl: true, videoAf: true, awbLearn: true, movieExposure: true, constantLight: true, sensorShift: true,
+      customGrid: { g3: [], g4: [] }, shadowLearn: true, filmGrain: true, flashTtl: true, videoAf: true, awbLearn: true, movieExposure: true, constantLight: true, sensorShift: true, meterView: true,
       movie4k: true, movie3k: true, movieSr: true, distanceFeet: true, adjSlots: 8, ratioShade: true, ratioShadeTone: 'light' };
     const rows = compare.featureRows(sum(flags), 'gr4');
     expect(rows.filter((r) => !r.on).map((r) => r.label)).toEqual([]);
-    expect(rows.map((r) => r.label)).toEqual(['navSoft', 'navDate', 'navMono', 'navBrightAuto', 'navFlash', 'navHdr', 'navPreview', 'navBattery', 'navGrid', 'navShadow', 'navGrain', 'navFlashTtl', 'navVideoPlus', 'navMovie3k', 'navAwb', 'navMovieExp', 'navLamp', 'navShift', 'navUnits', 'navAdjSlots', 'ratioLive'].map((k) => i18n.t(k)));
+    expect(rows.map((r) => r.label)).toEqual(['navSoft', 'navDate', 'navMono', 'navBrightAuto', 'navFlash', 'navHdr', 'navPreview', 'navBattery', 'navGrid', 'navShadow', 'navGrain', 'navFlashTtl', 'navVideoPlus', 'navMovie3k', 'navAwb', 'navMovieExp', 'navLamp', 'navShift', 'navMeter', 'navUnits', 'navAdjSlots', 'ratioLive'].map((k) => i18n.t(k)));
     expect(rows.find((r) => r.label === i18n.t('navAdjSlots')).detail).toBe('8');
     // the three video additions are one row: no detail when all are there, the parts named when a firmware of an earlier version has some
     expect(rows.find((r) => r.label === i18n.t('navVideoPlus')).detail).toBeUndefined();
@@ -185,7 +185,7 @@ describe.skipIf(!path121 || !existsSync(path121))('the real engine\'s summary of
   it('a build with every addition on is read back by inspect, and every feature shows in the dialog rows', async () => {
     const eng = await Engine.open(new Uint8Array(readFileSync(path121)));
     const all = { adjSoftFocus: true, dateStamp: true, monoUnlock: true, directFlash: true, hdrGainMap: true, adjSlots: 8, exposurePreview: true, ratioShade: true, batteryPercent: true,
-      videoAf: true, awbLearn: true, constantLight: true, movieExposure: true, sensorShift: true, movie4k: true, movie3k: true, movieSr: true, distanceFeet: true, shadowLearn: true, filmGrain: true, flashTtl: true, brightAuto: 'balanced',
+      videoAf: true, awbLearn: true, constantLight: true, movieExposure: true, sensorShift: true, meterView: true, movie4k: true, movie3k: true, movieSr: true, distanceFeet: true, shadowLearn: true, filmGrain: true, flashTtl: true, brightAuto: 'balanced',
       customGrid: { g3: CAMERA_GRID.g3.map((b, i) => (i === 0 ? !b : b)), g4: [...CAMERA_GRID.g4] } };
     const built = await eng.buildFirmware([], testRatios(eng), [], all);
     const s = await eng.inspect(built.file);

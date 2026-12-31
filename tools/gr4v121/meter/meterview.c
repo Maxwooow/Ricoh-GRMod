@@ -72,7 +72,7 @@ struct ctx {
     void (*invalidate)(u8 *);                       /* a view */
     uptr grid_vtable;
     const void *callback;                           /* the posted message's object */
-    u8 *(*file_holder)(void);                       /* + 0x14: the file service */
+    u8 *(*file_holder)(void);                       /* + 0x14: the file service; 0: the state is not written to the card */
     u8 *(*timer_holder)(void);                      /* + 0xC: the elapsed timer */
     u32 (*tick)(void *);
     u8 *(*current)(u8 *);                           /* the application's current controller */
@@ -146,8 +146,10 @@ static void notify(const struct ctx *c, struct state *s)
 
 static void write_out(const struct ctx *c, struct state *s)
 {
-    u8 *holder = c->file_holder(), *fs = holder ? rdp(holder, 0x14) : 0;
+    u8 *holder, *fs;
     u32 i, v, handle = 0;
+    if (!c->file_holder) return;                    /* 0 but in a test build: no file of the state on the card */
+    holder = c->file_holder(); fs = holder ? rdp(holder, 0x14) : 0;
     char name[16];
     if (!fs) { s->failed++; return; }
     name[0] = 'C'; name[1] = ':'; name[2] = '\\'; name[3] = 'M'; name[4] = 'V';

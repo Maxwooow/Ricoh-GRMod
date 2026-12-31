@@ -187,6 +187,8 @@ export interface ExtensionFeatures {
   movieExposure?: boolean;
   /** Not on 1.11 (the engine refuses it there): 1.20 and 1.21 only. */
   constantLight?: boolean;
+  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/meterview.ts`; the engine refuses it on 1.11): the zone metering display. */
+  meterView?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/shift.ts`, `movie4k.ts`, `moviesr.ts`; the engine refuses them on 1.11). */
   sensorShift?: boolean;
   movie4k?: boolean;
