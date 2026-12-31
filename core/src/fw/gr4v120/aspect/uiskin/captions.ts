@@ -12,12 +12,15 @@
  * at the second in every other language. The language is asked at each draw, with the calls StringView::Draw makes for its text,
  * so the icons follow Language/言語 as the texts do; nothing is stored and there is no option.
  *
- * The other icons (focus, AF.C, flash, metering, white balance) are the pictogram alone in every language, and in the ADJ, Fn and
+ * Cross Processing's badge, "Random" in the theme, is drawn again in both (neutral-icons.ts, crossImage).
+ *
+ * The other icons (focus, AF.C, flash, metering, white balance, drive, Touch AF, Outdoor View Setting) are the pictogram alone in every language, and in the ADJ, Fn and
  * Image Control wheels and on the white balance and drive pages the item's own name (the camera's string, its font) is drawn
  * beside it (installCaptions, wheel.ts).
  */
 import {Patch,expectWord,u32le,NATIVE_TEXT_ROOTS,TEXT_CATALOG} from '../build';
 import {branchWord} from '../arm';
+import {installTexts} from '../datestamp-menu';
 import {LANGS,NAME_TABLE_RTOS_OFFSETS} from '../../names';
 import {adr,adrHex} from '../../target';
 export const CAPTIONED='zh-CN:';
@@ -65,7 +68,14 @@ export const CAPTION_TEXTS:readonly (readonly [number,number,string])[]=[
  [213,166,'Auto White Balance'],[214,167,'Auto WB (Warmth Pri.)'],[215,168,'Auto WB (White Pri.)'],[219,169,'Daylight'],[225,170,'Shade'],
  [216,171,'Cloudy'],[220,172,'Fl. - Daylight Color'],[222,173,'Fl. - Daylight White'],[223,174,'Fl. - Cool White'],[221,175,'Fl. - Warm White'],
  [226,176,'Tungsten'],[224,178,'Manual White Balance'],[217,179,'Color Temperature'],
+ // Drive (the same two methods, 1.21 0x533910b0 / 0x5338f818), Touch AF and Outdoor View Setting (as in their setting lists)
+ [164,190,'Single Frame Shooting'],[173,191,'Continuous Shooting'],[671,192,'Bracketing'],[673,193,'Multi-exposure'],[672,194,'Interval Shooting'],[674,195,'Interval Composite'],
+ [472,593,'AF Point'],[473,594,'AF Point+Focus'],[474,595,'AF Point+Focus+Shoot'],[57,74,'Full Press Snap'],[471,2,'Off'],
+ [402,3,'Auto'],[401,936,'+2'],[400,937,'+1'],[399,2,'Off'],[397,938,'-1'],[398,939,'-2'],
 ];
+/** Outdoor View Setting's steps have no text in the camera, only the number in the icon: the same number in every language, in text numbers that
+ * neither the camera nor an addition has. */
+const STEP_TEXTS:readonly (readonly [number,string])[]=[[936,'+2'],[937,'+1'],[938,'-1'],[939,'-2']];
 /** Icons that are a word: no text where the camera's name is that word ("MF MF"). */
 const WORDS:Record<number,string>={359:'MF',363:'Snap'};
 /** The two flash modes that Flash TTL renames (viewmenu.ts, TTL_FLASH_TEXTS): their number is checked, their words are the option's. */
@@ -88,6 +98,7 @@ export function installCaptions(patch:Patch,emit:Emit,textRow:number,textHelper:
   const d=new DataView(patch.readMapped(at,8).buffer),n=(d.getUint32(0,true)&255)-1;
   return new TextDecoder('utf-16le').decode(patch.readMapped(d.getUint32(4,true),2*n));
  };
+ installTexts(patch,STEP_TEXTS.map(([id,text])=>({id,names:LANGS.map(()=>text)})));
  const rows=CAPTION_TEXTS.flatMap(([icon,id,english])=>{
   if(!RENAMED.has(id)&&read(1,id)!==english)throw new Error(`theme: text ${id} is not "${english}"`);
   let mask=0;for(let l=0;l<LANGS.length;l++)if(read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;

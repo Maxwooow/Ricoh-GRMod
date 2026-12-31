@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { Engine, fw } from '../src';
-import { CAMERA_ICONS, cameraImage, isBadgeImage, modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
+import { CAMERA_ICONS, CROSS_ICON, cameraImage, crossImage, isBadgeImage, modernRatioImages, neutralMenuImage } from '../src/fw/theme/neutral-icons';
 import { THEME_ADDED, THEME_EXTRA, THEME_ICONS, THEME_MENU, themePixels, type ThemeImage } from '../src/fw/theme/modern-data';
 import { ratioLabel } from '../src/fw/gr4v120/aspect/icon';
 import { CAPTION_FONT, CAPTION_FONT_JA, CAPTION_LIST_WIDTH, CAPTION_TEXTS, ICON_CANVAS_H } from '../src/fw/gr4v120/aspect/uiskin/captions';
@@ -18,6 +18,7 @@ import * as runtime121 from '../src/fw/gr4v121/aspect/uiskin/runtime';
 const LOOKS = [19, 29, 30, 231, 377, 381, 382, 383, 384, 385, 386, 387, 601];
 const FOCUS = [38, 87, 355, 356, 357, 358, 359, 360, 362, 363, 364, 490];
 const OTHERS = [205, 206, 337, 339, 213, 214, 215, 216, 217, 219, 220, 221, 222, 223, 224, 225, 226, 597, 598, 600];
+const DRIVE = [164, 173, 671, 673, 672, 674], TOUCH = [472, 473, 474, 57, 471], OUTDOOR = [402, 401, 400, 399, 397, 398]; // in the camera's order
 const STEPS = ['light-a75', 'light-a50', 'light-a32', 'light-a18'];
 const images: ThemeImage[] = [...THEME_ICONS.flatMap((r) => r.variants.flatMap((v) => [v as ThemeImage, ...(v.alpha ?? [])])), ...THEME_MENU,
   ...THEME_EXTRA.flatMap((r) => [r.light, r.dark, ...(r.menuLight ? [r.menuLight] : []), ...(r.alpha ?? [])]), ...THEME_ADDED].filter((a) => a.p !== undefined);
@@ -33,6 +34,19 @@ it('has a caption-free image for the captioned states of 46 icons and for nothin
   for (const id of [...FOCUS, ...OTHERS]) expect(captioned.get(id)!.filter((s) => !['dark', 'value-dark'].includes(s)), String(id)).toEqual([]);
   // the live view's badges carry no caption, and the language list keeps its own names
   for (const n of ['icon-601-light', 'icon-361-dark', 'icon-575-dark', 'icon-514-light']) expect(neutralMenuImage(n), n).toBeUndefined();
+});
+
+it('draws Cross Processing\'s badge as the other looks\' are drawn', () => {
+  const states = ['light', 'dark', 'menu-light', ...STEPS], box = (n: string) => neutralMenuImage(n)!.ink;
+  for (const s of states) {
+    const latin = crossImage(s), at = s === 'light' ? [2, 9, 50, 31] : box('icon-385-' + s); // "Retro", a pixel narrower
+    expect(latin.ink, s).toEqual([at[0], at[1], at[2] + 1, at[3]]);
+    if (s === 'light') continue;
+    const chinese = crossImage(s, true), other = images.find((a) => a.n === 'icon-19-' + s)!; // 负片
+    expect([chinese.width, chinese.height], s).toEqual([other.w, ICON_CANVAS_H]);
+    const rows = Array.from({ length: 40 }, (_, y) => y).filter((y) => chinese.pixels.subarray(y * chinese.width * 4, (y + 1) * chinese.width * 4).some((v, i) => i % 4 === 3 && v > 0));
+    expect([rows[0], rows[rows.length - 1] + 1], s).toEqual(s.includes('-a') ? [5, 31] : [7, 33]);
+  }
 });
 
 it('draws an added ratio in the seven states of the camera\'s own', () => {
@@ -117,7 +131,7 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
   expect(find('value_icon_cn_table', 3, 356, 1).equals(neutralMenuImage('icon-356-value-dark')!.pixels)).toBe(true);
   // no pictogram's captioned image is in the file, and every badge's is
   const kept = Object.keys(skin.UI_SKIN_LAST_ASSETS).filter((n) => n.startsWith('zh-CN:')).map((n) => +n.split('-')[2]);
-  expect([...new Set(kept)].sort((a, b) => a - b)).toEqual([...LOOKS].sort((a, b) => a - b));
+  expect([...new Set(kept)].sort((a, b) => a - b)).toEqual([...LOOKS, CROSS_ICON].sort((a, b) => a - b));
   for (const n of ['icon-597-dark', 'icon-598-dark', 'icon-490-dark', 'icon-214-dark']) expect(icons.indexOf(theme(n).subarray(0, 4000 * 4)), n).toBe(-1);
   expect(find('value_icon_table', 3, 356, 1).equals(neutralMenuImage('icon-356-value-dark')!.pixels)).toBe(true);
   // the names drawn as text: which icon has which, in which languages (bit = the program's text row)
@@ -127,8 +141,32 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
     const d = word(word(catalog + 4 * row) + 4 * id) - 0x53000000;
     return rtos.subarray(rtos.readUInt32LE(d + 4) - 0x53000000).toString('utf16le', 0, 2 * (rtos[d] - 1));
   };
-  expect([...rows.keys()].sort((a, b) => a - b)).toEqual([...FOCUS, ...OTHERS, 599].filter((id) => id !== 358).sort((a, b) => a - b));
+  expect([...rows.keys()].sort((a, b) => a - b)).toEqual([...FOCUS, ...OTHERS, 599, ...DRIVE, ...TOUCH, ...OUTDOOR].filter((id) => id !== 358).sort((a, b) => a - b));
   expect(rows.size).toBe(CAPTION_TEXTS.length);
+  // a setting's values: a name each, in every language, none twice
+  for (const ids of [DRIVE, TOUCH, OUTDOOR]) for (let l = 0; l < 21; l++) {
+    const names = ids.map((id) => text(l, rows.get(id)![0]));
+    expect(names.every((n) => n.length > 0) && new Set(names).size === ids.length, `${l}: ${names}`).toBe(true);
+  }
+  const zh = (id: number) => text(19, rows.get(id)![0]);
+  expect(DRIVE.map(zh)).toEqual(['单张影像拍摄', '连拍', '包围拍摄', '多重曝光', '间隔拍摄', '间隔合成']);
+  expect(TOUCH.map(zh)).toEqual(['对焦点移动', '对焦点移动+AF', '对焦点移动+AF+拍摄', '完全按下快拍', '关闭']);
+  expect(OUTDOOR.map(zh)).toEqual(['自动', '+2', '+1', '关闭', '-1', '-2']);
+  // Cross Processing's badge: Chinese for Simplified Chinese, "Cross" for the rest; the live view's is the same for all, as the other looks' are
+  states.forEach((s, k) => {
+    expect(find('wheel05_variant_cn_table', 9, CROSS_ICON, k).equals(crossImage(s, true).pixels), 'zh-CN ' + s).toBe(true);
+    expect(find('wheel05_variant_table', 9, CROSS_ICON, k).equals(crossImage(s).pixels), s).toBe(true);
+  });
+  expect(pixels(CROSS_ICON).equals(crossImage('light').pixels)).toBe(true);
+  // the hints' MENU key: six empty columns more than the theme's picture has, for the word after it
+  for (const s of ['light', 'dark', 'menu-light']) {
+    const own = images.find((a) => a.n === 'icon-511-' + s)!, a = skin.UI_SKIN_LAST_ASSETS['icon-511-' + s], px = pixels(a.id), was = themePixels(own);
+    expect([a.width, a.height], s).toEqual([own.w + 6, own.h]);
+    for (let y = 0; y < own.h; y++) {
+      expect(px.subarray(y * a.width * 4, (y * a.width + own.w) * 4).equals(Buffer.from(was.subarray(y * own.w * 4, (y + 1) * own.w * 4))), `${s} row ${y}`).toBe(true);
+      expect(px.subarray((y * a.width + own.w) * 4, (y + 1) * a.width * 4).every((v) => v === 0)).toBe(true);
+    }
+  }
   const all = 2 ** 21 - 1;
   for (const [icon, id, english] of CAPTION_TEXTS) {
     expect(rows.get(icon)![0]).toBe(id);

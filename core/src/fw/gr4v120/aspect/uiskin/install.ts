@@ -5,7 +5,7 @@
  */
 import type {Patch} from '../build';
 import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
-import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages,type MenuImage,outdoorImages,OUTDOOR_ICON,OUTDOOR_VALUE_ICONS,cameraImage,CAMERA_ICONS,scaleImage,SCALE_ICONS,meteringImages,METERING_ICON} from '../../../theme/neutral-icons';
+import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages,type MenuImage,outdoorImages,OUTDOOR_ICON,OUTDOOR_VALUE_ICONS,cameraImage,CAMERA_ICONS,scaleImage,SCALE_ICONS,crossImage,CROSS_ICON,meteringImages,METERING_ICON} from '../../../theme/neutral-icons';
 import {CAPTIONED,ICON_CANVAS_H} from './captions';
 import {createSkinCatalog,type SkinCatalogReport} from './resources';
 import {installUiSkinRuntime} from './runtime';
@@ -39,6 +39,9 @@ export let UI_SKIN_LAST_STOCK_MENU_REPORT:StockMenuReport|null=null;
 export let UI_SKIN_LAST_ASSET_BASE=1100;
 /** The images the last install registered (name -> resource number and size). */
 export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
+/** The hints' MENU key (511) and the empty columns after its letters. */
+const MENU_KEY=511,MENU_KEY_ROOM=6;
+const widened=(px:Uint8Array,w:number,by:number):Uint8Array=>{const h=px.length/w/4,out=new Uint8Array((w+by)*h*4);for(let y=0;y<h;y++)out.set(px.subarray(y*w*4,(y+1)*w*4),y*(w+by)*4);return out;};
 /**
  * ratios: the added ratios' icon numbers and labels (Modern theme).
  * adjSlots: the ADJ lever's slots, when more than the camera's five (adjslots.ts, installed before the theme).
@@ -73,6 +76,12 @@ export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNi
    const b=CAMERA_ICONS.has(n)?cameraImage(n,m[2],...camera(n),a):scaleImage(n,m[2],...camera(n));
    return drawn(b,id,replace,mirror);
   }
+  if(n===CROSS_ICON){
+   if(m![2]!=='light'){const c1=crossImage(m![2],true);c.register(CAPTIONED+a.n,c.allocate(),c1.width,c1.height,c1.pixels,'captioned cross '+m![2],c1.ink);}
+   return drawn(crossImage(m![2]),id,replace,mirror);
+  }
+  // The MENU key in the hints: a hint's text begins at the end of the key's picture (the camera measures it), which for "OK" has room at its end.
+  if(n===MENU_KEY)return c.register(a.n,id,a.w+MENU_KEY_ROOM,a.h,widened(themePixels(a),a.w,MENU_KEY_ROOM),'image '+a.p+' wider',a.i,replace,mirror);
   const plain=options.appleLive?null:neutralMenuImage(a.n);
   if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
   // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
