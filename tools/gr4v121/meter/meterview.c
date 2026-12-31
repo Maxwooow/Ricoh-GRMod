@@ -42,7 +42,7 @@
 typedef u32 uptr;
 typedef short s16;
 #define MAGIC 0x564d5247u /* "GRMV" */
-#define VERSION 7u
+#define VERSION 6u
 #define EVERY 4u
 #define MAX_DUMPS 30u
 #define NONE (-32768)
@@ -100,8 +100,7 @@ struct state {
     u8 *ctrl, *seen;                                /* the controller while a half-press showed values; the one at the last render */
     u32 style;                                      /* the settings the values on the screen were drawn with */
     u32 settings;                                   /* the two setting bytes at the last frame */
-    u32 burn_style, burn_frame, burns, band;        /* for the picture: the settings, when; pictures drawn into. band: the
-                                                       matte's ARGB the zones on the screen were last drawn over (0: none) */
+    u32 burn_style, burn_frame, burns, spare_blocks;   /* for the picture: the settings, when; pictures drawn into */
     signed char burn_shown[MAX_ZONES];              /* what the screen showed at the full press */
     s16 scene[MAX_ZONES], older[MAX_ZONES], fresh[MAX_ZONES], falloff[MAX_ZONES];
     signed char shown[MAX_ZONES], next[MAX_ZONES];
@@ -402,48 +401,7 @@ static void jpeg(const struct ctx *c, const u32 *config)
     s->burns++;
 }
 
-/* The matte of an added ratio (the live-view shade, shade.ts): the six words after the state pointer's, written by the
-   shade each time it has gone over a root's bands, just before this module is called for that root. argb 0: this root
-   has none. The photo's window is (left, top, photo_w, photo_h) on the surface; all the rest of it is band. */
-struct bands { u32 argb, top, photo_h, left, photo_w, surface; };
-
-struct canvas {
-    u32 *buffer; s32 width, height; const u32 *colours;
-    u32 band;                           /* the matte's ARGB, 0 without one (or an opaque one: nothing is drawn on that) */
-    s32 bx0, by0, bx1, by1;             /* the photo's window: outside it is the matte */
-    u32 over[COLOURS];                  /* each colour as it is on the matte */
-};
-
-/* A colour on the matte, as one pixel of the layer (ARGB, not premultiplied): what the screen shows of a zone drawn
-   over a band.  The alpha stops at 0xFE: a zone's dark text over a black band would otherwise be 0xFF000000, the
-   UI's own opaque black, and the module tells its pixels on a band by their value. */
-static u32 over(u32 colour, u32 band)
-{
-    u32 az = colour >> 24, ab = band >> 24, rest = meter_udiv((255u - az) * ab + 127u, 255u), a = az + rest, out, k;
-    if (!a) return 0;
-    out = (a > 0xfeu ? 0xfeu : a) << 24;
-    for (k = 0; k < 24; k += 8) {
-        u32 v = meter_udiv(((colour >> k) & 255u) * az + ((band >> k) & 255u) * rest + (a >> 1), a);
-        out |= (v > 255u ? 255u : v) << k;
-    }
-    return out;
-}
-
-/* The matte of this surface, if the shade has just drawn one that lets the live view through. */
-static u32 matte(const struct ctx *c, const u8 *surface, struct canvas *cv)
-{
-    const volatile u32 *b = (const volatile u32 *)c->slot + 1;
-    u32 argb = b[0], k;
-    cv->band = 0;
-    if (!argb || (argb >> 24) == 0xffu || b[5] != (u32)(uptr)surface) return 0;
-    cv->by0 = (s32)b[1]; cv->by1 = cv->by0 + (s32)b[2]; cv->bx0 = (s32)b[3]; cv->bx1 = cv->bx0 + (s32)b[4];
-    if (cv->bx0 < 0 || cv->by0 < 0 || cv->bx1 < cv->bx0 || cv->by1 < cv->by0) return 0;
-    cv->band = argb;
-    for (k = 0; k < COLOURS; k++) cv->over[k] = over(c->colours[k], argb);
-    return argb;
-}
-
-static u32 one_of(u32 v, const u32 *six) { return v == six[0] || v == six[1] || v == six[2] || v == six[3] || v == six[4] || v == six[5]; }
+struct canvas { u32 *buffer; s32 width, height; const u32 *colours; };
 
 static void fill(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour)
 {
@@ -458,12 +416,9 @@ static void fill(void *user, s32 x, s32 y, s32 w, s32 h, u32 colour)
     if (w <= 0 || h <= 0) return;
     for (j = 0; j < h; j++) {
         u32 *p = cv->buffer + (u32)(y + j) * (u32)cv->width + (u32)x;
-        u32 row_in = !cv->band || (y + j >= cv->by0 && y + j < cv->by1);
         for (i = 0; i < w; i++) {
-            u32 v = p[i], a = v >> 24, own = !a || a == a0 || a == a1 || a == a2 || a == a3 || a == a4 || a == a5;
-            if (row_in && (!cv->band || (x + i >= cv->bx0 && x + i < cv->bx1))) { if (own) p[i] = argb; }
-            /* on the matte: over it, where the pixel is the matte's own or the module's (as it is on a matte, or bare) */
-            else if (own || v == cv->band || one_of(v, cv->over)) p[i] = cv->over[colour];
+            u32 a = p[i] >> 24;
+            if (!a || a == a0 || a == a1 || a == a2 || a == a3 || a == a4 || a == a5) p[i] = argb;
         }
     }
 }
@@ -495,30 +450,23 @@ static void rendered(const struct ctx *c, u8 *root)
     format = surface[2]; width = *(const u16 *)(surface + 0x18); height = *(const u16 *)(surface + 0x1a);
     cv.buffer = (u32 *)rdp(surface, 8); cv.width = (s32)width; cv.height = (s32)height; cv.colours = c->colours;
     if (format != 5 || !cv.buffer || ((uptr)cv.buffer & 3u) || width < SCREEN_W || height < SCREEN_H) { s->skipped++; return; }
-    matte(c, surface, &cv);
     if (shooting && on) {
-        s->band = cv.band;
         s->surface[0] = format; s->surface[1] = width; s->surface[2] = height; s->surface[3] = (u32)(uptr)cv.buffer;
         meter_layout(s->density & 3u, s->density >> 2, &l);
         for (z = 0; z < l.zones; z++) meter_draw_zone(&l, z, s->shown[z], ((s->style >> 8) & 7u) ^ 3u, s->style & SET_BARE, fill, &cv);
         s->draws++; s->drawn = 1;
     } else if ((u32)(uptr)cv.buffer == s->surface[3]) {
         /* Its own pixels are still on this surface and do not belong there any more: taken off. */
-        /* Where this root has a matte now, the matte is put back; elsewhere nothing. Its pixels on a matte are told by
-           their value (as they were drawn over the matte of then). */
         const u32 *k = c->colours;
-        u32 a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24, a5 = k[5] >> 24, i, j, was[COLOURS], had = s->band;
-        for (i = 0; i < COLOURS; i++) was[i] = had ? over(k[i], had) : 0;
+        u32 a0 = k[0] >> 24, a1 = k[1] >> 24, a2 = k[2] >> 24, a3 = k[3] >> 24, a4 = k[4] >> 24, a5 = k[5] >> 24, i, j;
         for (j = 0; j < SCREEN_H; j++) {
             u32 *p = cv.buffer + j * width;
-            u32 row_in = !cv.band || ((s32)j >= cv.by0 && (s32)j < cv.by1);
             for (i = 0; i < SCREEN_W; i++) {
-                u32 v = p[i], a = v >> 24;
-                if ((a && (a == a0 || a == a1 || a == a2 || a == a3 || a == a4 || a == a5)) || (had && one_of(v, was)))
-                    p[i] = row_in && (!cv.band || ((s32)i >= cv.bx0 && (s32)i < cv.bx1)) ? 0 : cv.band;
+                u32 a = p[i] >> 24;
+                if (a && (a == a0 || a == a1 || a == a2 || a == a3 || a == a4 || a == a5)) p[i] = 0;
             }
         }
-        s->erased++; s->drawn = 0; s->band = 0;
+        s->erased++; s->drawn = 0;
     }
 }
 

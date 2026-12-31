@@ -192,36 +192,15 @@ The card: Additions page, after Sensor Shift (`ui/src/pages/features.tsx`, icon 
 Style switches the display off (`ui/src/store/features.ts`; `ui/test/camera-theme.test.mjs`). A saved project
 that has both keeps the theme.
 
-## Version 7: the whole screen whatever the matte; the name (2026-12-31)
-
-The owner, after test firmware 181 (which worked as meant, with Sensor Shift, flash TTL and the shade): the zones
-are to cover the whole screen whatever the matte of an added ratio is set to, so that with a matte that lets the
-live view through the values are there too; a black matte hides them, and that is as it should be. Until now no
-zone pixel was drawn on a band (a band's pixels are neither empty nor the module's).
-
-- `shade.ts` `installRatioShade(..., note)`: with the display in the build the shade's pass after a render
-  (`repair`) writes six RAM words, METERVIEW_BANDS = the state pointer's word + 4 (0x55839280 + 8 on 1.20, before the
-  heap at 0x55839300 and inside the start-up zero fill): the band's ARGB, the photo window's top and height, its
-  left and width, the root's surface. The first word is cleared on entry, so a root without bands leaves 0. The
-  module's stub is entered straight after, for the same root.
-- The module (`matte`, `over`, `fill`, the erase in `rendered`): with a note for this surface and a band that is
-  not opaque, a zone pixel outside the photo's window is the zone's colour over the band, as one ARGB value
-  (`over`; alpha at most 0xFE, so that dark text over a black band is not the UI's opaque black). It is written
-  where the pixel is the band's own value, one of the six such values, or one of the module's bare pixels; so
-  the camera's symbols on a band stay. The shade leaves these pixels (their alpha is the band's or more). When
-  the values go, they are told by value (from the band they were drawn over, kept in the state: `band`, the
-  word that was `spare_blocks`) and the band is put back, or nothing where the root drawn has no band there.
-- Matte Brightness Black (0xFF000000): the note is not used, nothing is drawn on the bands, as before.
-- The imprint on the picture is not touched: it never had to do with the bands (the photo is the middle of the
-  screen's frame).
-- Not looked at: the camera's own ratios (1:1 and the like), where the camera itself shows a cropped live view;
-  nothing changes there.
+## The name; zones over the matte tried and withdrawn (2026-12-31)
 
 The name in Chinese is 分区测光表 / 分區測光表 (the camera's menu, Fn and ADJ texts, and the app); the other
-languages keep theirs.
+languages keep theirs. 表 is not among the camera's own Simplified Chinese texts, but its fonts are full
+character sets; on a camera with test firmware 186 the name shows.
 
-`test_view.py` (section 9): the note written as the shade writes it, three mattes (75 %, 50 %, 25 %; bands at
-the sides, above and below, all round) pixel for pixel against a model, drawn again, taken off with and without
-a band on the root drawn; black; a note of another surface; and, in a build with the shade, through the shade's
-own pass from both render ends (its "selected ratio" answered with a 16:9 row): the note, the zones over its
-bands, the note gone for a root without bands. Not on a camera yet.
+Test firmware 186 (commit b4a1a83, module version 7) also drew the zones over the matte of an added ratio when
+the matte is not black: the live-view shade noted its band in six RAM words after the state pointer's and the
+module put its colours over the band outside the photo's window. It worked on the camera; the owner then decided
+against it. This is version 6 again: no zone pixel on a band, the shade as it is without the display, nothing
+after the state pointer's word. The code of that try is in b4a1a83 if it is wanted again.
+

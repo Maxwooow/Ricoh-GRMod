@@ -187,12 +187,8 @@ function band(n: number, colour: number | null): string {
 /**
  * `get` maps an identity to its geometry row ({fx num, fx den, fy num, fy den, ...}) or 0; `scale` is r0 * r1 / r2
  * (both code of the ratios' Program). The checks read the image as it is now, after the other hooks.
- *
- * `note`: six RAM words for the zone metering display (`meterview.ts`, which draws its zones over the bands and has to
- * know them): each time a root's bands are gone over after a render, the band's ARGB, the photo window's top and
- * height, its left and width, and the root's surface; the first word 0 for a root without bands.
  */
-export function installRatioShade(geometry: Program, get: number, scale: number, tone: ShadeTone | ShadeSetting = 'dark', note?: number): void {
+export function installRatioShade(geometry: Program, get: number, scale: number, tone: ShadeTone | ShadeSetting = 'dark'): void {
   const p = new Program(geometry.patch);
   const word = (at: number): number => p.sourceWord(at);
   const setting = typeof tone === 'object' ? tone : null;
@@ -375,7 +371,6 @@ export function installRatioShade(geometry: Program, get: number, scale: number,
     `next:add r6,r6,#4;subs r9,r9,#1;bne px;add r6,r6,r7;subs r4,r4,#1;bne row;out:pop {r4-r11,pc};`);
   // repair(root r0). Stack: [sp] a band's height, [sp+4] the band's ARGB. r4 = root, r5 = surface, r7 = geometry row.
   let r = `push {r4-r11,lr};sub sp,sp,#12;mov r4,r0;`;
-  if (note !== undefined) r += `movw r1,#${note & 0xffff};movt r1,#${note >>> 16};mov r2,#0;str r2,[r1];`;
   r += `ldr r0,[r4,#${CHILDREN}];ldr r1,[r4,#${CHILDREN + 4}];cmp r0,r1;beq out;ldr r6,[r0];cmp r6,#0;beq out;`;
   r += `ldr r0,[r6];movw r1,#${GRID_VTABLE & 0xffff};movt r1,#${GRID_VTABLE >>> 16};cmp r0,r1;bne out;`;
   r += `ldrb r0,[r6,#${VISIBLE}];cmp r0,#0;beq out;ldrb r0,[r6,#${MARK}];tst r0,#1;beq out;`;
@@ -395,7 +390,6 @@ export function installRatioShade(geometry: Program, get: number, scale: number,
   r += `str r6,[sp];mov r0,r5;mov r1,#0;mov r2,#0;mov r3,r8;bl #${under};`;
   r += `add r2,r6,r10;sub r0,r9,r2;str r0,[sp];mov r0,r5;mov r1,#0;mov r3,r8;bl #${under};`;
   r += 'sub r7,r8,r11;mov r7,r7,lsr #1;str r10,[sp];';
-  if (note !== undefined) r += `movw r0,#${note & 0xffff};movt r0,#${note >>> 16};ldr r1,[sp,#4];str r1,[r0];str r6,[r0,#4];str r10,[r0,#8];str r7,[r0,#12];str r11,[r0,#16];str r5,[r0,#20];`;
   r += `mov r0,r5;mov r1,#0;mov r2,r6;mov r3,r7;bl #${under};`;
   r += `add r1,r7,r11;sub r3,r8,r1;mov r0,r5;mov r2,r6;bl #${under};`;
   r += 'out:add sp,sp,#12;pop {r4-r11,pc};';
