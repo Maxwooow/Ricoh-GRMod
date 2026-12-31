@@ -112,7 +112,7 @@ function tileInk(width: number, height: number, rgba: Uint8Array): { mask: Uint8
   while (x0 < width && !rgba[at(x0, height >> 1) + 3]) x0++;
   while (y0 < height && !rgba[at(width >> 1, y0) + 3]) y0++;
   const x1 = width - 1 - x0, y1 = height - 1 - y0;
-  if (x1 - x0 < 8 || y1 - y0 < 8 || !is(x0 + 1, y0 + 1, 53, 54)) return;
+  if (x1 - x0 < 8 || y1 - y0 < 8 || !(is(x0 + 1, y0 + 1, 53, 54) || is(x1 - 1, y0 + 1, 53, 54))) return; // (a struck-through icon's line starts in a corner)
   const mask = new Uint8Array(width * height), orange = new Uint8Array(mask.length);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const p = at(x, y);
@@ -130,23 +130,52 @@ function tileInk(width: number, height: number, rgba: Uint8Array): { mask: Uint8
  * more than sixty and in menus only, have two, to keep the file small: on the menu's page and on the white selection. */
 export function modernTileImages(id: number, width: number, height: number, rgba: Uint8Array, adj = false): MenuImage[] | undefined {
   const ink = tileInk(width, height, rgba);
-  if (!ink) return;
+  return ink && tileStates(id, width, height, ink, adj);
+}
+function tileStates(id: number, width: number, height: number, ink: { mask: Uint8Array; orange: Uint8Array }, adj: boolean): MenuImage[] {
   const greys: Record<string, number> = adj ? { 'menu-light': 165, value: 112, strip: 183 } : { light: 255 };
   return ['light', 'dark', ...(adj ? ['value-dark', 'menu-light', 'value', 'strip'] : [])].map((state) => {
     const grey = greys[state];
     if (grey === undefined) return paint(id, state, width, height, ink.mask, ink.orange, true);
     const image = { ...paint(id, 'light', width, height, ink.mask, ink.orange, true), name: `icon-${id}-${state}` };
-    // The camera's bitmap writer puts an image's opacity in place of the menu's own, so a soft edge would let through what lies under
-    // the menu: on the menu's dark page the glyph is composed with the page's colour, as the dark states are with white.
-    for (let p = 0; p < image.pixels.length; p += 4) {
-      const a = image.pixels[p + 3] / 255;
-      if (!a) continue;
-      for (let c = 0; c < 3; c++) {
-        const tone = ink.orange[p >> 2] ? image.pixels[p + c] : grey;
-        image.pixels[p + c] = state === 'strip' ? tone : Math.round(MENU_PAGE[c] + (tone - MENU_PAGE[c]) * a);
-      }
-      if (state !== 'strip') image.pixels[p + 3] = 255;
-    }
+    onPage(image, ink.orange, grey, state !== 'strip');
     return image;
   });
+}
+/** The glyph in `grey`, composed with the menu page's colour or, for the strip, left to be blended. */
+function onPage(image: MenuImage, orange: Uint8Array, grey: number, compose: boolean): void {
+  // The camera's bitmap writer puts an image's opacity in place of the menu's own, so a soft edge would let through what lies under
+  // the menu: on the menu's dark page the glyph is composed with the page's colour, as the dark states are with white.
+  for (let p = 0; p < image.pixels.length; p += 4) {
+    const a = image.pixels[p + 3] / 255;
+    if (!a) continue;
+    for (let c = 0; c < 3; c++) {
+      const tone = orange[p >> 2] ? image.pixels[p + c] : grey;
+      image.pixels[p + c] = compose ? Math.round(MENU_PAGE[c] + (tone - MENU_PAGE[c]) * a) : tone;
+    }
+    if (compose) image.pixels[p + 3] = 255;
+  }
+}
+
+/** Outdoor View Setting (an ADJ function, one of the five of the movie modes) and its values -1, -2, Off, +1, +2, Auto. The theme's own
+ * pictures of them are of other settings: "HDR" for the function and a flash with numbers for the values, three of them with
+ * the wrong one (-2 as -1, Off as -2). They are drawn from the camera's icons instead: the sun, the moon and the star. */
+export const OUTDOOR_ICON = 396, OUTDOOR_VALUE_ICONS: readonly number[] = [397, 398, 399, 400, 401, 402];
+/** Those icons in the theme's states, from the camera's icon. The function's sun stands in the corner of its tile: without the tile, in the middle. */
+export function outdoorImages(id: number, width: number, height: number, rgba: Uint8Array): MenuImage[] {
+  const ink = tileInk(width, height, rgba);
+  if (!ink) throw new Error('theme: not a tile, icon ' + id);
+  if (id === OUTDOOR_ICON) return tileStates(id, width, height, { ...ink, mask: centre(ink.mask, width, height) }, true);
+  return ['light', 'dark', 'menu-light', ...Object.keys(wheelOpacity)].map((state) => {
+    const image = paint(id, state, width, height, ink.mask);
+    if (state === 'menu-light') onPage(image, ink.orange, 255, true);
+    return image;
+  });
+}
+function centre(mask: Uint8Array, width: number, height: number): Uint8Array {
+  let left = width, top = height, right = 0, bottom = 0;
+  mask.forEach((v, i) => { if (v) { const x = i % width, y = Math.floor(i / width); left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1); } });
+  const out = new Uint8Array(mask.length), dx = Math.floor((width - right + left) / 2) - left, dy = Math.floor((height - bottom + top) / 2) - top;
+  mask.forEach((v, i) => { if (v) out[i + dy * width + dx] = v; });
+  return out;
 }

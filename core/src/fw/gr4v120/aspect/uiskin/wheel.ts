@@ -7,6 +7,7 @@ import {assembleWords,branchWord} from '../arm';
 import {installUiSkinPrivateFrame} from './privateframe';
 import {CAPTION_LIST_WIDTH,CAPTION_X,captionedAssets,installCaptions} from './captions';
 import type {SkinAsset,UiSkinRuntimeReport} from './runtime';
+import {OUTDOOR_ICON} from '../../../theme/neutral-icons';
 import {ADJ_FRAMES,ADJ_ICONS} from '../adjslots';
 import {EP_ICON_ID} from '../exposure';
 import {LAMP_ICON_ID} from '../lamp';
@@ -108,8 +109,8 @@ export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,o
  // Selected top function is tagged by a separate exact vtable; no object storage is repurposed.
  const topSelectedVt=clone('top_selected_icon',adr(0x53ecec40));
  const selectedTopDraw=emit('top_selected_draw',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#24; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r0,r5; mov r1,#1; bl #${lookup}; mov r7,r0; strh r7,[r4,#0xea]; ldrb r0,[r4,#0xf1]; str r0,[sp]; add r0,sp,#8; mov r1,r4; add r2,r4,#0x30; ldrb r3,[r4,#0xf0]; bl #${adrHex(0x5359a24c)}; add r0,r4,#0x64; str r0,[sp]; mov r0,r6; ldr r1,[sp,#8]; ldr r2,[sp,#12]; mov r3,r7; bl #${blendTop}; cmp r0,#0; beq native; mov r0,r4; mov r1,r6; bl #${adrHex(0x535ab380)}; b end; native: mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; end: strh r5,[r4,#0xea]; add sp,sp,#24; pop {r4,r5,r6,r7,ip,pc}`);
- // The additions' functions (install.ts, addedTileIcons) have an image for the strip, blended over it as the selected icon is, for their soft edges.
- const stripOwn=ADJ_FUNCTION_ICONS.filter(id=>assets[`icon-${id}-strip`]);
+ // The additions' functions (install.ts, addedTileIcons) and Outdoor View Setting have an image for the strip, blended over it as the selected icon is, for their soft edges.
+ const stripOwn=[...ADJ_FUNCTION_ICONS,OUTDOOR_ICON].filter(id=>assets[`icon-${id}-strip`]);
  const ownTopDraw=stripOwn.length?emit('top_own_draw',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#24; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ${stripOwn.map(id=>`movw r2,#${id}; cmp r5,r2; movweq r7,#${assets[`icon-${id}-strip`].id}`).join('; ')}; strh r7,[r4,#0xea]; ldrb r0,[r4,#0xf1]; str r0,[sp]; add r0,sp,#8; mov r1,r4; add r2,r4,#0x30; ldrb r3,[r4,#0xf0]; bl #${adrHex(0x5359a24c)}; add r0,r4,#0x64; str r0,[sp]; mov r0,r6; ldr r1,[sp,#8]; ldr r2,[sp,#12]; mov r3,r7; bl #${blendTop}; cmp r0,#0; beq native; mov r0,r4; mov r1,r6; bl #${adrHex(0x535ab380)}; b end; native: mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; end: strh r5,[r4,#0xea]; add sp,sp,#24; pop {r4,r5,r6,r7,ip,pc}`):0;
  const ordinaryTopDraw=emit('top_ordinary_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ${stripOwn.map(id=>`movw r2,#${id}; cmp r5,r2; beq own; `).join('')}mov r0,r5; mov r1,#0; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}${stripOwn.length?`; own: mov r0,r4; mov r1,r6; pop {r4,r5,r6,lr}; b #${ownTopDraw}`:''}`);
  patch.setWord(topSelectedVt+0x4c,noDraw,'uiSkin top function root owns single glyph pass');patch.setWord(topIconVt+0x4c,noDraw,'uiSkin top function root owns single glyph pass');
