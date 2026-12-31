@@ -185,7 +185,7 @@ describe.skipIf(!path121 || !existsSync(path121))('the real engine\'s summary of
   it('a build with every addition on is read back by inspect, and every feature shows in the dialog rows', async () => {
     const eng = await Engine.open(new Uint8Array(readFileSync(path121)));
     const all = { adjSoftFocus: true, dateStamp: true, monoUnlock: true, directFlash: true, hdrGainMap: true, adjSlots: 8, exposurePreview: true, ratioShade: true, batteryPercent: true,
-      videoAf: true, awbLearn: true, constantLight: true, movieExposure: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, shadowLearn: true, filmGrain: true, flashTtl: true, brightAuto: 'balanced',
+      videoAf: true, awbLearn: true, constantLight: true, movieExposure: true, sensorShift: true, movie3k: true, movie4k: true, movieSr: true, distanceFeet: true, shadowLearn: true, filmGrain: true, flashTtl: true, brightAuto: 'balanced',
       customGrid: { g3: CAMERA_GRID.g3.map((b, i) => (i === 0 ? !b : b)), g4: [...CAMERA_GRID.g4] } };
     const built = await eng.buildFirmware([], testRatios(eng), [], all);
     const s = await eng.inspect(built.file);
