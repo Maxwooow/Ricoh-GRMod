@@ -59,7 +59,7 @@ const ROW_ICON = 0xf0;
 export const METER_NAMES: readonly string[] = [
   'Zónové měření na displeji', 'Zonemåling på skærm', 'Zone Metering Display', 'Vyöhykemittauksen näyttö', 'Affichage mesure par zones', 'Zonenmessanzeige', 'Προβολή μέτρησης ζωνών',
   'Zónamérés kijelzése', 'Display misurazione a zone', 'ゾーン測光表示', '존 측광 표시', 'Zonemeting weergeven', 'Wyświetlanie pomiaru stref', 'Exibição de medição por zonas',
-  'Зональный замер на экране', '分区测光显示', 'Visualización de medición por zonas', 'Zonmätning på skärm', 'แสดงการวัดแสงแบบโซน', '分區測光顯示', 'Bölge ölçümü göstergesi',
+  'Зональный замер на экране', '分区测光表', 'Visualización de medición por zonas', 'Zonmätning på skärm', 'แสดงการวัดแสงแบบโซน', '分區測光表', 'Bölge ölçümü göstergesi',
 ];
 export const METER_ZONES_NAMES: readonly string[] = [
   'Počet zón', 'Antal zoner', 'Number of Zones', 'Vyöhykkeiden määrä', 'Nombre de zones', 'Anzahl der Zonen', 'Αριθμός ζωνών',

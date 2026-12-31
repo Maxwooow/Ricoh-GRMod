@@ -69,7 +69,7 @@ import { GRID_SELECT, shadeSetting, installGridStyleMenu, installShadeList, inst
 import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
 import { installMeterLog } from './meterlog';
-import { installMeterView, installMeterViewModule, installMeterViewRam } from './meterview';
+import { METERVIEW_BANDS, installMeterView, installMeterViewModule, installMeterViewRam } from './meterview';
 import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
@@ -1255,7 +1255,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     // Test 084: how dark is chosen in the camera menu (`viewmenu.ts`); the tone of 1.11 does not apply.
     if (features.ratioShade) {
       // Both themes answer the palette numbers 232.. with their own colours (uiskin/runtime.ts installUiSkinPalette).
-      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme || !!features.iosStyle));
+      // With the zone metering display the shade notes its bands for it (the zones are drawn over a band that is not black).
+      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme || !!features.iosStyle), features.meterView ? METERVIEW_BANDS : undefined);
       installShadePalette(patch, !!features.modernTheme || !!features.iosStyle);
     }
     installRaw(patch, ratios);

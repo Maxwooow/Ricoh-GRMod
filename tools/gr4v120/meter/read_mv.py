@@ -12,7 +12,7 @@ INPUTS = ['columns', 'rows', 'gain', 'base', 'time_us', 'lv_av_bits', 'tv_bits',
 
 def parse(d):
     magic, version, size, boot = struct.unpack_from('<4I', d, 0)
-    if magic != 0x564d5247 or (version, size) not in ((1, 2340), (2, 2364), (3, 2368), (4, 2372), (5, 2472), (6, 2472)) or len(d) < size: raise ValueError('not a meter view state of version 1 to 6')
+    if magic != 0x564d5247 or (version, size) not in ((1, 2340), (2, 2364), (3, 2368), (4, 2372), (5, 2472), (6, 2472), (7, 2472)) or len(d) < size: raise ValueError('not a meter view state of version 1 to 6')
     r = dict(boot=boot, version=version)
     counts, inputs = (COUNTS[:17], INPUTS[:9]) if version == 1 else (COUNTS, INPUTS)
     nb = 16 if version >= 5 else 12; first = 16 + nb
@@ -48,7 +48,9 @@ def main(argv):
         print('  zones, EV against the exposure set (last frame): ' + ' '.join(ev(v) for v in r['scene'][:n]))
         print('  shown, thirds: ' + ' '.join(f'{v:+d}' for v in r['shown'][:n]))
         # version 6: `frozen`, `blocked`, `fast_half` and `blocks` are no longer used (a full press only notes the imprint)
-        if r['version'] >= 5: print(f"  full presses kept from the camera {r['blocks']} (now kept: {r['blocked']})  pictures drawn into {r['burns']} (one waiting: {r['burn']})")
+        # version 7: the word that was `blocks` is the matte's ARGB the zones on the screen were last drawn over (0: none)
+        if r['version'] >= 7: print(f"  drawn over a matte of {r['blocks']:#010x}  pictures drawn into {r['burns']} (one waiting: {r['burn']})")
+        elif r['version'] >= 5: print(f"  full presses kept from the camera {r['blocks']} (now kept: {r['blocked']})  pictures drawn into {r['burns']} (one waiting: {r['burn']})")
 
 
 if __name__ == '__main__':

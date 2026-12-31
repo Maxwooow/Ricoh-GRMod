@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { Engine, fw } from '../src';
 import type { BuildOptions } from '../src';
 import { METERVIEW_CODE, METERVIEW_CODE_LENGTH, METERVIEW_ENTRY } from '../src/fw/gr4v120/aspect/meterview-code';
+import { testRatios } from './fw-helpers/test-firmware';
 
 const P = fileURLToPath(new URL('../testdata/private/', import.meta.url));
 const file120 = process.env.GRMOD_GR4_120_FIRMWARE || P + 'official120.bin';
@@ -210,6 +211,25 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(last).toBeGreaterThan(0);
     expect(word(withShift, on + 4 * (last - 1))).toBe(0xe5903760); // ldr r3, [r0, #0x760]
     expect(word(a, NOTIFY)).toBe(0xe5903760);
+  }, 240000);
+
+  it('the live-view shade notes its bands for the display (the zones go over a matte that is not black): six RAM words after the state pointer\'s, cleared first; a shade without the display notes nothing', async () => {
+    const e = await Engine.open(raw);
+    const ratios = testRatios(e);
+    const shade = rtos((await e.buildFirmware([], ratios, [], { ratioShade: true } as BuildOptions)).file), both = rtos((await e.buildFirmware([], ratios, [], { ratioShade: true, meterView: true } as BuildOptions)).file);
+    const BANDS = SLOT + 4, lo = BANDS & 0xffff, hi = BANDS >>> 16;
+    const movw = (rd: number, v: number) => (0xe3000000 | ((v & 0xf000) << 4) | (rd << 12) | (v & 0xfff)) >>> 0, movt = (rd: number, v: number) => (0xe3400000 | ((v & 0xf000) << 4) | (rd << 12) | (v & 0xfff)) >>> 0;
+    const find = (b: Uint8Array, words: number[]): number => { for (let x = 0x53000000; x + 4 * words.length <= 0x53000000 + b.length; x += 4) if (words.every((w, k) => word(b, x + 4 * k) === w)) return x; return -1; };
+    // on entry: mov r2, #0; str r2, [r1]. With the bands known: their ARGB ([sp, #4]), r6 top, r10 height, r7 left, r11 width, r5 the surface.
+    const cleared = find(both, [movw(1, lo), movt(1, hi), 0xe3a02000, 0xe5812000]);
+    const noted = find(both, [movw(0, lo), movt(0, hi), 0xe59d1004, 0xe5801000, 0xe5806004, 0xe580a008, 0xe580700c, 0xe580b010, 0xe5805014]);
+    expect(cleared).toBeGreaterThan(0x53000000);
+    expect(noted).toBeGreaterThan(cleared);
+    expect(noted - cleared).toBeLessThan(0x200);
+    expect(word(both, cleared - 4)).toBe(0xe1a04000); // mov r4, r0: the pass's third instruction (the root)
+    for (const rd of [0, 1]) expect(find(shade, [movw(rd, lo), movt(rd, hi)])).toBe(-1);
+    // the six words are before the heap and inside the start-up zero fill
+    expect(BANDS + 24).toBeLessThanOrEqual(0x55839300);
   }, 240000);
 
   it('not together with an interface theme: one or the other', async () => {

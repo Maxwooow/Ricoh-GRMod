@@ -208,7 +208,7 @@ def field(name):
     if name in b: return mu.mem_read(s + 16 + b.index(name), 1)[0]
     c = ['pending', 'pending_frames', 'changes', 'frames', 'computes', 'bad', 'jumps', 'posts', 'callbacks', 'invalidated', 'renders', 'draws', 'skipped', 'written', 'failed', 'keys', 'dumps', 'elsewhere', 'erased']
     if name in c: return r32(s + 32 + 4 * c.index(name))
-    return r32(s + BURN + 4 * ['burn_style', 'burn_frame', 'burns', 'blocks'].index(name))
+    return r32(s + BURN + 4 * ['burn_style', 'burn_frame', 'burns', 'band'].index(name))
 BURN = 32 + 19 * 4 + 11 * 4 + 8 + 16 + 16 + 8
 SHOWN = BURN + 16 + 80 + 4 * 160
 shown = lambda n: list(struct.unpack(f'<{n}b', mu.mem_read(state() + SHOWN, n)))
@@ -487,5 +487,108 @@ ok &= shown(14) != at_press[:14] or rec2 is rec
 ya2, ca2 = bytearray(ya), bytearray(ca); burn_reference(ya2, ca2, 1200, 800, 1216, (1200, 800), 0, at_press)
 ok &= jpeg_step() and bytes(mu.mem_read(PLANES, 1216 * 800)) == bytes(ya2) and bytes(mu.mem_read(PLANES + 0x100000, 1216 * 800)) == bytes(ca2)
 check('held on after the press while the scene changes: the picture gets the values of the press', ok)
+
+# 9. the matte of an added ratio (the live-view shade, shade.ts; version 7, the owner after test firmware 181): the zones
+# cover the whole screen whatever the matte. The shade notes the band's ARGB and the photo's window in the six words after
+# the state pointer's, just before this stub is entered; here the note is written as the shade writes it, and the surface
+# is given as the shade's pass leaves it (outside the window: nothing -> the band; less alpha than the band -> over it).
+def over(c, b):
+    az, ab = c >> 24, b >> 24; rest = ((255 - az) * ab + 127) // 255; a = az + rest
+    out = min(a, 0xfe) << 24
+    for k in (0, 8, 16): out |= min(255, (((c >> k) & 255) * az + ((b >> k) & 255) * rest + (a >> 1)) // a) << k
+    return out
+def note(argb, win=(0, 0, 0, 0), surf=SURF):
+    x0, y0, x1, y1 = win; mu.mem_write(SLOT + 4, struct.pack('<6I', argb, y0, y1 - y0, x0, x1 - x0, surf))
+def shaded(s, band, win):
+    """A surface as the shade's pass leaves it."""
+    x0, y0, x1, y1 = win; out = list(s)
+    for j in range(H):
+        for i in range(W):
+            if x0 <= i < x1 and y0 <= j < y1: continue
+            v = out[j * W + i]; a = v >> 24
+            if a == 0: out[j * W + i] = band
+            elif a < band >> 24: out[j * W + i] = (v & 0xffffff) // 2 | min(255, a + ((255 - a) * (band >> 24) + 127) // 255) << 24
+    return out
+def draw_matte(surface, density, thirds, colours, band, win):
+    """The zones by the module's rule with a matte: in the photo's window as without one; outside it each colour over the band,
+    on the band's own pixels and on the module's (as they are on a band, or bare)."""
+    l = Layout(); L.meter_layout(density & 3, density >> 2, ctypes.byref(l)); mine = {c >> 24 for c in colours}; overs = [over(c, band) for c in colours]
+    x0, y0, x1, y1 = win
+    def fill(u, x, y, w, h, c):
+        for j in range(max(0, y), min(H, y + h)):
+            for i in range(max(0, x), min(W, x + w)):
+                v = surface[j * W + i]; a = v >> 24; own = a == 0 or a in mine
+                if x0 <= i < x1 and y0 <= j < y1:
+                    if own: surface[j * W + i] = colours[c]
+                elif own or v == band or v in overs: surface[j * W + i] = overs[c]
+    cb = FILL(fill)
+    for z in range(l.zones): L.meter_draw_zone(ctypes.byref(l), z, thirds[z], 3, 0, cb, None)
+put = lambda s: mu.mem_write(BUF, struct.pack(f'<{W * H}I', *s))
+key(3, 1); key(2, 1); current[0] = SHOOTING; setting(on=1); note(0)
+for _ in range(3): run_frame()
+callback(); blank(); rendered(0)
+mu.mem_write(REC + 0xd0, struct.pack('<f', struct.unpack_from('<f', rec['record'], 0xd0)[0] + 1.3))      # values of more than 1 EV: tints and numbers as well as outlines
+ok = key(2, 2)
+for _ in range(12): run_frame()
+want = shown(14); callback(); ok &= field('show') == 1 and any(abs(v) >= 3 for v in want) and any(abs(v) < 3 for v in want)
+plain = blank(); draw(plain, 0, want, COLOURS)
+BAND_OFFSET = BURN + 12
+band_now = lambda: r32(state() + BAND_OFFSET)
+for name, band, win in (('75 %, bands left and right', 0xc0000000, (120, 0, 600, 480)), ('50 %, bands above and below', 0x80000000, (0, 60, 720, 420)), ('25 %, a window', 0x40000000, (100, 50, 620, 430))):
+    overs = [over(c, band) for c in COLOURS]
+    ok2 = len(set(overs)) >= 5 and all(band >> 24 < v >> 24 <= 0xfe for v in overs) and 0xff000000 not in overs
+    clean = shaded(blank(), band, win); put(clean); note(band, win)
+    base = list(clean); draw_matte(base, 0, want, COLOURS, band, win)
+    ok2 &= rendered(0); got = surface()
+    outside = [k for k in range(W * H) if not (win[0] <= k % W < win[2] and win[1] <= k // W < win[3])]
+    on_band = sum(1 for k in outside if got[k] != clean[k])
+    ok2 &= got == base and on_band > 1500 and all(got[k] in overs for k in outside if got[k] != clean[k]) and band_now() == band
+    # in the window nothing differs from a screen without a matte
+    ok2 &= all(got[k] == plain[k] for k in range(W * H) if win[0] <= k % W < win[2] and win[1] <= k // W < win[3])
+    # again after a partial render (the shade has been over the surface again: it leaves these pixels, their alpha is the band's or more)
+    ok2 &= shaded(got, band, win) == got and rendered(1) and surface() == base
+    # another controller: taken off, the band put back where the zones were on it
+    current[0] = PLAYBACK; e0 = field('erased'); ok2 &= rendered(0) and surface() == clean and field('erased') == e0 + 1 and field('drawn') == 0 and band_now() == 0
+    # and taken off on a root that has no matte (the note says none): nothing is left there
+    current[0] = SHOOTING; put(clean); note(band, win); ok2 &= rendered(0) and surface() == base
+    current[0] = PLAYBACK; note(0); ok2 &= rendered(0)
+    left = surface(); ok2 &= all(left[k] == clean[k] for k in range(W * H) if win[0] <= k % W < win[2] and win[1] <= k // W < win[3]) and not any(v in overs or v >> 24 in {c >> 24 for c in COLOURS} for v in left)
+    current[0] = SHOOTING
+    check(f'matte {name}: the zones cover the whole screen, over the band outside the photo ({on_band} pixels there), as without a matte inside; drawn again the same; taken off, the band is back', ok and ok2)
+# an opaque matte (Matte Brightness: Black) hides the zones: nothing is drawn on it
+band, win = 0xff000000, (120, 0, 600, 480); clean = shaded(blank(), band, win); put(clean); note(band, win)
+base = list(clean); draw(base, 0, want, COLOURS)
+ok2 = rendered(0); got = surface(); ok2 &= got == base and all(got[k] == clean[k] for k in range(W * H) if not (120 <= k % W < 600)) and band_now() == 0
+check('matte black: the zones in the photo only, the black bands untouched', ok and ok2)
+# a note of another surface is not this root's
+note(0xc0000000, (120, 0, 600, 480), SURF + 0x100); put(blank()); base = blank(); draw(base, 0, want, COLOURS)
+ok2 = rendered(0) and surface() == base
+check('a note of another surface: drawn as without a matte', ok and ok2)
+# with the live-view shade in the build: the shade's own pass, entered from the camera's render ends, writes that note (and
+# takes it back for a root without bands), and the zones come out over its bands. The shade's "which added ratio is
+# selected" is answered here (a 16:9 photo: the whole width, 27 / 32 of the height); the rest is the shade's code,
+# its setting byte as every camera has it (75 %).
+if OTHERS['shade']:
+    stub = target(RENDER_END - 0x60 + 0xd8); assert word(stub + 4) == 0xe1a00004 and word(stub + 8) >> 24 == 0xeb, hex(stub)      # mov r0, r4; bl repair
+    repair = target(stub + 8); calls = [a for a in range(repair, repair + 0x200, 4) if word(a) >> 24 == 0xeb]
+    SELECTED = target(calls[0]); ROW = 0x58600000
+    mu.mem_write(ROW, struct.pack('<4I', 1, 1, 27, 32)); mu.mem_write(SELECTED, struct.pack('<I', 0xe12fff1e))
+    mu.hook_add(UC_HOOK_CODE, lambda uc, address, size, user: uc.reg_write(UC_ARM_REG_R0, ROW), begin=SELECTED, end=SELECTED)
+    through = lambda k: run(RENDER_END - 0x60 + (0xd8, 0xf8)[k], {4: ROOT}, until=RENDER_END)
+    mu.mem_write(GRID + 0x9e, b'\x01'); mu.mem_write(GRID + 0xf6, b'\x01')
+    band, win = 0xc0000000, (0, 37, 720, 442)
+    current[0] = PLAYBACK; b0 = blank(); before, after = through(0); current[0] = SHOOTING; clean = surface()      # the shade alone: no values on that screen
+    ok2 = after == before and struct.unpack('<6I', mu.mem_read(SLOT + 4, 24)) == (band, 37, 405, 0, 720, SURF)
+    ok2 &= all(clean[k] == band for k in range(W * H) if not 37 <= k // W < 442 and b0[k] == 0) and clean[37 * W:442 * W] == b0[37 * W:442 * W]
+    for k in (0, 1):
+        blank(); before, after = through(k); got = surface(); base = list(clean); draw_matte(base, 0, want, COLOURS, band, win)
+        ok2 &= after == before and got == base and sum(1 for i in range(442 * W, H * W) if got[i] != clean[i]) > 100
+    # a root without bands (the grid view not marked): the note is taken back, the zones as without a matte
+    mu.mem_write(GRID + 0xf6, b'\x00'); note(band, win); base = blank(); before, after = through(0); draw(base, 0, want, COLOURS)
+    ok2 &= after == before and r32(SLOT + 4) == 0 and surface() == base
+    check('through the shade\'s pass (75 %, a 16:9 photo): its note of the band and the window, the zones over its bands from both render ends; no note for a root without bands', ok and ok2)
+note(0); key(2, 1); mu.mem_write(REC + 0xd0, struct.pack('<f', struct.unpack_from('<f', rec['record'], 0xd0)[0]))
+for _ in range(3): run_frame()
+callback(); blank(); rendered(0)
 print('ALL PASS' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

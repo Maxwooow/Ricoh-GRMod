@@ -29,8 +29,12 @@
  *    that stub, so the display sees every event first and changes none;
  *  - the render's two ends are the live-view shade's (`shade.ts`: its stubs go over the bands once more and go on to
  *    the render's end): those stubs' last branch is turned to this stub, so the bands are whole before the zones are
- *    drawn. A band's pixels have the band's alpha or more, never 0 and none of the module's own, so no zone is drawn
- *    on a band (and the shade, which puts pixels of less alpha "under" the band, never meets one of the module's).
+ *    drawn. The zones cover the whole screen whatever the matte (the owner, after test firmware 181): the shade notes
+ *    the band's ARGB and the photo's window in the six words after the state pointer's (METERVIEW_BANDS, `shade.ts`
+ *    `note`), and outside the window the module puts each of its colours over the band (one pixel value a colour,
+ *    alpha at most 0xFE, by which it knows its pixels there again; the shade leaves them, their alpha being the
+ *    band's or more) and puts the band back when it takes its pixels off. An opaque band (Matte Brightness: Black)
+ *    is left alone: nothing is drawn on it.
  *
  * The state pointer has a RAM word of its own, METERVIEW_SLOT: the words before the heap are all taken (the 44 bytes
  * the zero fill is extended over, `lookstash.ts`; the sbrk arena, `battery.ts`; subject recognition's 512 bytes;
@@ -48,6 +52,8 @@ import { JPEG_EXECUTE } from './datestamp';
 export const METERVIEW_MAGIC = 0x564d5247; // "GRMV" (bytes)
 /** The state pointer: the word after handheld night's (0x55839280), before the heap once that starts at 0x55839300. */
 export const METERVIEW_SLOT = adr(0x55839280) + 4;
+/** Six words after it, the live-view shade's note of a root's bands (`shade.ts` `note`; the module reads them at slot + 4). */
+export const METERVIEW_BANDS = METERVIEW_SLOT + 4;
 const HEAP_START = adr(0x53ad3684); // movw r3 / movt r3: the heap's first block
 const ZERO_FILL_END = adr(0x53000460); // literal: the end of the start-up zero fill
 const HEAP_AFTER = adr(0x55839300);
@@ -259,7 +265,7 @@ export function installMeterViewRam(p: Patch): void {
   const w = p.word(HEAP_START), t = p.word(HEAP_START + 4);
   if (!starts.some((x) => w === movWord(3, x & 0xffff) && t === movWord(3, x >>> 16, true))) fail('start of the heap');
   if (![0x55839014, 0x55839040, 0x55839080, 0x55839280, 0x55839300].map(adr).includes(p.word(ZERO_FILL_END))) fail('end of the start-up zero fill');
-  if (HEAP_AFTER >>> 16 !== starts[0] >>> 16 || METERVIEW_SLOT + 4 > HEAP_AFTER || METERVIEW_SLOT < starts[1] + 4) fail('state word layout');
+  if (HEAP_AFTER >>> 16 !== starts[0] >>> 16 || METERVIEW_BANDS + 24 > HEAP_AFTER || METERVIEW_SLOT < starts[1] + 4) fail('state word layout');
   if (w !== movWord(3, HEAP_AFTER & 0xffff)) p.setWord(HEAP_START, movWord(3, HEAP_AFTER & 0xffff), 'meter view: the heap starts later (0x55839300), the state word before it');
   if (p.word(ZERO_FILL_END) !== HEAP_AFTER) p.setWord(ZERO_FILL_END, HEAP_AFTER, 'meter view: the start-up zero fill also clears the state word before the heap');
 }

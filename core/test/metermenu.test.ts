@@ -30,7 +30,9 @@ describe.skipIf(!existsSync(file120))('zone metering menu texts', () => {
       const allowed = allowedChars(d, lang);
       for (const [what, names] of Object.entries(sets)) {
         expect(names.length).toBe(LANGS.length);
-        const lacks = [...names[k]].filter((c) => !allowed.has(c.charCodeAt(0)));
+        // 表 of the Chinese name (分区测光表, the owner's, 2026-12-31) is not among the camera's own Simplified Chinese texts, but its
+        // fonts are full character sets (RT_CN_S, RT_CN_T: as for the date imprint's 戳, 样 and 向, Direct Flash's 背 / 景). Not seen on a camera yet.
+        const lacks = [...names[k]].filter((c) => !allowed.has(c.charCodeAt(0)) && !(what === 'name' && (lang === 'zh-CN' || lang === 'zh-TW') && c === '表'));
         if (lacks.length) missing.push(`${lang} ${what} "${names[k]}": ${lacks.join(' ')}`);
       }
       for (const s of [...METER_COUNT_TEXTS, ...METER_EV_TEXTS]) {
