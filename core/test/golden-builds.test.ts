@@ -162,6 +162,8 @@ describe('golden builds', () => {
           got[name + ' / inspect'] = sha(JSON.stringify(seen, (_, v) => (ArrayBuffer.isView(v) ? sha(new Uint8Array((v as Uint8Array).buffer, (v as Uint8Array).byteOffset, (v as Uint8Array).byteLength)) : v)));
         } catch (e) {
           got[name] = 'refused: ' + String((e as Error).message).slice(0, 160);
+          // a recipe that no longer fits is a fault, not a new hash to record
+          expect(got[name], `${release}: ${name}`).not.toContain('ui-skin-size-limit');
         }
       }
       if (record) {
