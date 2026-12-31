@@ -68,7 +68,13 @@ export function installUiSkinPalette(patch: Patch): UiSkinRuntimeReport {
   return report;
 }
 
-export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}): UiSkinRuntimeReport {
+/** stockMenu (iOS Style, install.ts): the MENU's screens (TopMenu, SelectMenu, SubMenu, with the left column of category tabs) stay the
+ * camera's: their views are not bound to this file's classes, the category tab icons not remapped, their redraw not widened
+ * (the code is emitted all the same and only its call sites left as the camera's, so that the rest of the build is byte for byte as without;
+ * stockmenu.ts then calls the SelectMenu / SubMenu bindings for the pages opened away from the MENU: Fn, ADJ, the live view).
+ * Everything else (the direct pages, the wheels, ADJ, Image Control, playback) is the theme's, as without it. */
+export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean}={}): UiSkinRuntimeReport {
+  const stockMenu=!!scope.stockMenu;
   const report: UiSkinRuntimeReport = { hooks: [], symbols: {}, fallbacks: [
     'White focus outer glow uses the native root clip; surface edges still clip.',
     'X3: retain native title; additional subtitle omitted',
@@ -270,7 +276,7 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   const typeNames=['still','movie','play','custom','setup'];
   const typeIds=[[150,698,101],[152,700,103],[153,701,105],[151,699,102],[154,702,106]];
   const remap=emit('type_icon_remap',`${typeIds.flatMap((row,k)=>row.map((id,s)=>`movw r2,#${id}; cmp r1,r2; movweq r1,#${assets[`type-${k}-${typeNames[k]}-${['normal','current','focus'][s]}`].id}; beq done`)).join(';')}; done: b #${adrHex(0x5359a104)}`);
-  hook(adr(0x531b43b8),remap,branchWord(adr(0x531b43b8),adr(0x5359a104),14,true),'type icon states, fixed original slots');
+  if(!stockMenu)hook(adr(0x531b43b8),remap,branchWord(adr(0x531b43b8),adr(0x5359a104),14,true),'type icon states, fixed original slots');
 
   const canvas = (name:string,expanded:boolean):number => {
     const extra=expanded? `
@@ -312,7 +318,7 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   patch.setWord(topController+0x30,frames.controllerFrame,'uiSkin: TopMenu private controller frame');
   patch.setWord(selectController+0x30,frames.controllerFrame,'uiSkin: SelectMenu private controller frame');
   const invalidate=emit('type_update_invalidate',`push {r0,r1,r2,r3,ip,lr}; ldr r0,[sl,#0x158]; bl #${adrHex(0x535acccc)}; pop {r0,r1,r2,r3,ip,lr}; sub sp,fp,#0x28; b #${adrHex(0x531b4458)}`);
-  hook(adr(0x531b4454),invalidate,0xe24bd028,'invalidate original full root on type/focus update',false);
+  if(!stockMenu)hook(adr(0x531b4454),invalidate,0xe24bd028,'invalidate original full root on type/focus update',false);
 
   // Color the native row child widgets immediately before native list rendering.
   // TopMenuLine: String ec/fc/100; Ascii f0/104/108. SelectMenuLine: String fc; Ascii 100.
@@ -411,17 +417,18 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   const wheel05=installUiSkinWheel(patch,assets,options);
   report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
   const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
-  const bind=(name:string,site:number,body:string):void=>{
+  // install=false (stockMenu): the code is still emitted, so that every other address of the build stays as without stockMenu.
+  const bind=(name:string,site:number,body:string,install=true):void=>{
     const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
-    hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
+    if(install)hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
   };
-  bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'));
+  bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'),!stockMenu);
   bind('bind_adj',adr(0x531c1a60),[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'));
   bind('bind_ic',adr(0x531c7384),tag(7,icList)+`; mov r0,r5; mov r1,r4; bl #${wheel05.bindIc}`);
   bind('bind_playback',adr(0x53191330),tag(109,transparentLine));
   report.fallbacks.push('Playback: remove only confirmed WLAN-status fill (#109), keep children; other bottom/top fill and unbound star/shadow consumers retain native behavior');
-  bind('bind_select',adr(0x531dcd1c),[tag(0,selectRoot),tag(4,switchIcon),tag(6,switchIcon),...[1,10,13].map(i=>tag(i,transparentLine)),...[3,15].map(i=>tag(i,dividerLine)),tag(16,selectList),`ldr r0,[r4,#68]; ldr r0,[r0,#0xec]; ${addr('r2',messageIcon)}; str r2,[r0]`,`${addr('r2',selectController)}; str r2,[r5]`].join(';'));
-  const direct=installUiSkinDirect(patch,assets,options,report);report.hooks.push(...direct.hooks);Object.assign(report.symbols,direct.symbols);
+  bind('bind_select',adr(0x531dcd1c),[tag(0,selectRoot),tag(4,switchIcon),tag(6,switchIcon),...[1,10,13].map(i=>tag(i,transparentLine)),...[3,15].map(i=>tag(i,dividerLine)),tag(16,selectList),`ldr r0,[r4,#68]; ldr r0,[r0,#0xec]; ${addr('r2',messageIcon)}; str r2,[r0]`,`${addr('r2',selectController)}; str r2,[r5]`].join(';'),!stockMenu);
+  const direct=installUiSkinDirect(patch,assets,options,report,{stockMenu});report.hooks.push(...direct.hooks);Object.assign(report.symbols,direct.symbols);
   patch.setWord(hintsStub,branchWord(hintsStub,direct.symbols.direct_hints,14,false),'uiSkin H: SelectMenu hints through the direct pages\' hint code');report.regions=[...(report.regions??[]),...(direct.regions??[])];report.fallbacks.push(...direct.fallbacks);
   UI_SKIN_LAST_RUNTIME_REPORT=report;
   return report;

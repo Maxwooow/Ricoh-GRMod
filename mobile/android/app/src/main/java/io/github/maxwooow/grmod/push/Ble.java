@@ -31,7 +31,23 @@ public final class Ble {
     }
 
     public static final class BleException extends Exception {
-        public BleException(String m) { super(m); }
+        public final boolean uncertain;
+        public BleException(String m) { this(m, false); }
+        public BleException(String m, boolean uncertain) { super(m); this.uncertain = uncertain; }
+    }
+
+    private enum OpKind { READ, WRITE, DESCRIPTOR }
+
+    private static final class PendingOp {
+        final BluetoothGatt gatt;
+        final OpKind kind;
+        final UUID uuid;
+        final CountDownLatch latch = new CountDownLatch(1);
+        volatile int status = -1;
+        volatile byte[] value;
+        PendingOp(BluetoothGatt gatt, OpKind kind, UUID uuid) {
+            this.gatt = gatt; this.kind = kind; this.uuid = uuid;
+        }
     }
 
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
@@ -40,11 +56,11 @@ public final class Ble {
     private final BluetoothDevice device;
     private final Listener listener;
     private final PushLog log;
-    private BluetoothGatt gatt;
+    private volatile BluetoothGatt gatt;
     private volatile boolean connected;
-    private volatile CountDownLatch connectLatch, discoverLatch, opLatch;
-    private volatile int opStatus;
-    private volatile byte[] opValue;
+    private volatile CountDownLatch connectLatch, discoverLatch;
+    private volatile int discoverStatus = -1;
+    private volatile PendingOp pendingOp;
 
     public Ble(Context ctx, BluetoothDevice device, Listener listener, PushLog log) {
         this.ctx = ctx; this.device = device; this.listener = listener; this.log = log;
@@ -55,6 +71,7 @@ public final class Ble {
 
     private final BluetoothGattCallback cb = new BluetoothGattCallback() {
         @Override public void onConnectionStateChange(BluetoothGatt g, int status, int state) {
+            if (g != gatt) return;
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 connected = true;
                 CountDownLatch l = connectLatch; if (l != null) l.countDown();
@@ -63,40 +80,48 @@ public final class Ble {
                 connected = false;
                 CountDownLatch l = connectLatch; if (l != null) l.countDown();
                 l = discoverLatch; if (l != null) l.countDown();
-                l = opLatch; if (l != null) { opStatus = -1; l.countDown(); }
+                PendingOp op = pendingOp;
+                if (op != null && op.gatt == g) { op.status = -1; op.latch.countDown(); }
                 if (was) listener.onDisconnected(status);
                 else log.add(L.s("Bluetooth® 连接失败，status=", "Bluetooth connection failed, status=") + status);
             }
         }
         @Override public void onServicesDiscovered(BluetoothGatt g, int status) {
-            opStatus = status;
+            if (g != gatt) return;
+            discoverStatus = status;
             CountDownLatch l = discoverLatch; if (l != null) l.countDown();
         }
         @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
-            done(status, value);
+            done(g, OpKind.READ, c.getUuid(), status, value);
         }
         @SuppressWarnings("deprecation")
         @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
-            if (Build.VERSION.SDK_INT < 33) done(status, c.getValue());
+            if (Build.VERSION.SDK_INT < 33) done(g, OpKind.READ, c.getUuid(), status, c.getValue());
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
-            done(status, null);
+            done(g, OpKind.WRITE, c.getUuid(), status, null);
         }
         @Override public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
-            done(status, null);
+            UUID ch = d.getCharacteristic() != null ? d.getCharacteristic().getUuid() : null;
+            done(g, OpKind.DESCRIPTOR, ch, status, null);
         }
         @Override public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value) {
+            if (g != gatt) return;
             listener.onNotify(c.getUuid(), value);
         }
         @SuppressWarnings("deprecation")
         @Override public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+            if (g != gatt) return;
             if (Build.VERSION.SDK_INT < 33) listener.onNotify(c.getUuid(), c.getValue());
         }
     };
 
-    private void done(int status, byte[] value) {
-        opStatus = status; opValue = value;
-        CountDownLatch l = opLatch; if (l != null) l.countDown();
+    private void done(BluetoothGatt g, OpKind kind, UUID uuid, int status, byte[] value) {
+        PendingOp op = pendingOp;
+        if (op == null || op.gatt != g || op.kind != kind || (op.uuid != null && !op.uuid.equals(uuid))) return;
+        op.status = status;
+        op.value = value;
+        op.latch.countDown();
     }
 
     /** Connects and discovers the services. */
@@ -110,10 +135,10 @@ public final class Ble {
             throw new BleException(L.s("无法通过 Bluetooth® 连接照相机", "Cannot connect to the camera over Bluetooth"));
         }
         discoverLatch = new CountDownLatch(1);
-        opStatus = -1;
+        discoverStatus = -1;
         if (!gatt.discoverServices()) throw new BleException(L.s("discoverServices 失败", "discoverServices failed"));
-        if (!discoverLatch.await(15, TimeUnit.SECONDS) || !connected || opStatus != BluetoothGatt.GATT_SUCCESS) {
-            throw new BleException(L.s("无法读取照相机的 Bluetooth® 服务（status=", "Cannot read the camera's Bluetooth services (status=") + opStatus + L.s("）", ")"));
+        if (!discoverLatch.await(15, TimeUnit.SECONDS) || !connected || discoverStatus != BluetoothGatt.GATT_SUCCESS) {
+            throw new BleException(L.s("无法读取照相机的 Bluetooth® 服务（status=", "Cannot read the camera's Bluetooth services (status=") + discoverStatus + L.s("）", ")"));
         }
     }
 
@@ -162,25 +187,34 @@ public final class Ble {
         return c;
     }
 
-    private void await(String what) throws BleException, InterruptedException {
-        if (!opLatch.await(10, TimeUnit.SECONDS)) throw new BleException(what + L.s(" 超时", " timed out"));
-        if (!connected) throw new BleException(what + L.s(" 操作时 Bluetooth® 断开", ": Bluetooth dropped"));
-        if (opStatus != BluetoothGatt.GATT_SUCCESS) throw new BleException(what + L.s(" 失败（GATT 错误 0x", " failed (GATT error 0x") + Integer.toHexString(opStatus) + L.s("）", ")"));
+    private byte[] await(PendingOp op, String what) throws BleException, InterruptedException {
+        try {
+            if (!op.latch.await(10, TimeUnit.SECONDS)) throw new BleException(what + L.s(" 超时", " timed out"), true);
+            if (!connected) throw new BleException(what + L.s(" 操作时 Bluetooth® 断开", ": Bluetooth dropped"), true);
+            if (op.status != BluetoothGatt.GATT_SUCCESS) throw new BleException(what + L.s(" 失败（GATT 错误 0x", " failed (GATT error 0x") + Integer.toHexString(op.status) + L.s("）", ")"));
+            return op.value == null ? new byte[0] : op.value;
+        } finally {
+            if (pendingOp == op) pendingOp = null;
+        }
     }
 
     @SuppressWarnings("deprecation")
     public byte[] read(UUID svc, UUID ch) throws BleException, InterruptedException {
         BluetoothGattCharacteristic c = find(svc, ch);
-        opLatch = new CountDownLatch(1);
-        if (!gatt.readCharacteristic(c)) throw new BleException(L.s("读取 ", "Read ") + ch + L.s(" 未能发送", " could not be sent"));
-        await(L.s("读取 ", "Read ") + short8(ch));
-        return opValue == null ? new byte[0] : opValue;
+        PendingOp op = new PendingOp(gatt, OpKind.READ, ch);
+        pendingOp = op;
+        if (!gatt.readCharacteristic(c)) {
+            if (pendingOp == op) pendingOp = null;
+            throw new BleException(L.s("读取 ", "Read ") + ch + L.s(" 未能发送", " could not be sent"));
+        }
+        return await(op, L.s("读取 ", "Read ") + short8(ch));
     }
 
     @SuppressWarnings("deprecation")
     public void write(UUID svc, UUID ch, byte[] value) throws BleException, InterruptedException {
         BluetoothGattCharacteristic c = find(svc, ch);
-        opLatch = new CountDownLatch(1);
+        PendingOp op = new PendingOp(gatt, OpKind.WRITE, ch);
+        pendingOp = op;
         boolean sent;
         if (Build.VERSION.SDK_INT >= 33) {
             sent = gatt.writeCharacteristic(c, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == android.bluetooth.BluetoothStatusCodes.SUCCESS;
@@ -189,8 +223,11 @@ public final class Ble {
             c.setValue(value);
             sent = gatt.writeCharacteristic(c);
         }
-        if (!sent) throw new BleException(L.s("写入 ", "Write ") + ch + L.s(" 未能发送", " could not be sent"));
-        await(L.s("写入 ", "Write ") + short8(ch));
+        if (!sent) {
+            if (pendingOp == op) pendingOp = null;
+            throw new BleException(L.s("写入 ", "Write ") + ch + L.s(" 未能发送", " could not be sent"));
+        }
+        await(op, L.s("写入 ", "Write ") + short8(ch));
     }
 
     @SuppressWarnings("deprecation")
@@ -200,17 +237,22 @@ public final class Ble {
         BluetoothGattDescriptor d = c.getDescriptor(CCCD);
         if (d == null) return;
         byte[] v = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
-        opLatch = new CountDownLatch(1);
+        PendingOp op = new PendingOp(gatt, OpKind.DESCRIPTOR, ch);
+        pendingOp = op;
         boolean sent;
         if (Build.VERSION.SDK_INT >= 33) sent = gatt.writeDescriptor(d, v) == android.bluetooth.BluetoothStatusCodes.SUCCESS;
         else { d.setValue(v); sent = gatt.writeDescriptor(d); }
-        if (!sent) throw new BleException(L.s("订阅 ", "Subscribe ") + ch + L.s(" 未能发送", " could not be sent"));
-        await(L.s("订阅 ", "Subscribe ") + short8(ch));
+        if (!sent) {
+            if (pendingOp == op) pendingOp = null;
+            throw new BleException(L.s("订阅 ", "Subscribe ") + ch + L.s(" 未能发送", " could not be sent"));
+        }
+        await(op, L.s("订阅 ", "Subscribe ") + short8(ch));
     }
 
     public void close() {
         BluetoothGatt g = gatt;
         gatt = null;
+        pendingOp = null;
         connected = false;
         if (g != null) {
             try { g.disconnect(); } catch (Exception ignored) { }

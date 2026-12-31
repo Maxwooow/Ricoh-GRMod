@@ -495,6 +495,22 @@
   "ko": "오류: ",
   "zh-TW": "錯誤："
  },
+ "Firmware checksum mismatch (the file may be corrupted)": {
+  "de": "Prüfsummenfehler der Firmware-Datei (die Datei ist möglicherweise beschädigt)",
+  "es": "Error de suma de comprobación del firmware (el archivo puede estar dañado)",
+  "fr": "Erreur de somme de contrôle du firmware (le fichier est peut-être corrompu)",
+  "ja": "ファームウェアのチェックサムが一致しません（ファイルが破損している可能性があります）",
+  "ko": "펌웨어 체크섬이 일치하지 않습니다(파일이 손상되었을 수 있습니다)",
+  "zh-TW": "韌體檔案校驗和錯誤（檔案可能已損毀）"
+ },
+ "Firmware file length is not a multiple of 4 bytes": {
+  "de": "Die Größe der Firmware-Datei ist kein Vielfaches von 4 Bytes",
+  "es": "El tamaño del archivo de firmware no es múltiplo de 4 bytes",
+  "fr": "La taille du fichier de firmware n’est pas un multiple de 4 octets",
+  "ja": "ファームウェアファイルのサイズが4バイトの倍数ではありません",
+  "ko": "펌웨어 파일 크기가 4바이트의 배수가 아닙니다",
+  "zh-TW": "韌體檔案長度不是 4 位元組的倍數"
+ },
  "Firmware: ": {
   "de": "Firmware: ",
   "es": "Firmware: ",
@@ -1143,6 +1159,14 @@
   "ko": "[업데이트 시작]을 보냈지만 결과가 돌아오지 않았습니다. 카메라가 아직 업데이트 중일 수 있습니다.",
   "zh-TW": "已傳送[開始更新]，但未收到結果。相機可能仍在更新。"
  },
+ "\\\"Start update\\\" was submitted without confirmation; waiting for the camera. Do not switch it off or remove the battery": {
+  "de": "„Update starten“ wurde ohne Bestätigung gesendet; warte auf die Kamera. Nicht ausschalten und den Akku nicht entnehmen",
+  "es": "Se envió «Iniciar actualización» sin confirmación; esperando a la cámara. No la apagues ni retires la batería",
+  "fr": "« Démarrer la mise à jour » a été envoyé sans confirmation ; en attente de l’appareil. Ne l’éteignez pas et ne retirez pas la batterie",
+  "ja": "「アップデート開始」を送信しましたが確認が取れていません。カメラの応答を待っています。電源を切ったり電池を抜いたりしないでください",
+  "ko": "「업데이트 시작」을 전송했지만 확인되지 않았습니다. 카메라 응답을 기다리는 중입니다. 전원을 끄거나 배터리를 분리하지 마세요",
+  "zh-TW": "已嘗試傳送「開始更新」，正在等待相機狀態。請勿關閉電源或取出電池"
+ },
  "cancel failed: ": {
   "de": "cancel fehlgeschlagen: ",
   "es": "cancel falló: ",
@@ -1182,6 +1206,14 @@
   "ja": "prepare が受け付けられました（キャンセル済み、ファイルは送信していません）",
   "ko": "prepare 수락됨(취소됨, 파일은 보내지 않음)",
   "zh-TW": "prepare 已接受（已取消，未傳輸檔案）"
+ },
+ "prepare accepted, but cancel was not confirmed by the camera": {
+  "de": "prepare akzeptiert, aber das Abbrechen wurde von der Kamera nicht bestätigt",
+  "es": "prepare aceptado, pero la cámara no confirmó la cancelación",
+  "fr": "prepare accepté, mais l’annulation n’a pas été confirmée par l’appareil",
+  "ja": "prepare は受け付けられましたが、キャンセルがカメラで確認されませんでした",
+  "ko": "prepare는 수락되었지만 카메라가 취소를 확인하지 않았습니다",
+  "zh-TW": "prepare 已接受，但相機未確認取消更新"
  },
  "prepare: ": {
   "de": "prepare: ",

@@ -27,6 +27,10 @@
   "new": "0x53188608",
   "reason": "aligned in 1.21 (aligned); +-8 words equal up to relocation except at [-8, 4, 7] words (neighbouring code Ricoh changed; checked side by side)"
  },
+ "0x5318ffb8": {
+  "new": "0x5318ff90",
+  "reason": "LiveViewController::OnMessage, slot +0x28 of its vtable 0x53dbf740 -> 0x53dc0d48 (both vtables read word for word: 0x5318ffb8 / 0x5318ff90); same message switch (0xee, 0x14d, 0x152, ...) at the same offsets"
+ },
  "0x531aae18": {
   "new": "0x531ab1fc",
   "reason": "aligned in 1.21 (aligned + refs 0x531ab1fcx1); +-8 words equal up to relocation"
@@ -47,13 +51,41 @@
   "new": "0x531abb50",
   "reason": "aligned in 1.21 (aligned); +-8 words equal up to relocation except at [2] words (neighbouring code Ricoh changed; checked side by side)"
  },
+ "0x531bc4d8": {
+  "new": "0x531bcae4",
+  "reason": "the crop menu item's setter (index -> crop table -> 0x532fd530): masked search found it once (table 0x53de5450 -> 0x53de6af0)"
+ },
+ "0x531bc7c0": {
+  "new": "0x531bcdcc",
+  "reason": "the crop record's is-current test of the ADJ table 0x53dc9dfc (record 0x13; 1.21 0x53dcb494, mapped): same 16 words up to relocation (BL 0x532406a4/0x53240c38/0x532a03e8 -> 0x53240cac/0x53241240/0x532a0c38, MOVW/MOVT 0x53de5450 -> 0x53de6af0); checked side by side"
+ },
+ "0x531c77c0": {
+  "new": "0x531c7dc8",
+  "reason": "the Image Control controller OnEnter tail call to ShowView (b 0x53184a70); the function is equal up to BL targets"
+ },
  "0x531cc274": {
   "new": "0x531cc87c",
   "reason": "aligned in 1.21 (aligned + refs 0x531cc87cx1); +-8 words equal up to relocation"
  },
+ "0x531defe8": {
+  "new": "0x531df5f0",
+  "reason": "WhiteBalanceController's row test (is the row the value in use): the same first six words; then bl App 0x532406a4 -> 0x53240cac, bl 0x532415a8 -> 0x53241bb4, bl 0x533de4ac -> 0x533ded14 at +0x18 .. +0x20 in both (and 0x531ded40 -> 0x531df348 at +0x2c, the same delta +0x608)"
+ },
+ "0x531df534": {
+  "new": "0x531dfb3c",
+  "reason": "WhiteBalanceController's metering switch (r1 = 1 start, 0 end; the flag at +0x1B1; DISP on MANUAL 0x531df7b0 -> 0x531dfdb8 and its OnExit 0x531df5e8 call it): the same words but three branches, bl 0x53185054 (the same in both) at +0x38 and +0x80, b 0x5325e2d8 -> 0x5325eb24 at +0xb0; the delta +0x608 of the controller's other functions"
+ },
+ "0x531df7ac": {
+  "new": "0x531dfdb4",
+  "reason": "the white balance controller OnEnter tail call to ShowView (b 0x53184a70); the function is equal up to BL targets"
+ },
  "0x532406a4": {
   "new": "0x53240cac",
   "reason": "aligned in 1.21 (aligned + refs 0x53240cacx23826, 0x53190b2cx1); +-8 words equal up to relocation"
+ },
+ "0x532415a8": {
+  "new": "0x53241bb4",
+  "reason": "App -> WbModel: the WB list row test 0x531defe8 -> 0x531df5f0 calls App 0x532406a4 -> 0x53240cac, then this, then 0x533de4ac -> 0x533ded14 at the same offsets"
  },
  "0x532560d0": {
   "new": "0x532568c0",
@@ -63,6 +95,22 @@
   "new": "0x532568dc",
   "reason": "aligned in 1.21 (aligned); +-8 words equal up to relocation except at [1, 4, 5, 6, 7, 8] words (neighbouring code Ricoh changed; checked side by side)"
  },
+ "0x5325a714": {
+  "new": "0x5325af60",
+  "reason": "the Av clamp: called by the dial's Av step 0x5325a780 -> 0x5325afcc (bl at +0x14 in both)"
+ },
+ "0x5325a8a0": {
+  "new": "0x5325b0ec",
+  "reason": "the Tv clamp (s0 within the AE's Tv range): called by the dial's Tv step 0x5325a90c -> 0x5325b158 (bl at +0x14 in both)"
+ },
+ "0x5325ac80": {
+  "new": "0x5325b4cc",
+  "reason": "the exposure compensation clamp: called by the dial's step 0x5325acec -> 0x5325b538 (bl at +0x10 in both)"
+ },
+ "0x5325e484": {
+  "new": "0x5325ecd0",
+  "reason": "(event queue, 0x2000000) test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x198"
+ },
  "0x53262324": {
   "new": "0x53262b74",
   "reason": "aligned in 1.21 (aligned + refs 0x53262b74x4); +-8 words equal up to relocation except at [-2] words (neighbouring code Ricoh changed; checked side by side)"
@@ -70,6 +118,82 @@
  "0x5326232c": {
   "new": "0x53262b7c",
   "reason": "aligned in 1.21 (aligned + refs 0x53262b7cx1); +-8 words equal up to relocation except at [-4] words (neighbouring code Ricoh changed; checked side by side)"
+ },
+ "0x5326aa38": {
+  "new": "0x5326b288",
+  "reason": "the external-output check called with 1 (returns 0x500 while HDMI is the output; caller 0x5318b3ac); the function is equal up to BL targets"
+ },
+ "0x5326e2c8": {
+  "new": "0x5326eb18",
+  "reason": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x138 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)"
+ },
+ "0x5326e2d0": {
+  "new": "0x5326eb20",
+  "reason": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x128 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)"
+ },
+ "0x5326e6c0": {
+  "new": "0x5326ef10",
+  "reason": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x40 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)"
+ },
+ "0x5326e808": {
+  "new": "0x5326f058",
+  "reason": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x148 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)"
+ },
+ "0x5326f3cc": {
+  "new": "0x5326fc1c",
+  "reason": "ShootingModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x180 and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)"
+ },
+ "0x5326f62c": {
+  "new": "0x5326fe7c",
+  "reason": "ShootingModel StartLiveView (the menu's live view restart, second call); 1.21 = 1.20 + 0x850 in this region, same words e1a0c00d e92dd8f0; its partner StopLiveView 0x5326fe60 -> 0x532706b0 is already mapped"
+ },
+ "0x53271c80": {
+  "new": "0x532724d0",
+  "reason": "ShootingModel test called by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset) at +0x104"
+ },
+ "0x5329b2bc": {
+  "new": "0x5329bb0c",
+  "reason": "settings getter `add r0, r0, #0xb60; vldr s0, [r0, #4]; bx lr` (exposure compensation): the same three words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850"
+ },
+ "0x5329b2e8": {
+  "new": "0x5329bb38",
+  "reason": "settings getter `add r0, r0, #0xb60; vldr s0, [r0, #0xc]; bx lr` (the dial step): the same three words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850"
+ },
+ "0x5329b440": {
+  "new": "0x5329bc90",
+  "reason": "settings getter ldrb r0,[r0,#0xc1d] (same two words) called by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset) at +0x38"
+ },
+ "0x5329b4c8": {
+  "new": "0x5329bd18",
+  "reason": "settings getter `ldrb r0, [r0, #0xc3c]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (the exposure program)"
+ },
+ "0x5329b4e0": {
+  "new": "0x5329bd30",
+  "reason": "settings getter `ldrb r0, [r0, #0xc3f]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (ISO auto)"
+ },
+ "0x532a02e4": {
+  "new": "0x532a0b34",
+  "reason": "settings getter `ldr r0, [r0, #0xec]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (snap distance)"
+ },
+ "0x532a0390": {
+  "new": "0x532a0be0",
+  "reason": "settings getter `ldrb r0, [r0, #0x47a]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (self-timer)"
+ },
+ "0x532a03b8": {
+  "new": "0x532a0c08",
+  "reason": "settings getter `ldrb r0, [r0, #0x49a]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (HDF)"
+ },
+ "0x532a03d8": {
+  "new": "0x532a0c28",
+  "reason": "settings getter `ldrb r0, [r0, #0x49e]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (file format)"
+ },
+ "0x532a03e8": {
+  "new": "0x532a0c38",
+  "reason": "the crop factor getter (add r0,r0,#0x4a0; vldr s0,[r0]; bx lr): the same three words; the only one called by the crop is-current test 0x531bcdcc (1.21) at the place 0x531bc7c0 calls it in 1.20"
+ },
+ "0x532a049c": {
+  "new": "0x532a0cec",
+  "reason": "settings getter `ldrb r0, [r0, #0x770]; bx lr`: the same two words at +0x850, as its neighbours 0x5329ccc4 -> 0x5329d514 and 0x532a0454 -> 0x532a0ca4 (aligned + refs) move by the same +0x850 (HDF, movie)"
  },
  "0x5337a1b8": {
   "new": "0x5337aa64",
@@ -299,6 +423,14 @@
   "new": "0x5315f0d8",
   "reason": "the second sbrk (arena from 0x55839040 up to the stack); same code at the same place; no caller"
  },
+ "0x531845c8": {
+  "new": "0x531845c8",
+  "reason": "Controller::Leave [I], slot +0x3c of LiveViewController's vtable 0x53dbf740 -> 0x53dc0d48 (both hold 0x531845c8); called by ChangeController 0x531841c0 (both) before the change (\"ChangeController %d -> %d\")"
+ },
+ "0x53184a70": {
+  "new": "0x53184a70",
+  "reason": "Controller::ShowView; same address, the code differs only in the stack canary pointer"
+ },
  "0x53ad3684": {
   "new": "0x53ad4c4c",
   "reason": "movw r3,#0x9080 of the heap set-up; same code"
@@ -411,6 +543,158 @@
   "new": "0x558f0000",
   "reason": "emulator scratch RAM (test_wb_per_look.py): the module state"
  },
+ "0x532b4c90": {
+  "new": "0x532b54e0",
+  "reason": "focus-mode setter (settings, value): builder writes settings+0xdc; 16 words equal up to branch targets at 1.20 0x532b4c90 / 1.21 0x532b54e0, +0x850 like its neighbours 0x532b44c0 and 0x532b5470"
+ },
+ "0x532a02c4": {
+  "new": "0x532a0b14",
+  "reason": "focus-mode getter (settings[0xdc]); 16 words equal up to branch targets, +0x850 like neighbours 0x532a02b4 and 0x532a02e4"
+ },
+ "0x533f1ae8": {
+  "new": "0x533f2410",
+  "reason": "slow-sync availability by program (cmp r0,#3; jump table); 11 of 12 words equal (only the movw of a RAM word differs), +0x928 like neighbour 0x533f1db0"
+ },
+ "0x532b6708": {
+  "new": "0x532b6f58",
+  "reason": "ISO auto setter (settings, value): its builder writes settings+0xfb and compares the common byte +0xc3f (the ISO auto getter's); same shape as the flash setter 0x532b6ee0, +0x850 like its neighbours"
+ },
+ "0x5329b4f0": {
+  "new": "0x5329bd40",
+  "reason": "ISO value getter (vldr s0, common +0xc44: the float the ISO setter 0x532b6a28 compares and writes); 3 words equal, +0x850 like its neighbour 0x5329b4e0"
+ },
+ "0x533c6d4c": {
+  "new": "0x533c75b4",
+  "reason": "Image Control wrapper setter (model, value) kind 0, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6d9c": {
+  "new": "0x533c7604",
+  "reason": "Image Control wrapper setter (model, value) kind 1, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6dec": {
+  "new": "0x533c7654",
+  "reason": "Image Control wrapper setter (model, value) kind 2, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6e3c": {
+  "new": "0x533c76a4",
+  "reason": "Image Control wrapper setter (model, value) kind 3, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6e8c": {
+  "new": "0x533c76f4",
+  "reason": "Image Control wrapper setter (model, value) kind 4, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6edc": {
+  "new": "0x533c7744",
+  "reason": "Image Control wrapper setter (model, value) kind 5, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6f2c": {
+  "new": "0x533c7794",
+  "reason": "Image Control wrapper setter (model, value) kind 6, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c6f7c": {
+  "new": "0x533c77e4",
+  "reason": "Image Control wrapper setter (model, value) kind 7, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c701c": {
+  "new": "0x533c7884",
+  "reason": "Image Control wrapper setter (model, value) kind 9, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c706c": {
+  "new": "0x533c78d4",
+  "reason": "Image Control wrapper setter (model, value) kind 10, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c710c": {
+  "new": "0x533c7974",
+  "reason": "Image Control wrapper setter (model, value) kind 12, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c715c": {
+  "new": "0x533c79c4",
+  "reason": "Image Control wrapper setter (model, value) kind 13, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c71ac": {
+  "new": "0x533c7a14",
+  "reason": "Image Control wrapper setter (model, value) kind 14, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c71fc": {
+  "new": "0x533c7a64",
+  "reason": "Image Control wrapper setter (model, value) kind 15, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c724c": {
+  "new": "0x533c7ab4",
+  "reason": "Image Control wrapper setter (model, value) kind 16, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c729c": {
+  "new": "0x533c7b04",
+  "reason": "Image Control wrapper setter (model, value) grain size, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c72ec": {
+  "new": "0x533c7b54",
+  "reason": "Image Control wrapper setter (model, value) grain strength, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c738c": {
+  "new": "0x533c7bf4",
+  "reason": "Image Control wrapper setter (model, value) kind 18 Solarization type, for the Customize page; 16 words equal up to branch targets, -0x868 like 0x533c6c9c"
+ },
+ "0x533c77a0": {
+  "new": "0x533c8008",
+  "reason": "Image Control current k0 Saturation getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533c7e88": {
+  "new": "0x533c86f0",
+  "reason": "Image Control current k1 Hue getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533c8570": {
+  "new": "0x533c8dd8",
+  "reason": "Image Control current k2 Key getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533c9088": {
+  "new": "0x533c98f0",
+  "reason": "Image Control current k3 Contrast getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533c9b00": {
+  "new": "0x533ca368",
+  "reason": "Image Control current k4 Contrast (highlight) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533ca578": {
+  "new": "0x533cade0",
+  "reason": "Image Control current k5 Contrast (shadow) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533caff0": {
+  "new": "0x533cb858",
+  "reason": "Image Control current k6 Sharpness getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533cbb08": {
+  "new": "0x533cc370",
+  "reason": "Image Control current k7 Toning (B&W) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533cc4e8": {
+  "new": "0x533ccd50",
+  "reason": "Image Control current k9 Toning (Bleach) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533cc6a8": {
+  "new": "0x533ccf10",
+  "reason": "Image Control current k10 Toning (Retro) getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533cc9d8": {
+  "new": "0x533cd240",
+  "reason": "Image Control current k12 Colour tone getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533cd7e8": {
+  "new": "0x533ce050",
+  "reason": "Image Control current k14 Shading getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533ce260": {
+  "new": "0x533ceac8",
+  "reason": "Image Control current k15 Clarity getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533cf88c": {
+  "new": "0x533d00f4",
+  "reason": "Image Control current k18 Solarization type getter (live property, no args), for the Customize page; 16 words equal up to branch targets, -0x868 like its neighbours 0x533c73dc / 0x533cc288"
+ },
+ "0x533de1b8": {
+  "new": "0x533dea20",
+  "reason": "Image Control slot / custom set check called by look->dk 0x531c86b8 (r1 look); 15 of 16 words equal, -0x868 like setMode 0x533de390"
+ },
  "0x53dc4b3c": {
   "new": "0x53dc61a4",
   "reason": "the parameter screens' row table (halation-all.ts): IsValidListLine 0x531cbc24 / UpdateViewListParameter 0x531cc17c load it as 0x53dc4b3c does in 1.20 (0x531cb5e4); the whole data area moved by 0x1668"
@@ -491,6 +775,58 @@
   "new": "0x533d0b10",
   "reason": "the parameter screen's snapshot of Toning (bl 0x5377d224): snapshot function 0x533d0210 -> 0x533d0a78, 80 words equal up to branch offsets; the site at +0x98 (the backup 0x533d03d0 -> 0x533d0c38 in this map moves by the same 0x868)"
  },
+ "0x533de4ac": {
+  "new": "0x533ded14",
+  "reason": "WbModel -> the white balance in use (`ldrb r0, [r0]; bx lr`, same words): called by the WB list row test 0x531defe8 -> 0x531df5f0 at the same offset"
+ },
+ "0x533eafc4": {
+  "new": "0x533eb88c",
+  "reason": "CaptureImageModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x170"
+ },
+ "0x536c02e0": {
+  "new": "0x536c0c20",
+  "reason": "PlaybackSequence::PrepareQuickViewBuffer (\"PrepareQuickViewBuffer\" 0x53efdc28 / 0x53eff2b8): its only caller is 0x536c12f8 / 0x536c1c38"
+ },
+ "0x536c0360": {
+  "new": "0x536c0ca0",
+  "reason": "PlaybackSequence::DisplayQuickView (\"DisplayQuickView\"): 64 words paired, every BL target at the same offset (operator new 0x539084bc -> 0x53909154, the picture copier 0x538fac94 -> 0x538fb92c)"
+ },
+ "0x536c111c": {
+  "new": "0x536c1a5c",
+  "reason": "the one call of DisplayQuickView (mov r0, sl; mov r1, r7; bl): the playback sequence switch, same delta (+0x940) as the PrepareQuickViewBuffer call"
+ },
+ "0x536c12f8": {
+  "new": "0x536c1c38",
+  "reason": "the one call of PrepareQuickViewBuffer (mov r0, sl; bl): the playback sequence's switch, 0x536c12d8 -> 0x536c1c18 by masked search (found once)"
+ },
+ "0x53734110": {
+  "new": "0x53734b60",
+  "reason": "SetupModuleConfig case 7 (JPEG_ENC): masked search found it once; entry 7 of the jump table of 0x53733ce4 / 0x53734734"
+ },
+ "0x5377bcbc": {
+  "new": "0x5377c94c",
+  "reason": "the AE's Tv minimum: the Tv clamp 0x5325a8a0 -> 0x5325b0ec (the dial's Tv step 0x5325a90c -> 0x5325b158 calls it) calls it at +0x20, then 0x5377bd10 -> 0x5377c9a0 at +0x2c"
+ },
+ "0x5377bd10": {
+  "new": "0x5377c9a0",
+  "reason": "the AE's Tv maximum: called by the Tv clamp 0x5325a8a0 -> 0x5325b0ec at +0x2c"
+ },
+ "0x5377bd64": {
+  "new": "0x5377c9f4",
+  "reason": "the AE's Av minimum: the Av clamp 0x5325a714 -> 0x5325af60 (the dial's Av step 0x5325a780 -> 0x5325afcc calls it) calls it at +0x20, then 0x5377bdb8 -> 0x5377ca48 at +0x2c"
+ },
+ "0x5377bdb8": {
+  "new": "0x5377ca48",
+  "reason": "the AE's Av maximum: called by the Av clamp 0x5325a714 -> 0x5325af60 at +0x2c"
+ },
+ "0x5377beb4": {
+  "new": "0x5377cb44",
+  "reason": "the AE's exposure compensation minimum: the compensation clamp 0x5325ac80 -> 0x5325b4cc (the dial's step 0x5325acec -> 0x5325b538 calls it) calls it at +0x20, then 0x5377bf08 -> 0x5377cb98 at +0x2c"
+ },
+ "0x5377bf08": {
+  "new": "0x5377cb98",
+  "reason": "the AE's exposure compensation maximum: called by the compensation clamp 0x5325ac80 -> 0x5325b4cc at +0x2c"
+ },
  "0x5377d224": {
   "new": "0x5377deb4",
   "reason": "live Toning getter: the bl at the snapshot site and the one in SHOOT_CUR (0x533cc288 -> 0x533ccaf0, +0x1c) both call 0x5377deb4 in 1.21"
@@ -506,6 +842,38 @@
  "0x53380b84": {
   "new": "0x53381430",
   "reason": "applying Toning (0x53380afc -> 0x533813a8: 44 words equal up to branch offsets and movw/movt immediates; the look table 0x53de61c0 -> 0x53de7860): its ldrb r1,[r3,#0xa9] at +0x88"
+ },
+ "0x53387f20": {
+  "new": "0x533887d0",
+  "reason": "the Still / Movie menu handler (posts app event 0x72 through 0x5325e2d8 when the value differs): masked search found it once"
+ },
+ "0x53393a78": {
+  "new": "0x53394328",
+  "reason": "the ADJ Fn lambda (emits app event 0x8e): masked search over +-256 KiB found it once; 120 words paired, every BL target at the same offset"
+ },
+ "0x53393c60": {
+  "new": "0x53394510",
+  "reason": "the macro Fn lambda (emits app event 0x73): masked search found it once; 80 words paired, every BL target at the same offset"
+ },
+ "0x53396174": {
+  "new": "0x53396a24",
+  "reason": "the Still / Movie Fn lambda (emits app event 0x72; its tests include 0x5377c484 != 2): 64 words paired, the 16 that differ are BLs to paired targets (0x532406a4, 0x5326e6c0, 0x533a2b28, 0x5377c484 ...) and its stack guard movw"
+ },
+ "0x533a0dc8": {
+  "new": "0x533a1678",
+  "reason": "CaptureReadyModel getter called by the macro Fn lambda at +0x410 (0x53394070 -> 0x53394920); same 11 words up to BL targets (0x532406a4, 0x53240c38, 0x5329b23c paired)"
+ },
+ "0x533a0e04": {
+  "new": "0x533a16b4",
+  "reason": "CaptureReadyModel test called by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset) at +0xe8"
+ },
+ "0x533a2b28": {
+  "new": "0x533a33d8",
+  "reason": "CaptureReadyModel test called by the ADJ Fn lambda 0x53393a78 -> 0x53394328 (masked search: found once; 120 words paired, every BL target at the same offset) at +0x15c and by the macro Fn lambda 0x53393c60 -> 0x53394510 (masked search: found once; 80 words paired, every BL target at the same offset)"
+ },
+ "0x533a9b88": {
+  "new": "0x533aa438",
+  "reason": "the REC icon chooser of LiveView view 40 (0x74 when 0x5326e818 says recording, else 0): same 10 words up to relocation (BL 0x532406a4/0x53240ab8/0x5326e818 -> 0x53240cac/0x532410c0/0x5326f068); called by view 40's update 0x5318a400 (1.21) where 1.20's 0x5318a428 calls it; found once by masked search"
  },
  "0x53380afc": {
   "new": "0x533813a8",
@@ -631,6 +999,10 @@
   "new": "0x53dd2500",
   "reason": "vtable of 17SubMenuController: the same RTTI name, 16 slots in both, every slot the old slot's function mapped (word by word, relocations masked); addrmap: a window of masked pointers has too few distinct words"
  },
+ "0x53de5450": {
+  "new": "0x53de6af0",
+  "reason": "the crop factor table {1.0, 1.2524272, 1.7671233} (28/35/50): word for word the same 12 bytes; the MOVW/MOVT of the crop is-current test 0x531bcdcc (1.21) names it where 0x531bc7c0 names 0x53de5450 in 1.20"
+ },
  "0x53ece200": {
   "new": "0x53ecf898",
   "reason": "vtable of 9AsciiView: the same RTTI name, 22 slots in both, every slot the old slot's function mapped (word by word, relocations masked); addrmap: a window of masked pointers has too few distinct words"
@@ -718,5 +1090,29 @@
  "0x536a7c30": {
   "new": "0x536a8570",
   "reason": "aligned in 1.21 at +0x940 with the code around it (flash TTL, version 10: the AE settings snapshot and its face readers); the functions equal up to relocation, checked side by side; tools/gr4v121/flash/ttl/evidence.py re-checks them"
+ },
+ "0x532a033c": {
+  "new": "0x532a0b8c",
+  "reason": "settings getter `ldrb r0, [r0, #0x116]; bx lr`: the same two words at +0x850, as its neighbours 0x532a03b8 -> 0x532a0c08 and 0x532a0454 -> 0x532a0ca4 move by the same +0x850 (ND filter)"
+ },
+ "0x532a0484": {
+  "new": "0x532a0cd4",
+  "reason": "settings getter `ldrb r0, [r0, #0x4d8]; bx lr`: the same two words at +0x850, as its neighbours 0x532a049c -> 0x532a0cec and 0x532a0454 -> 0x532a0ca4 move by the same +0x850 (movie ND filter)"
+ },
+ "0x53188120": {
+  "new": "0x53188214",
+  "reason": "the controller factory's SubMenuController case (mov r0,#0x180; bl new; mov r5,r0; bl ctor; str r5,[r4,#0xc4]): the same eight instructions in 1.21, the switch around it reordered; checked side by side"
+ },
+ "0x5318812c": {
+  "new": "0x53188220",
+  "reason": "the same SubMenuController case, its constructor call (bl 0x531e4414 -> 0x531e4a1c); checked side by side"
+ },
+ "0x53188918": {
+  "new": "0x53187e04",
+  "reason": "the controller factory's SelectMenuController case (mov r0,#0x1e4; bl new; mov r5,r0; bl ctor; str r5,[r4,#0xb0]): the same eight instructions in 1.21, the switch around it reordered; checked side by side"
+ },
+ "0x53188924": {
+  "new": "0x53187e10",
+  "reason": "the same SelectMenuController case, its constructor call (bl 0x531dcc88 -> 0x531dd290); checked side by side"
  }
 }

@@ -1072,14 +1072,30 @@ html.mobile-app .tour-hole { border-radius: 14px; }
 .lib-save .dialog-actions { margin-top: 10px; }
 .lib-list { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 320px; overflow: auto; }
 .lib-list li { display: flex; align-items: center; gap: 4px; }
-.lib-pick { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--chip); color: inherit; font: inherit; cursor: pointer; }
+.lib-list li:has(.lib-edit) { align-items: flex-start; }
+.lib-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 10px; border: 0; border-radius: 6px; background: var(--chip); color: inherit; font: inherit; cursor: pointer; }
 .lib-pick:hover, .lib-pick:focus-visible { background: var(--hover); }
+.lib-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.lib-thumb { flex: none; width: 48px; height: 48px; border-radius: 8px; background: var(--hover); }
 .lib-tools { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; flex-wrap: wrap; }
 .lib-tools .input { flex: 1; min-width: 140px; }
-.lib-rename { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.lib-rename .input { flex: 1; min-width: 120px; }
-.lib-rename .bad { color: var(--red); }
+.lib-edit { flex: 1; min-width: 0; display: grid; gap: 5px; padding: 6px 8px; border-radius: 6px; background: var(--chip); }
+.lib-edit-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lib-edit-row .input { flex: 1; min-width: 0; }
+.lib-edit-label { flex: none; width: 88px; color: var(--muted); font-size: 12.5px; }
+.lib-edit-icon { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lib-edit-hint { margin-left: 94px; }
+.lib-edit-error { margin-left: 94px; color: var(--red); }
+.lib-edit-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
 .lib-name { font-size: 13.5px; }
+
+/* on a phone: a thumbnail beside the text, and the edit form stacked label over field */
+.app.mobile .lib-list { max-height: none; }
+.app.mobile .lib-pick { padding: 8px; }
+.app.mobile .lib-edit-label { width: 100%; }
+.app.mobile .lib-edit-hint, .app.mobile .lib-edit-error { margin-left: 0; }
+.app.mobile .lib-edit-row { flex-wrap: wrap; }
+.app.mobile .lib-edit-foot .btn { flex: 1; min-height: 40px; }
 
 /* halation for every look: the switch under the photo (pages/preview.tsx) */
 .halo-bar { justify-content: flex-start; }

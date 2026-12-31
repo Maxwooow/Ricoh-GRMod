@@ -29,7 +29,7 @@ def check(name):
     cfg = json.loads((REPO / 'tools/port' / f'{name}.json').read_text())
     patch = REPO / cfg['patch']
     skip = lambda rel: (any(part in cfg.get('exclude', []) for part in Path(rel).parts) or
-                        any(rel.startswith(p + '/') for p in cfg.get('preserve', [])) or
+                        any(rel == p or rel.startswith(p + '/') for p in cfg.get('preserve', [])) or   # a file or a directory, as generate.py
                         any(re.search(g, rel) for g in cfg.get('generated', [])))
     problems = []
     with tempfile.TemporaryDirectory() as t:

@@ -256,8 +256,9 @@ final class PushSession: BleListener {
             if !r.ok { throw Fail(code: "prepare", message: L.s("照相机未接受：", "The camera did not accept it: ") + r.describe()) }
             prepared = true
             if mode == .PREPARE_TEST {
-                cancelUpdate(net)
+                let cancelledOk = cancelUpdate(net)
                 prepared = false
+                if !cancelledOk { throw Fail(code: "cancel", message: L.s("prepare 已接受，但取消更新未得到照相机确认", "prepare accepted, but cancel was not confirmed by the camera")) }
                 result["ok"] = true
                 ev?.stage("done", L.s("prepare 已接受（已取消，未传输文件）", "prepare accepted (cancelled, no file sent)"))
                 return
@@ -274,7 +275,7 @@ final class PushSession: BleListener {
             let putDone = Date()
             log.add(L.s("上传：", "Upload: ") + r.describe() + L.s("，耗时 ", ", ") + "\(Int(putDone.timeIntervalSince(t0)))" + L.s(" 秒", " s"))
             if !r.ok {
-                cancelUpdate(net)
+                if cancelUpdate(net) { uploaded = false }
                 throw Fail(code: "upload", message: L.s("照相机未接受此固件：", "The camera did not accept this firmware: ") + r.describe())
             }
 
@@ -291,7 +292,7 @@ final class PushSession: BleListener {
 
             ev?.stage("start", L.s("正在开始更新…", "Starting the update…"))
             let deadline = Date().addingTimeInterval(PushSession.startAfterUpload + PushSession.resultWindow)
-            var started = false, reconnected = false
+            var started = false, startUncertain = false, reconnected = false
             var linkSince = Date.distantPast
             while fwResult == nil && Date() < deadline {
                 if cancelled { throw Cancelled() }
@@ -307,7 +308,7 @@ final class PushSession: BleListener {
                         continue
                     }
                     do { try ble.subscribe(GrUUID.camera, GrUUID.fwResult) } catch let e as BleError { log.detail(L.s("订阅结果失败：", "Subscribing to the result failed: ") + e.message) }
-                    if started {
+                    if started || startUncertain {
                         do {
                             let v = try ble.read(GrUUID.camera, GrUUID.fwResult)
                             log.detail(L.s("FirmwareUpdateResult 当前值 ", "FirmwareUpdateResult now ") + PushSession.hex(v))
@@ -315,7 +316,7 @@ final class PushSession: BleListener {
                         } catch let e as BleError { log.detail(L.s("读取结果失败：", "Reading the result failed: ") + e.message) }
                     }
                 }
-                if !started && ble.isConnected {
+                if !started && !startUncertain && ble.isConnected {
                     if !reconnected {
                         // Bluetooth never dropped after the upload: subscribe on this link before starting.
                         do { try ble.subscribe(GrUUID.camera, GrUUID.fwResult) } catch let e as BleError { log.detail(L.s("订阅结果失败：", "Subscribing to the result failed: ") + e.message) }
@@ -340,6 +341,11 @@ final class PushSession: BleListener {
                         ev?.stage("updating", L.s("正在更新固件。请勿关闭照相机电源或取出电池，并等待照相机自动重启。", "Updating the firmware: do not switch the camera off or take the battery out; it restarts by itself"))
                     } catch let e as BleError {
                         log.detail(L.s("发送[开始更新]失败：", "Sending \"start update\" failed: ") + e.message)
+                        if e.uncertain {
+                            startUncertain = true
+                            result["started"] = true
+                            ev?.stage("updating", L.s("已尝试发送[开始更新]，正在等待照相机状态。请勿关闭电源或取出电池。", "\"Start update\" was submitted without confirmation; waiting for the camera. Do not switch it off or remove the battery"))
+                        }
                         Thread.sleep(forTimeInterval: 3)
                         continue
                     }
@@ -364,8 +370,8 @@ final class PushSession: BleListener {
                 ev?.stage("failed", L.s("照相机报告更新失败。固件可能未发生变更。请重新推送，或使用存储卡更新。", "The camera reports that the update failed. Its firmware should be unchanged; send again, or update from a memory card"))
             } else {
                 result["ok"] = false
-                result["reason"] = started ? "no-result" : "not-started"
-                ev?.stage("failed", started
+                result["reason"] = (started || startUncertain) ? "no-result" : "not-started"
+                ev?.stage("failed", (started || startUncertain)
                     ? L.s("已发送[开始更新]，但未收到结果。照相机可能仍在更新。", "\"Start update\" was sent, but no result came back. The camera may still be updating")
                     : L.s("未能发送[开始更新]。照相机将在数分钟后显示处理失败，固件不会发生变更；可重新推送。", "\"Start update\" could not be sent. In a few minutes the camera shows that processing failed, with its firmware unchanged; you can send again"))
             }
@@ -406,12 +412,15 @@ final class PushSession: BleListener {
         throw Fail(code: "ble", message: L.s("无法通过 Bluetooth® 连接照相机。请确认照相机已开启，并已退出此设备上的 GR WORLD。（", "Cannot connect to the camera over Bluetooth: is it on? Is GR WORLD closed on this device? (") + (last?.message ?? "") + L.s("）", ")"))
     }
 
-    private func cancelUpdate(_ net: CameraNet) {
+    @discardableResult
+    private func cancelUpdate(_ net: CameraNet) -> Bool {
         do {
             let r = try net.post("/v1/configs/firmware/cancel", form: "", timeout: 30)
             log.add(L.s("cancel：", "cancel: ") + r.describe())
+            return r.ok
         } catch {
             log.add(L.s("cancel 失败：", "cancel failed: ") + "\(error)")
+            return false
         }
     }
 

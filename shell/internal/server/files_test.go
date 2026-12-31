@@ -709,3 +709,18 @@ func TestEject(t *testing.T) {
 	e.host.ejectErr = platform.ErrUnsupported
 	wantStatus(t, e.do("POST", "/api/eject", map[string]string{"id": "card"}), 501, "invalid")
 }
+
+func TestWriteReadbackMismatchRemovesCorruptDest(t *testing.T) {
+	e := newEnv(t)
+	dest := filepath.Join(e.card, "fwdc248b.bin")
+	e.srv.rename = func(oldpath, newpath string) error {
+		if err := os.Rename(oldpath, newpath); err != nil {
+			return err
+		}
+		return os.WriteFile(newpath, []byte("corrupted"), 0o644)
+	}
+	wantStatus(t, e.do("PUT", q("/api/write", "path", dest), "good-firmware"), 500, "io")
+	if _, err := os.Stat(dest); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("corrupt destination %q was left behind (err=%v)", dest, err)
+	}
+}

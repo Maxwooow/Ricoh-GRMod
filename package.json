@@ -1,7 +1,7 @@
 {
   "name": "grmod",
   "private": true,
-  "version": "0.9.10",
+  "version": "0.9.11",
   "license": "GPL-2.0-only",
   "type": "module",
   "workspaces": ["core", "ui"],

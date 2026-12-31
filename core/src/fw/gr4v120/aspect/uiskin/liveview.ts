@@ -11,6 +11,7 @@ import { installUiSkinTop } from './top';
 import { installUiSkinBottom } from './bottom';
 import type {SkinCatalogOptions} from './resources';
 import {adr,adrHex} from '../../target';
+import {installAppleLive} from './apple-live';
 
 export interface UiSkinLiveReport {
   hooks: { site: number; target: number; expected: number; reason: string }[];
@@ -20,7 +21,8 @@ export interface UiSkinLiveReport {
 }
 export let UI_SKIN_LAST_LIVE_REPORT: UiSkinLiveReport | null = null;
 
-export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions): UiSkinLiveReport {
+/** `live.apple`: the LCD layouts in the iOS Style theme (apple-live.ts); off, this installs exactly what it did before that file. */
+export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions, live:{apple:boolean}={apple:false}): UiSkinLiveReport {
   const report: UiSkinLiveReport = { hooks: [], symbols: {}, regions: [], fallbacks: [
     'Level B: retain the complete factory level whenever the native type uses the auxiliary reference-line family (type 2), pitch is visible, roll is hidden, orientation is nonzero, or the native roll is not a finite half-degree value.',
   ] };
@@ -53,7 +55,7 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
   Object.assign(report.symbols,top.symbols,bottom.symbols);
   report.regions.push(...top.regions,...bottom.regions);
   report.fallbacks.push(...top.fallbacks,...bottom.fallbacks);
-  const prepare=emit('live_prepare_layout',`push {r4,lr}; mov r4,r0; bl #${top.prepare}; mov r0,r4; bl #${bottom.prepare}; pop {r4,pc}`);
+  const prepare=live.apple?0:emit('live_prepare_layout',`push {r4,lr}; mov r4,r0; bl #${top.prepare}; mov r0,r4; bl #${bottom.prepare}; pop {r4,pc}`);
   const rootVtable = clone('live_root_vtable', adr(0x53ece290));
   const levelVtable = clone('live_level_vtable', adr(0x53ecf240));
   const controllerVtable = clone('live_controller_vtable', adr(0x53dbf740));
@@ -74,10 +76,20 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
 
   // r0 = SpiritLevelView. Return r0=1,r1=dot-left,r2=dot-top only for a complete
   // native roll-only state; all other states return r0=0 and keep factory rendering.
-  const eligible = emit('live_level_eligible', `
+  // The iOS Style live view's level also takes the orientations 90 / -90 / 180 (held upright, upside down; the roll is
+  // compensated for them), on the LCD layouts only: the word apple_level_lcd_ptr points to (RAM, apple-touch.ts; 0 until
+  // then: landscape only), which apple-live.ts's root draw sets.
+  const lcdPtr = live.apple ? patch.append(u32le([0]), 4) : 0;
+  if (lcdPtr) { report.symbols.apple_level_lcd_ptr = lcdPtr; report.regions.push({ name: 'apple_level_lcd_ptr', address: lcdPtr, length: 4, purpose: 'iOS Style level: the address of the "on the LCD layouts" word (RAM, apple-touch.ts; 0 until it is placed)' }); }
+  const levelOrientation = (all: boolean) => all ? `
+    ldr r3,[r0,#0x120]; cmp r3,#0; beq oriented
+    cmp r3,#90; cmnne r3,#90; cmpne r3,#180; bne no
+    ${addr('r2', lcdPtr)}; ldr r2,[r2]; cmp r2,#0; beq no; ldr r2,[r2]; cmp r2,#1; bne no
+    oriented:` : `
+    ldr r3,[r0,#0x120]; cmp r3,#0; bne no`;
+  const eligibleBody = (all: boolean) => `
     ldrb r3,[r0,#0x9e]; cmp r3,#0; beq no
-    ldrb r3,[r0,#0x11f]; cmp r3,#1; bhi no
-    ldr r3,[r0,#0x120]; cmp r3,#0; bne no
+    ldrb r3,[r0,#0x11f]; cmp r3,#1; bhi no${levelOrientation(all)}
     push {r4,r5,r6,lr}; ldr r4,[r0,#4]; cmp r4,#0; beq auxiliary_no
     ldr r2,[r4]; ${addr('r3', rootVtable)}; cmp r2,r3; bne auxiliary_no
     ldr r2,[r4,#0xc]; ldr r3,[r4,#0x10]; mov ip,#0
@@ -103,7 +115,9 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
     found: ldr r1,[r2,#4]; ldr r2,[r2,#8]
     tst ip,#0x80000000; rsbne r1,r1,#0; add r1,r1,#${D.viewfinder.level.centerX-12}
     mov r0,#1; bx lr
-  `);
+  `;
+  const eligible = emit('live_level_eligible', eligibleBody(false));
+  const eligibleAll = live.apple ? emit('live_level_eligible_all', eligibleBody(true)) : eligible;
 
   // Original bitmap request ABI, with every destination intersected with the root clip.
   const draw = emit('live_draw_asset', `
@@ -126,7 +140,7 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
   // The native base draw clears the same flags and updates the previous rectangle even when
   // a view has no children. Temporarily use that exact empty-list path for eligible levels.
   const levelDraw = emit('live_level_draw', `
-    push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${eligible}
+    push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${eligibleAll}
     cmp r0,#0; beq native
     ldr r6,[r4,#0x10]; ldr r2,[r4,#0xc]; str r2,[r4,#0x10]
     mov r0,r4; mov r1,r5; bl #${adrHex(0x5359332c)}; str r6,[r4,#0x10]
@@ -135,7 +149,9 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
   `);
   patch.setWord(levelVtable + 0x4c, levelDraw, 'uiSkinLiveView: tagged native roll-only group');
 
-  const rootDraw = emit('live_root_draw', `
+  const apple = live.apple ? installAppleLive(patch, assets, { top, bottom, eligible, eligibleAll, levelLcdPtr: lcdPtr, drawAsset: draw, levelVtable, levelB: { arc: A['level-arc'], arcLevel: A['level-arc-level'], dot: A['level-dot'], dotLevel: A['level-dot-level'] }, catalogCapacity: options.catalogCapacity }) : null;
+  if (apple) { Object.assign(report.symbols, apple.symbols); report.regions.push(...apple.regions); report.fallbacks.push(...apple.fallbacks); }
+  const rootDraw = apple ? apple.rootDraw : emit('live_root_draw', `
     push {r4,r5,r6,r7,r8,r9,r10,lr}; mov r4,r0; mov r5,r1
     mov r0,r2; bl #${bottom.drawBackdrop}; mov r0,r4; mov r1,r5
     bl #${adrHex(0x5359332c)}; ldrb r2,[r4,#0x9e]; cmp r2,#0; beq done
@@ -158,7 +174,7 @@ export function installUiSkinLiveView(patch: Patch, assets: Record<string, SkinA
   // Keep the public two-argument root virtual slot native. Only the private Frame dispatcher
   // supplies the controller context required by this three-argument paint function.
 
-  const frames = installUiSkinPrivateFrame(patch, { [rootVtable]: rootDraw }, { forceFullRootVtables: [rootVtable], beforeCanvasFrame:prepare, controllerContextRootVtables:[rootVtable] });
+  const frames = installUiSkinPrivateFrame(patch, { [rootVtable]: rootDraw }, { forceFullRootVtables: [rootVtable], beforeCanvasFrame:apple?apple.prepare:prepare, controllerContextRootVtables:[rootVtable] });
   Object.assign(report.symbols, frames.symbols);
   report.regions.push(...frames.regions);
   patch.setWord(controllerVtable + 0x30, frames.controllerFrame, 'uiSkinLiveView: private native frame loop on LiveView controller only');

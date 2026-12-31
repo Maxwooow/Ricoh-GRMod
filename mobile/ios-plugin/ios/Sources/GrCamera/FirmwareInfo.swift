@@ -76,8 +76,9 @@ struct FirmwareInfo {
     static func read(_ url: URL) throws -> FirmwareInfo {
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-        let sha = try sha256(url)
+        let (sha, sum32) = try digest(url)
         if size < Int64(HDR + FOOTER + RECORD) { return bad(size, sha, L.s("文件过小，不是固件", "Too small to be a firmware file")) }
+        if (size & 3) != 0 { return bad(size, sha, L.s("固件文件长度不是 4 字节对齐", "Firmware file length is not a multiple of 4 bytes")) }
         let h = try FileHandle(forReadingFrom: url)
         defer { try? h.close() }
         func at(_ off: Int64, _ n: Int) throws -> [UInt8] {
@@ -92,6 +93,7 @@ struct FirmwareInfo {
         let proj2 = u32(foot, 0), magic = u32(foot, 4), streamLen = Int64(u32(foot, 12))
         let project = u32(head, 0x30)
         if magic != MAGIC || proj2 != (project | (project << 16)) { return bad(size, sha, L.s("文件结尾不正确（不是完整的固件文件）", "The end of the file is wrong (not a whole firmware file)")) }
+        if sum32 != 0 { return bad(size, sha, L.s("固件文件校验和错误（文件可能已损坏）", "Firmware checksum mismatch (the file may be corrupted)")) }
         let start = (Int64(HDR) + streamLen + 3) & ~Int64(3)
         let end = size - Int64(FOOTER)
         if start > end || (end - start) % Int64(RECORD) != 0 || end - start > Int64(16 * RECORD) { return bad(size, sha, L.s("机型记录区不正确", "The model records are wrong")) }
@@ -113,16 +115,46 @@ struct FirmwareInfo {
         return models.first { $0.name.caseInsensitiveCompare(m) == .orderedSame }
     }
 
-    static func sha256(_ url: URL) throws -> String {
+    private static func digest(_ url: URL) throws -> (String, UInt32) {
         let h = try FileHandle(forReadingFrom: url)
         defer { try? h.close() }
         var hasher = SHA256()
+        var sum: UInt32 = 0
+        var rem = 0
+        var remWord: UInt32 = 0
         while true {
             let d = h.readData(ofLength: 1 << 16)
             if d.isEmpty { break }
             hasher.update(data: d)
+            d.withUnsafeBytes { raw in
+                guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return }
+                let n = raw.count
+                var i = 0
+                while rem > 0 && i < n {
+                    remWord |= UInt32(base[i]) << (8 * rem)
+                    i += 1
+                    rem += 1
+                    if rem == 4 { sum &+= remWord; rem = 0; remWord = 0 }
+                }
+                while i + 4 <= n {
+                    let w = UInt32(base[i]) | (UInt32(base[i + 1]) << 8) | (UInt32(base[i + 2]) << 16) | (UInt32(base[i + 3]) << 24)
+                    sum &+= w
+                    i += 4
+                }
+                while i < n {
+                    remWord |= UInt32(base[i]) << (8 * rem)
+                    i += 1
+                    rem += 1
+                }
+            }
         }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        if rem > 0 { sum &+= remWord }
+        let hex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return (hex, sum)
+    }
+
+    static func sha256(_ url: URL) throws -> String {
+        try digest(url).0
     }
 
     func describe() -> String {

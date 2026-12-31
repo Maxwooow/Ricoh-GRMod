@@ -173,6 +173,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.afDistance) lines.push(t('afDistanceLine'));
   if (summary.handheldNight) lines.push(t('nightLine'));
   if (summary.theme === 'modern') lines.push(t('themeLine'));
+  if (summary.theme === 'ios') lines.push(t('themeLineIos'));
   const videoPlus = !!summary.videoAf && !!summary.movie4k && !!summary.movieSr;   // Video Recording Enhancements; a firmware of an earlier version may hold some of the three
   if (videoPlus) lines.push(t('videoPlusLine'));
   else if (summary.videoAf) lines.push(t('videoAfLine'));
@@ -182,6 +183,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.constantLight) lines.push(t('lampLine'));
   if (summary.sensorShift) lines.push(t('shiftLine'));
   if (summary.movie4k && !videoPlus) lines.push(t('movie4kLine'));
+  if (summary.movie3k) lines.push(t('movie3kLine'));
   if (summary.movieSr && !videoPlus) lines.push(t('movieSrLine'));
   if (summary.distanceFeet) lines.push(t('unitsLine'));
   if (summary.wbPerLook) lines.push(t('wbLookLine'));

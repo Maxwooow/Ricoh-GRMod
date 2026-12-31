@@ -2,7 +2,7 @@
 """Emulator check of the 4K phase data for the movie AF (core/src/fw/gr4v120/aspect/movie4kaf.ts, movie4kaf.c), GR IV 1.21 or 1.20.
 NOT part of the program; needs unicorn (and repack_ref.py here).
 
-    python3 tools/movie4kaf/check.py 1.20|1.21 OFFICIAL_RTOS BUILD_RTOS      (BUILD: a build with movie4k and videoAf, tools/testfw/build.ts's OUT.bin.rtos)
+    python3 tools/movie4kaf/check.py 1.20|1.21 OFFICIAL_RTOS BUILD_RTOS [3k]      (3k: movie3k is in the build as well: 5. too; BUILD: a build with movie4k and videoAf, tools/testfw/build.ts's OUT.bin.rtos)
 
 The hooked sites of the camera's code run in unicorn on the build and on the official image (each image's own words there: the build's
 branches to its stubs and modules, the official instructions; every call out of the official code is not made and answers 0), fed frame
@@ -16,7 +16,9 @@ by frame with what the phase unit and the write channels would do. What is check
      a channel stopped in standby after an error in the recording is started once at the 8th standby call;
   3. MakePos for the 4K read-out (PDSP mode 0): the areas reaching past the read-out moved inside it (2 columns before the phase sites' grid,
      a multiple of 12 wide), the lines cut to the 12 inside; other modes untouched;
-  4. the recipe row stub: + 0xBC0 = 1 for process type 3 only with the latch's bit 1.
+  4. the recipe row stub: + 0xBC0 = 1 for process type 3 only with the latch's bit 1;
+  5. with 3K movies in the build, a live view started with 3K (latch 0x41): nothing of the above, as the official image in a live view of
+     process type 3: planes, byte, channels, MakePos.
 """
 import hashlib, random, struct, sys
 from pathlib import Path
@@ -24,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import repack_ref
 
 REL = sys.argv[1] if len(sys.argv) > 1 else ''
+WITH_3K = '3k' in sys.argv[4:]
 if REL not in ('1.20', '1.21'): sys.exit(__doc__)
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED, UC_HOOK_MEM_WRITE
 from unicorn.arm_const import *
@@ -115,7 +118,8 @@ def setup(image, settings_byte):
 
 def live_view(r, k4):
     """a live view starts (the start call; a 4K or FHD live view) and its recipe's row is set (process type 3 / 2)"""
-    r.site(START_CALL, {UC_ARM_REG_R0: SETTINGS + 4}, 1, extra=(MOVIE_SIZE,))
+    r.w32(LVP + 0x3a4, ANY + 0x1000); r.w16(ANY + 0x1000 + 0x734, 1536 if r.r8(MOVIE_BYTE) & 4 else 2304)     # image map 0x12 as movie3k.ts leaves it
+    r.site(START_CALL, {UC_ARM_REG_R0: SETTINGS + 4, UC_ARM_REG_R4: LVP}, 1, extra=(MOVIE_SIZE,))
     r.site(ROW_CALL, {UC_ARM_REG_R0: RECIPE, UC_ARM_REG_R1: 3 if k4 else 2, UC_ARM_REG_R6: 0}, 1)
     r.w8(RECIPE + 0xbc0, 1 if not k4 else r.r8(RECIPE + 0xbc0))          # (type 2's row has + 0xBC0 = 1 officially; the stubbed copy left it as it was)
     if k4 and r.r8(LATCH) & 2 == 0: r.w8(RECIPE + 0xbc0, 0)
@@ -264,6 +268,14 @@ def main():
             r.w8(LATCH, lt); r.w8(RECIPE + 0xbc0, 0x55)
             r.site(ROW_CALL, {UC_ARM_REG_R0: RECIPE, UC_ARM_REG_R1: t, UC_ARM_REG_R6: 0}, 1); rows.append(r.r8(RECIPE + 0xbc0))
     check(f'the recipe row: + 0xBC0 = 1 for type 3 with latch 0x3F only ({rows[:10]} / {rows[10:20]} / {rows[20:]})', rows == [0x55] * 3 + [1] + [0x55] * 26)
+    if WITH_3K:                                                          # 5.
+        got = {}
+        for name, img in (('official', official), ('build', build)):
+            r = setup(img, 4); r.w8(LATCH, 0x3f if name == 'build' else 0); live_view(r, True); rnd = random.Random(5); s = []
+            ev, _ = plan(400, 0)
+            for k, e in sorted(ev.items()): s.append(snapshot(r, k, frame(r, k, rnd, dict(e, mode=e.get('mode', 6)))))
+            got[name] = (s, makepos(r, 0, areas), makepos(r, 3, areas)); lt = r.r8(LATCH)
+        check(f'3K live view (latch {lt:#x}), 400 frames with a recording and errors: planes, byte, + 0xBC0, channel registers and MakePos as on the official image', got['official'] == got['build'] and lt == 0x41)
     print(f'{"ALL PASS" if not failed[0] else "FAILED"} ({passed[0]} passed, {failed[0]} failed)')
     sys.exit(1 if failed[0] else 0)
 
