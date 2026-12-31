@@ -66,6 +66,7 @@ const ROWS: [string, Has][] = [
   ['iOS 27 Camera Style', f('modernTheme')],
   ['Constant Light', f('constantLight')],
   ['Sensor Shift', f('sensorShift')],
+  ['Zone Metering Display', f('meterView')],
   ['Distance unit (feet)', f('distanceFeet')],
   ['White balance per look', colourOnly('wbPerLook')],
   ['Custom 1 / 2 first', f('customsBeforeFilms')],

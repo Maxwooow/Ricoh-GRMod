@@ -67,6 +67,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **iOS 27 Camera Style:** the other interface theme (one or the other with the Modern UI) that redraws the shooting screens in the style of the iPhone camera app: the live view, with touch on its right side (exposure, white balance, Image Control, focus, flash, ISO, the quick grid, focal lengths, photo / video), the white balance and Image Control screens as side panels, and the filter pages; the MENU (the camera's settings menus, with their left column of tabs, and every page opened from them) and the Image Control panel's CUSTOMIZE page stay as the camera has them, playback, ADJ and the direct-setting pages are drawn as in the Modern UI, and the setting pages that the Fn button opens keep the theme's look. GR IV 1.20 / 1.21; tested on a GR IV HDF, on GR IV and GR IV Monochrome only in the emulator (the ND / HDF cell follows the body). With every other addition the file can be too large; leave out the power-off pictures then. The look is modelled on the iPhone camera screen; GR Mod is not affiliated with or endorsed by Apple, and iOS and iPhone are trademarks of Apple Inc. Contributed by orbitsail.
 - **Constant Light:** keeps the AF assist lamp lit, switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21.
 - **Sensor Shift:** shift and turn the sensor by hand with the shake reduction unit to fine-tune the framing, from ADJ mode, the Fn button or the held Movie button, on GR IV 1.20 / 1.21.
+- **Zone Metering Display:** at a half-press the live view shows, zone by zone, how many stops brighter or darker each part is than the exposure set, like the rear display of the Minolta α-7 (hexagons 14 / 33 / 67 or squares 15 / 35 / 77); the values follow the dials and exposure compensation, and can be imprinted on the JPEG. Switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21; not together with an interface theme.
 - **Distance unit:** Snap Focus Distance and the manual focus scale in feet (and inches) instead of metres, on GR IV 1.20 / 1.21.
 - **White balance per look:** each Image Control look, the camera's own and the added ones, remembers its own still white balance and gets it back when chosen again, on GR IV 1.20 / 1.21 with added slots, and on GR III 2.10 / GR IIIx 1.60 with at least one film (there Custom 1 and Custom 2 keep their own too).
 - **Custom 1 / 2 first:** Custom 1 and Custom 2 come before the added films in every Image Control list (menu, ADJ lever, RAW development) instead of at the bottom, on GR III 2.10 / GR IIIx 1.60 with at least one film.
@@ -112,6 +113,7 @@ Use only firmware intended for your camera model and a base version listed above
 | iOS 27 Camera Style | 1.20, 1.21 | ✓ |  |  |
 | Constant Light | 1.20, 1.21 | ✓ |  |  |
 | Sensor Shift | 1.20, 1.21 | ✓ |  |  |
+| Zone Metering Display | 1.20, 1.21 | ✓ |  |  |
 | Distance unit (feet) | 1.20, 1.21 | ✓ |  |  |
 | White balance per look | 1.20, 1.21 |  | 2.10 | 1.60 |
 | Custom 1 / 2 first |  |  | 2.10 | 1.60 |
