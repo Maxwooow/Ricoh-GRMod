@@ -25,6 +25,6 @@ def letters(text, font, index, size, x, baseline, width, height=40):
     return x.min(), y.min(), a[y.min():y.max() + 1, x.min():x.max() + 1]
 
 
-for name, args in (('latin', ('Cross', sys.argv[1], 0, 13, 9.5, 24.75, 80)), ('chinese', ('逆冲', sys.argv[2], 2, 16, 5.25, 27.5, 80))):
+for name, args in (('latin', ('Cross', sys.argv[1], 0, 13, 9.5, 24.75, 80)), ('chinese', ('正负逆冲', sys.argv[2], 2, 16, 5.25, 27.5, 80))):
     x, y, a = letters(*args)
     print(f"  {name}: {{ x: {x}, y: {y}, w: {a.shape[1]}, h: {a.shape[0]}, ink: '{base64.b64encode(a.tobytes()).decode()}' }},")

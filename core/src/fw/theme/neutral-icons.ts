@@ -326,22 +326,27 @@ export function meteringImages(width: number, height: number, rgba: Uint8Array):
 }
 
 /** Cross Processing (an Image Control look): the theme's badge said "Random" in every state and language. As the other looks' badges: the name's
- * abbreviation in the live view and in every language, the Chinese name for a camera set to Simplified Chinese (uiskin/captions.ts).
+ * abbreviation in the live view and in every language, the camera's Chinese name, 正负逆冲, for a camera set to Simplified Chinese (uiskin/captions.ts).
  * The letters: tools/theme/cross_badge.py. */
 export const CROSS_ICON = 58;
 const CROSS_LETTERS = {
   latin: { x: 10, y: 15, w: 36, h: 10, ink: 'AABUscywUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI/+tIa2/4IAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPf9uAAAAfPwiAF8iRloAADRqWA0AAAAQW2s3AAAAEFtrNwAAmOEAAAAADF4gAP7B8bgAj/zH5uMlACDo17T4fAAg6Ne0+HwAwK8AAAAAAAAAAP68CQA8/1YACtG1AHT2BwBGZAB09gcARmQAwq0AAAAAAAAAAP5oAACD6wAAAHH5AET+sGIkAABE/rBiJAAAndwAAAAACk8cAP5mAACP3QAAAGL/CQBCod3/lgAAQqHd/5YARf9fAAAAcf4nAP5mAABl/BoAAJveABgwAAB8/xEYMAAAfP8RAJ78o3am/Y0AAP5mAAAN4MlYgPxoAHrzZEvB3gB682RLwd4AAABlwdy/XgAAAL9MAAAAH6Tax2EAAAB9z9mmIwAAfc/ZpiMA' },
-  chinese: { x: 5, y: 13, w: 32, h: 16, ink: 'AAAAAAAAABUKAAAABwAAAAAAAAAAAAAAAA8ZCAAAAAAAF1cAAABL9KMAAA7uzhIAAAAAAAAAAAAAmf9WAAAAAADQ/30AAArY/1QAfv+YAAAASdw4AAAAAACZ/1YAAAAAACnr/2yXrdP+wK30/7utRgCk//dPHT8/P7L/gD8/PxYAADvTLt7///////////9mAACX/9x4////////////WgAAAAAADlU0AKX/RgBYTgAAAACOJHT/0q/f/8qv4v9aC2BgYDMr/5sApf9GAPrfAAAAAAAAdP9vAJn/VgCh/1oc////iSv/mwCl/0YA+t8AAAAAAAB0/28Amf9WAKH/Wgtmlf+JK/+7UMH/gFD83wAAAACDM3T/gB+l/2sfrP9aAABN/4kr///////////fAAAAKPzod////////////1oAAE3/iQ9aWmr+91taWk4AAACt/4R0/+TP7P/fz+3/WgAATf+JAAAKsf+aAAAAAAAAPv/yE0CNPQCZ/1YATHkrAABO/54Ab+L/zxAAAAAAAADR/4MAAAAAAJn/VgAAAAAASOb//8aa940MAAAABRkqGMzsEAAAAAAAmf9WAAAAABv6+Wto6P//9ejm6/X//6EAADQAAAAAAACZ/1YAAAAAAIhYAAAKXZy+zM/LxLuwRQAAAAAAAAAAAJb7VQAAAAA=' },
+  chinese: { x: 5, y: 13, w: 64, h: 16, ink: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAFQoAAAAHAAAAAAAAAAAAAAAADxkIAAAAAAAIEBAQEBAQEBAQEBAQEAAAAAAACeTkMwAAAAAAAAAAABdXAAAAS/SjAAAO7s4SAAAAAAAAAAAAAJn/VgAAAAAAgP////////////////8hAAAAAIP/9ImIiIokAAAAAADQ/30AAArY/1QAfv+YAAAASdw4AAAAAACZ/1YAAAAAAGjOzs7Oztz/887Ozs7OGwAAAD/7////////0gAAAAAAKev/bJet0/7ArfT/u61GAKT/908dPz8/sv+APz8/FgAAAAAAAABH/8AAAAAAAAAAACvs/2IAAAvf/0kAAAAAAAA70y7e////////////ZgAAl//ceP///////////1oAAAAAAAAAR//AAAAAAAAAADrq/+B5eXm0/+B5eWMAAAAAAAAADlU0AKX/RgBYTgAAAACOJHT/0q/f/8qv4v9aAAALrKEAAEf/wAAAAAAAAArW///////////////QAAALYGBgMyv/mwCl/0YA+t8AAAAAAAB0/28Amf9WAKH/WgAAEP/vAABH/+efn5+fMgAAGWvi/zowMDAwMFn/0AAAHP///4kr/5sApf9GAPrfAAAAAAAAdP9vAJn/VgCh/1oAABD/7wAAR////////1AAAAAA4v8NAHfHUAAy/9AAAAtmlf+JK/+7UMH/gFD83wAAAACDM3T/gB+l/2sfrP9aAAAQ/+8AAEf/0D8/Pz8UAAAAAOL/DQCu/1AAMv/QAAAAAE3/iSv//////////98AAAAo/Oh3////////////WgAAEP/vAABH/8AAAAAAAAAAAADi/w0A2v8oADL/0AAAAABN/4kPWlpq/vdbWlpOAAAArf+EdP/kz+z/38/t/1oAABD/7wAAR//AAAAAAAAAAAAA4v8NM//mAAAy/9AAAAAATf+JAAAKsf+aAAAAAAAAPv/yE0CNPQCZ/1YATHkrAAAQ/+8AAEf/wAAAAAAAAAAAAIaXINL/f52IPpd7AAAAAE7/ngBv4v/PEAAAAAAAANH/gwAAAAAAmf9WAAAAAAaAh//3gICj/9+AgICAgEoAAAAsgu3/vjTN//yrNgAAAEjm///GmveNDAAAAAUZKhjM7BAAAAAAAJn/VgAAAAAM//////////////////+TAKru///yggcAAEO///+8FBv6+Wto6P//9ejm6/X//6EAADQAAAAAAACZ/1YAAAAAAF9fX19fX19fX19fX19fNwBi1J9aDQAAAAAAAEPJbQAAiFgAAApdnL7Mz8vEu7BFAAAAAAAAAAAAlvtVAAAAAA==' },
 };
 /** The rounded frame of another badge, drawn `width` wide: its two ends, and the straight part between them. */
 function badgeFrame(source: ThemeImage, width: number, top: number, bottom: number): Uint8Array {
   const mask = compactInk(source).mask, out = new Uint8Array(width * ICON_ROWS), end = 9;
+  // the frame's line is one piece; the letters inside do not touch it
+  const line = new Set<number>(), next = [(top + bottom >> 1) * source.w + mask.subarray((top + bottom >> 1) * source.w).findIndex((v) => v > 0)];
+  while (next.length) {
+    const p = next.pop()!;
+    if (!mask[p] || line.has(p)) continue;
+    line.add(p);
+    for (const d of [-source.w - 1, -source.w, -source.w + 1, -1, 1, source.w - 1, source.w, source.w + 1]) next.push(p + d);
+  }
   for (let y = top; y < bottom; y++) for (let x = 0; x < width; x++) {
-    const edge = x < end ? x : x >= width - end ? source.w - width + x : -1, line = y < top + 2 || y >= bottom - 2;
-    if (y >= source.h || (edge < 0 && !line)) continue;
-    // inside the frame's sides there are only the letters
-    if (edge >= 0 && !line && edge > 4 && edge < source.w - 5 && y > top + 5 && y < bottom - 6) continue;
-    out[y * width + x] = mask[y * source.w + (edge < 0 ? end : edge)];
+    const from = y * source.w + (x < end ? x : x >= width - end ? source.w - width + x : end);
+    if (y < source.h && line.has(from)) out[y * width + x] = mask[from];
   }
   return out;
 }
@@ -349,7 +354,7 @@ const ICON_ROWS = 40;
 /** The badge in one of the theme's states; `chinese`: with the Chinese name (never in the live view, `light`). */
 export function crossImage(state: string, chinese = false): MenuImage {
   const l = chinese ? CROSS_LETTERS.chinese : CROSS_LETTERS.latin, ink = Uint8Array.from(atob(l.ink), (c) => c.charCodeAt(0));
-  const source = (chinese ? THEME_MENU.find((a) => a.n === 'icon-19-menu-light') : lightOf(385)) as ThemeImage; // of two characters; "Retro"
+  const source = (chinese ? THEME_MENU.find((a) => a.n === 'icon-377-menu-light') : lightOf(385)) as ThemeImage; // 留银冲洗, four characters too; "Retro"
   const width = chinese ? source.w : source.w + 1;
   const mask = badgeFrame(source, width, chinese ? 7 : 9, chinese ? 33 : 31), left = (width - l.w) >> 1;
   for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) if (ink[y * l.w + x]) mask[(l.y + y) * width + left + x] = ink[y * l.w + x];

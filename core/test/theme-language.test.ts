@@ -42,7 +42,7 @@ it('draws Cross Processing\'s badge as the other looks\' are drawn', () => {
     const latin = crossImage(s), at = s === 'light' ? [2, 9, 50, 31] : box('icon-385-' + s); // "Retro", a pixel narrower
     expect(latin.ink, s).toEqual([at[0], at[1], at[2] + 1, at[3]]);
     if (s === 'light') continue;
-    const chinese = crossImage(s, true), other = images.find((a) => a.n === 'icon-19-' + s)!; // 负片
+    const chinese = crossImage(s, true), other = images.find((a) => a.n === 'icon-377-' + s)!; // 留银冲洗, four characters as 正负逆冲
     expect([chinese.width, chinese.height], s).toEqual([other.w, ICON_CANVAS_H]);
     const rows = Array.from({ length: 40 }, (_, y) => y).filter((y) => chinese.pixels.subarray(y * chinese.width * 4, (y + 1) * chinese.width * 4).some((v, i) => i % 4 === 3 && v > 0));
     expect([rows[0], rows[rows.length - 1] + 1], s).toEqual(s.includes('-a') ? [5, 31] : [7, 33]);
@@ -153,6 +153,7 @@ for (const [release, path, skin, runtime] of releases) it.skipIf(!path || !exist
   expect(TOUCH.map(zh)).toEqual(['对焦点移动', '对焦点移动+AF', '对焦点移动+AF+拍摄', '完全按下快拍', '关闭']);
   expect(OUTDOOR.map(zh)).toEqual(['自动', '+2', '+1', '关闭', '-1', '-2']);
   // Cross Processing's badge: Chinese for Simplified Chinese, "Cross" for the rest; the live view's is the same for all, as the other looks' are
+  expect(text(19, 324)).toBe('正负逆冲'); // what the letters say (tools/theme/cross_badge.py)
   states.forEach((s, k) => {
     expect(find('wheel05_variant_cn_table', 9, CROSS_ICON, k).equals(crossImage(s, true).pixels), 'zh-CN ' + s).toBe(true);
     expect(find('wheel05_variant_table', 9, CROSS_ICON, k).equals(crossImage(s).pixels), s).toBe(true);
