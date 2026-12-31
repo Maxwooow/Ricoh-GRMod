@@ -173,7 +173,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
 +  const functionTable = options.functionTable ?? 0;
 +  // Constant Light (`lamp.ts`) and Sensor Shift (`shift.ts`) add one more each: `lastFunction`.
 +  MAX_FUNCTION = functionTable ? options.lastFunction ?? 0x15 : 0x14;
-+  if (!(MAX_FUNCTION >= 0x14 && MAX_FUNCTION <= 0x17)) fail('internal', 'ADJ slots: the last ADJ function');
++  if (!(MAX_FUNCTION >= 0x14 && MAX_FUNCTION <= 0x18)) fail('internal', 'ADJ slots: the last ADJ function'); // (5 bits a slot; 0x18 with the zone metering display's)
    if (!(Number.isInteger(n) && n >= ADJ_SLOTS_MIN && n <= ADJ_SLOTS_MAX)) fail('internal', 'ADJ slots: 5 to 8');
    for (const [at, word] of OFFICIAL) expectWord(patch, at, word);
    const officialTable = patch.readMapped(VIEW_TABLE, OFFICIAL_VIEWS * VIEW_ENTRY);
@@ -701,7 +701,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { HalationLook } from './halation';
  import { installFactoryHidden, installLookOrder, validateLookLayout } from './looks';
  import type { LookLayout } from './looks';
-@@ -46,29 +57,47 @@
+@@ -46,29 +57,50 @@
  import { installShutdownMenu } from './shutdown';
  import { FIRST_ADDED_LOOK, installSettingsGuard } from './guard';
  import { installAdjSlots } from './adjslots';
@@ -717,6 +717,9 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  import type { ShadeTone } from './shade';
 -import { LOOK_STASH, installLookStash, monoLook, monoTable, styleColour } from './lookstash';
 +import { installExposurePreviewOff } from './lvpreview';
++import { installMeterLog } from './meterlog';
++import { installMeterView, installMeterViewModule, installMeterViewRam } from './meterview';
++import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 +import { installMovieExposure } from './movieexp';
 +import { installLockProtect } from './lockprotect';
 +import { installAfDistance } from './afdist';
@@ -757,7 +760,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  export const LANGUAGES = 21;
  const ROW_STRIDE = TEXT_CAPACITY * 4;
  const NATIVE_ICON_CATALOG = adr(0x55014280);
-@@ -91,10 +120,10 @@
+@@ -91,10 +123,10 @@
    return id;
  }
  
@@ -771,7 +774,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  }
  
  export interface RatioSpec {
-@@ -153,19 +182,23 @@
+@@ -153,19 +185,23 @@
    directFlash?: boolean;
    /** An HDR gain map in every JPEG (test builds of 0.8.6, see `hdrgain.ts`). */
    hdrGainMap?: boolean;
@@ -798,7 +801,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,40 +208,53 @@
+@@ -175,40 +211,53 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -869,7 +872,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    iosStyle?: boolean;
    /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
    hlgPhoto?: boolean;
-@@ -216,16 +262,33 @@
+@@ -216,16 +265,37 @@
  
  /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
  export interface TestOptions {
@@ -897,6 +900,10 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  afDistance?: boolean;
 +  /** Flash TTL: the module writes its record of each shot to the card (the camera's file service; see `flttl.ts`). */
 +  flashTtlFiles?: boolean;
++  /** The live view's block statistics written to the card at a half-press (`meterlog.ts`); not with flash TTL (the same call). */
++  meterLog?: boolean;
++  /** The zone metering display, first version on the camera (`meterview.ts`). */
++  meterView?: boolean;
 +}
 +
 +/** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -904,7 +911,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -388,7 +451,7 @@
+@@ -388,7 +458,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -913,7 +920,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -400,8 +463,15 @@
+@@ -400,8 +470,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -931,7 +938,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -432,7 +502,10 @@
+@@ -432,7 +509,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -943,7 +950,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -524,7 +597,7 @@
+@@ -524,7 +604,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -952,7 +959,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -653,7 +726,7 @@
+@@ -653,7 +733,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -961,7 +968,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -716,7 +789,7 @@
+@@ -716,7 +796,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -970,7 +977,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -737,8 +810,8 @@
+@@ -737,8 +817,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -981,7 +988,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -824,7 +897,7 @@
+@@ -824,7 +904,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -990,7 +997,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -958,7 +1031,7 @@
+@@ -958,7 +1038,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -999,7 +1006,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1096,6 +1169,18 @@
+@@ -1096,6 +1176,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1018,7 +1025,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1105,9 +1190,16 @@
+@@ -1105,9 +1197,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
@@ -1036,7 +1043,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1117,9 +1209,22 @@
+@@ -1117,9 +1216,22 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1061,7 +1068,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1133,33 +1238,84 @@
+@@ -1133,33 +1245,92 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1085,7 +1092,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  const ep = features.exposurePreview ? lineOpts : null;
 +  if (ep && test.exposurePreviewOff) fail('internal', 'exposure preview: the setting or always off, not both');
 +  // The last ADJ lever function: the camera's 0x14, then exposure preview's, Constant Light's and Sensor Shift's.
-+  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0);
++  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0) + (test.meterView ? 1 : 0);
 +  if (features.adjSoftFocus) icons = installAdjSoftFocus(patch, icons, lastAdj);
 +  // Test 084: the custom grids as values of the Grid Style list (its record in place, before any
 +  // addition copies the list table), their texts and icons, and the shade's.
@@ -1103,6 +1110,12 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    stillLines.push(...exposurePreviewStillLines(patch, lineOpts));
 +  }
 +  if (features.ratioShade) stillLines.push(shadeStillLine(patch));
++  // The zone metering display (test builds): its texts and its line, last of the Exposure Settings page.
++  if (test.meterView) {
++    installMeterTexts(patch);
++    icons = installMeterIcon(patch, icons);
++    stillLines.push(meterStillLine(patch));
++  }
 +  // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
 +  const lamp = features.constantLight ? installLampCore(patch) : null;
 +  if (lamp) {
@@ -1135,7 +1148,9 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
 -  if (hdrDraw && (!features.dateStamp || test.dateStampFixed)) installHdrStillLine(patch, hdrDraw);
 -  // Halation: added slots that have it, Cinema slots with a preset that are asked to.
-+  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : 'handheld night');
++  // The zone metering display's module and its place at the JPEG step: after the date imprint, before halation and the HDR gain map.
++  const meter = test.meterView ? installMeterViewModule(patch) : null;
++  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : test.meterView ? 'zone metering' : 'handheld night');
 +  // Halation: added slots that have it, Cinema slots with a preset that are asked to; with halationAll
 +  // (halation-all.ts) every look, the factory ones and the added ones.
    const halation: HalationLook[] = [];
@@ -1154,7 +1169,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1167,9 +1323,10 @@
+@@ -1167,9 +1338,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1167,7 +1182,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1177,7 +1334,7 @@
+@@ -1177,7 +1349,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1176,21 +1191,25 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1188,19 +1345,97 @@
+@@ -1188,19 +1360,117 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
 +  if (lineOpts) installExposurePreviewLists(patch, lineOpts);
 +  if (features.ratioShade) installShadeList(patch);
 +  if (lamp) installLampList(patch, lamp);
++  if (test.meterView) installMeterMenu(patch);
 +  // Exposure preview on the ADJ lever: the function table copied with a 22nd function (after soft
 +  // focus and Direct Flash, which change its records in place; before the ADJ slots' module, which reads it).
 +  const epTable = ep ? installExposurePreviewAdj(patch, ep) : 0;
 +  // Constant Light on the ADJ lever (one more function, after exposure preview's) and as an Fn function.
 +  const lampTable = lamp ? installLampAdj(patch, lamp, lampAdjFunction(!!ep)) : epTable;
 +  if (lamp) installLampFn(patch, lamp);
++  if (test.meterView) installMeterFn(patch);
 +  // Sensor Shift on the ADJ lever (one more function, the last) and as an Fn function (after Constant Light's, which copies the lists first).
-+  const adjTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
++  const shiftTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
++  // The zone metering display on the ADJ lever (test builds; the last function, after Sensor Shift's).
++  const adjTable = test.meterView ? installMeterAdj(patch, lastAdj) : shiftTable;
 +  if (shift) installShiftFn(patch, shift);
 +  // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
 +  // With the movie AF as well, Movie SR is Off or Sensor Shift (FHD and 4K): Electronic's margin would cut the AF's phase data.
@@ -1204,7 +1223,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
    // Last: wraps every other settings save/load and user-mode recall hook.
 -  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}) });
-+  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k || features.movie3k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) | (features.movie3k ? MOVIE_3K_BIT : 0) } : {}) });
++  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift || test.meterView ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k || features.movie3k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) | (features.movie3k ? MOVIE_3K_BIT : 0) } : {}) });
    if (features.brightAuto) installBrightAuto(patch, features.brightAuto === 'balanced' ? 'balanced' : 'bright');
    if (features.batteryPercent) icons = installBatteryPercent(patch, icons, !!test.batteryDiag);
    // After the ratios: the diagonals take the point setter the grid view's layout calls then.
@@ -1221,6 +1240,19 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'flash TTL cannot be built together with the HDR diagnostics (same RAM word)');
 +    installFlashTtl(patch, { subject: !!features.subjectAf, files: !!test.flashTtlFiles });
 +    installTtlFlashNames(patch);
++  }
++  if (test.meterLog) {
++    if (features.flashTtl) fail('bad-edit', 'the meter log cannot be built together with flash TTL (the same call)');
++    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter log cannot be built together with the HDR diagnostics (same RAM word)');
++    if (features.sensorShift) fail('bad-edit', 'the meter log cannot be built together with sensor shift (the same two hooks of the keys)');
++    installMeterLog(patch);
++  }
++  if (test.meterView) {
++    if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
++    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics');
++    // Not with an interface theme (uiskin/): the theme's own controls sit where the zones are drawn; the owner's decision, 2026-12-31.
++    if (features.modernTheme || features.iosStyle) fail('bad-edit', 'the zone metering display cannot be combined with an interface theme');
++    installMeterView(patch, meter!);
 +  }
 +  // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
 +  // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
@@ -1268,6 +1300,9 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
 +    if (themed) icons = installUiSkin(patch, icons, skin);
 +  }
++  // The zone metering display's state word: after the additions that move the heap's start from where the camera has it,
++  // before the one that takes what follows wherever it starts.
++  if (test.meterView) installMeterViewRam(patch);
 +  // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
 +  if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
 +  // The iOS Style live view's touch on its right side (uiskin/apple-touch.ts): after everything, the movie AF's 4K part included, as it moves the heap start after
@@ -3685,7 +3720,7 @@ diff --git a/core/src/fw/gr4v120/aspect/guard.ts b/core/src/fw/gr4v120/aspect/gu
 +  exposurePreview?: boolean;
 +  /** Bits of the movie options' byte (`movie4k.ts`: 0x775 of the settings object) that mean something in this build; the others are cleared. */
 +  movieBits?: number;
-+  /** The last ADJ lever function when Constant Light (`lamp.ts`) or Sensor Shift (`shift.ts`) adds one: 0x15 .. 0x17. */
++  /** The last ADJ lever function when Constant Light (`lamp.ts`) or Sensor Shift (`shift.ts`) adds one, or the zone metering display (`metermenu.ts`): 0x15 .. 0x18. */
 +  lastAdjFunction?: number;
  }
  
@@ -3719,7 +3754,7 @@ diff --git a/core/src/fw/gr4v120/aspect/guard.ts b/core/src/fw/gr4v120/aspect/gu
    if (!o.ratios) lines.push(`ldrb r2,[r0,#${RATIO}]`, 'cmp r2,#3', 'movhi r2,#0', `strbhi r2,[r0,#${RATIO}]`);
 +  // The last ADJ function: 0x14, 0x15 with exposure preview on the ADJ lever.
 +  const last = o.lastAdjFunction ?? (o.exposurePreview ? 21 : 20);
-+  if (!(last >= 20 && last <= 23)) fail('internal', 'guard: the last ADJ function');
++  if (!(last >= 20 && last <= 24)) fail('internal', 'guard: the last ADJ function');
    if (!o.adjSoftFocus) {
      ADJ_SLOTS.forEach((off, i) => {
 -      lines.push(`ldrb r2,[r0,#${off}]`, 'cmp r2,#10', `beq adjbad${i}`, 'cmp r2,#20', `bls adj${i}`, `adjbad${i}:`, 'mov r2,#0', `strb r2,[r0,#${off}]`, `adj${i}:`);
@@ -5357,7 +5392,7 @@ diff --git a/core/src/fw/gr4v120/aspect/lamp.ts b/core/src/fw/gr4v120/aspect/lam
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/lamp.ts
-@@ -0,0 +1,592 @@
+@@ -0,0 +1,729 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * The lamp on the front of the camera (AF assist light and self-timer lamp, one LED) kept lit:
@@ -5758,7 +5793,21 @@ new file mode 100644
 + * or copies it: soft focus, Direct Flash, exposure preview). `fn` is its number, `lampAdjFunction`.
 + * Returns the table's new address.
 + */
-+export function installLampAdj(patch: Patch, code: LampCode, fn: number): number {
++export interface AdjOnOff {
++  /** The function's name and icon. */
++  text: number; icon: number;
++  /** Assembly of the two handlers (value index in r1): "is this value the current one" (-> r0), and "set this value" (0 or 1). */
++  current: string; set: string;
++  /** The last function number it may get. */
++  most: number;
++  what: string;
++}
++
++/**
++ * An ADJ lever function with the values Off / On, one more record of the function table (the table copied, every
++ * reference moved), with its name, its icon and its place in ADJ Mode Setting's list. Returns the table's new address.
++ */
++export function installAdjOnOff(patch: Patch, fn: number, o: AdjOnOff): number {
 +  const at = ADJ_TABLE_SITES.map(([low, high, r]) => {
 +    const a = patch.word(low), b = patch.word(high);
 +    if (a !== movWord(r, movImmediate(a)) || b !== movWord(r, movImmediate(b), true)) fail('unexpected-layout', 'ADJ function table site is not a MOVW/MOVT pair');
@@ -5767,7 +5816,7 @@ new file mode 100644
 +  const old = at[0];
 +  if (at.some((t) => t !== old)) fail('unexpected-layout', 'ADJ function table is not where it was expected');
 +  const functions = (patch.word(ADJ_TABLE_END) - old) / ADJ_RECORD;
-+  if (functions !== fn || (fn !== ADJ_OFFICIAL_FUNCTIONS && fn !== ADJ_OFFICIAL_FUNCTIONS + 1) || (old === ADJ_TABLE) !== (fn === ADJ_OFFICIAL_FUNCTIONS)) fail('unexpected-layout', 'ADJ function table does not have the functions expected');
++  if (functions !== fn || fn < ADJ_OFFICIAL_FUNCTIONS || fn > o.most || (old === ADJ_TABLE) !== (fn === ADJ_OFFICIAL_FUNCTIONS)) fail('unexpected-layout', 'ADJ function table does not have the functions expected');
 +  const crop = patch.read(old + CROP * ADJ_RECORD, ADJ_RECORD);
 +  const cv = new DataView(crop.buffer);
 +  if (cv.getUint32(0x10, true) !== adr(0x531bb654) || cv.getUint32(0x38, true) !== 0 || cv.getUint32(0x3c, true) !== adr(0x531bdf1c) || cv.getUint32(0x40, true) !== 0) fail('unexpected-layout', 'Crop record of the ADJ table is not as expected');
@@ -5781,13 +5830,8 @@ new file mode 100644
 +     cmp r4, #1; movweq r6, #${TEXT_ON}
 +     ldr r0, [r5, #0x1f8]; uxtb r1, r4; bl #${LIST_ITEM}
 +     mov r1, r6; pop {r4, r5, r6, lr}; b #${ITEM_SET_TEXT}`, a), 16);
-+  const current = patch.append((a) => assembleWords(
-+    `${LOAD}
-+     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`, a), 16);
-+  const set = patch.append((a) => assembleWords(
-+    `cmp r1, #1; bxhi lr
-+     mov r0, r1
-+     b #${code.set}`, a), 16);
++  const current = patch.append((a) => assembleWords(o.current, a), 16);
++  const set = patch.append((a) => assembleWords(o.set, a), 16);
 +  const count = patch.append((a) => assembleWords('mov r0, #2; bx lr', a), 16);
 +  const record = crop.slice();
 +  const rv = new DataView(record.buffer);
@@ -5800,23 +5844,23 @@ new file mode 100644
 +  // --- The table, copied with the record; every reference moved.
 +  const table = patch.append(concat([patch.read(old, fn * ADJ_RECORD), record]), 16);
 +  for (const [low, high, r] of ADJ_TABLE_SITES) {
-+    patch.setWord(low, movWord(r, lo(table)), 'constant light: ADJ function table, low half');
-+    patch.setWord(high, movWord(r, hi(table), true), 'constant light: ADJ function table, high half');
++    patch.setWord(low, movWord(r, lo(table)), `${o.what}: ADJ function table, low half`);
++    patch.setWord(high, movWord(r, hi(table), true), `${o.what}: ADJ function table, high half`);
 +  }
-+  patch.setWord(ADJ_TABLE_END, table + (fn + 1) * ADJ_RECORD, 'constant light: end of the ADJ function table');
++  patch.setWord(ADJ_TABLE_END, table + (fn + 1) * ADJ_RECORD, `${o.what}: end of the ADJ function table`);
 +
 +  // --- Name and icon (before the camera's own cases, or an earlier addition's).
 +  const nameTail = entryTail(patch, ADJ_NAME_OF);
 +  const name = patch.append((a) => assembleWords(
-+    `cmp r1, #${fn}; movweq r0, #${LAMP_TEXT_ID}; bxeq lr
++    `cmp r1, #${fn}; movweq r0, #${o.text}; bxeq lr
 +     ${nameTail}`, a), 16);
-+  patch.setWord(ADJ_NAME_OF, branchWord(ADJ_NAME_OF, name), 'constant light: ADJ function name');
++  patch.setWord(ADJ_NAME_OF, branchWord(ADJ_NAME_OF, name), `${o.what}: ADJ function name`);
 +  const iconTail = entryTail(patch, ADJ_ICON_OF);
 +  const icon = patch.append((a) => assembleWords(
 +    `cmp r1, #${fn}; bne other
-+     cmp r2, #0; movne r0, #0; movweq r0, #${LAMP_ICON_ID}; bx lr
++     cmp r2, #0; movne r0, #0; movweq r0, #${o.icon}; bx lr
 +     other: ${iconTail}`, a), 16);
-+  patch.setWord(ADJ_ICON_OF, branchWord(ADJ_ICON_OF, icon), 'constant light: ADJ function icon');
++  patch.setWord(ADJ_ICON_OF, branchWord(ADJ_ICON_OF, icon), `${o.what}: ADJ function icon`);
 +
 +  // --- ADJ Mode Setting: the functions offered, the new one last.
 +  const listAt = (movImmediate(patch.word(ADJ_LIST_LOW)) | (movImmediate(patch.word(ADJ_LIST_HIGH)) << 16)) >>> 0;
@@ -5828,13 +5872,141 @@ new file mode 100644
 +  if (list.includes(fn) || list.some((f) => f >= fn)) fail('unexpected-layout', 'ADJ function list is not as expected');
 +  list.push(fn);
 +  const newList = patch.append(Uint8Array.from(list), 16);
-+  patch.setWord(ADJ_LIST_LOW, movWord(4, lo(newList)), 'constant light: ADJ function list, low half');
-+  patch.setWord(ADJ_LIST_HIGH, movWord(4, hi(newList), true), 'constant light: ADJ function list, high half');
-+  patch.setWord(ADJ_LIST_LENGTH, 0xe2846000 | list.length, 'constant light: ADJ function list length');
++  patch.setWord(ADJ_LIST_LOW, movWord(4, lo(newList)), `${o.what}: ADJ function list, low half`);
++  patch.setWord(ADJ_LIST_HIGH, movWord(4, hi(newList), true), `${o.what}: ADJ function list, high half`);
++  patch.setWord(ADJ_LIST_LENGTH, 0xe2846000 | list.length, `${o.what}: ADJ function list length`);
 +  return table;
 +}
 +
++/** Constant Light's ADJ lever function. */
++export function installLampAdj(patch: Patch, code: LampCode, fn: number): number {
++  return installAdjOnOff(patch, fn, {
++    text: LAMP_TEXT_ID, icon: LAMP_ICON_ID, most: ADJ_OFFICIAL_FUNCTIONS + 1, what: 'constant light',
++    current: `${LOAD}
++     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`,
++    set: `cmp r1, #1; bxhi lr
++     mov r0, r1
++     b #${code.set}`,
++  });
++}
++
 +/** The Fn function 0x29: the four buttons that share the first function list, and the Movie button (pressed, held). */
++/**
++ * One more Fn function that switches something over at a press, as Constant Light's does: offered for the Fn
++ * buttons, the pressed Movie button and the held one (a number at the end of each list, wherever the list is by
++ * now: the official one or a copy with Constant Light's), its name and icon before the lookups' own cases (or an
++ * earlier addition's), and a case before the bounds check of each of the three function switches (the camera's
++ * compare, or an earlier addition's case, follows it). `fn` is above the switches' bound 0x2D (as sensor shift's
++ * 0x2E): such a number is "offered on this model" and has no case anywhere.
++ * In the buttons' switch the case acts as Constant Light's: on a press that will be carried out (the press wrapper
++ * returns into a function that posts the answer), not on the questions of the key guide and the idle timers.
++ * Before sensor shift's Fn function, which expects one addition at most in the held Movie button's list.
++ */
++export function installFnToggle(patch: Patch, fn: number, text: number, icon: number, toggle: number, what: string): void {
++  if (fn <= 0x2d || fn > 0x7f) fail('internal', `${what}: Fn function number`);
++  // "Offered on this model": cases for 0x19..0x2d only; a higher number is offered.
++  expectWord(patch, FN_AVAILABLE, 0xe2400019); // sub r0, r0, #0x19
++  expectWord(patch, FN_AVAILABLE + 0x10, 0xe3500014); // cmp r0, #0x14
++  expectWord(patch, FN_AVAILABLE + 0x14, 0x979ff100); // ldrls pc, [pc, r0, lsl #2]
++  expectWord(patch, FN_AVAILABLE + 0x18, branchWord(FN_AVAILABLE + 0x18, FN_AVAILABLE + 0xd0)); // b: mov r0, #1
++  expectWord(patch, FN_AVAILABLE + 0xd0, 0xe3a00001);
++  // The frames from the buttons' switch up, and who asks (as installLampFn checks them).
++  expectWord(patch, FN_SWITCH + 0x1c, 0xe1a05001); // mov r5, r1
++  expectWord(patch, FN_SWITCH + 0x24, 0xe1a06003); // mov r6, r3
++  expectWord(patch, FN_SWITCH_END, 0xe3560000); // cmp r6, #0
++  expectWord(patch, FN_SWITCH + 4, 0xe92ddbf0); // push {r4-r9, fp, ip, lr, pc}
++  expectWord(patch, FN_SWITCH + 0x10, 0xe24cb004); // sub fp, ip, #4
++  for (const handler of FN_HANDLERS) {
++    expectWord(patch, handler, 0xe1a0c00d);
++    expectWord(patch, handler + 4, 0xe92ddff0); // push {r4-r10, fp, ip, lr, pc}
++    expectWord(patch, handler + 0x10, 0xe24cb004);
++  }
++  if (!FN_HANDLERS.every((h) => [0xa0, 0x110, 0x110, 0x110].some((o) => patch.word(h + o) === branchWord(h + o, FN_SWITCH, 14, true)))) fail('unexpected-layout', 'the buttons\' handlers do not call the function switch');
++  expectWord(patch, GET_EVENT_SWITCH, 0xe1a0c00d);
++  expectWord(patch, GET_EVENT_SWITCH + 4, 0xe92ddff0);
++  expectWord(patch, GET_EVENT_SWITCH + 0x14, 0xe24cb004);
++  expectWord(patch, GET_EVENT_PRESS, 0xe1a0c00d);
++  expectWord(patch, GET_EVENT_PRESS + 4, 0xe92dd818); // push {r3, r4, fp, ip, lr, pc}
++  expectWord(patch, GET_EVENT_PRESS + 8, 0xe24cb004);
++  expectWord(patch, GET_EVENT_PRESS + 0x14, 0xe593c01c); // ldr ip, [r3, #0x1c]: GetEventSwitch
++  expectWord(patch, GET_EVENT_PRESS + 0x18, 0xe3a03000); // mov r3, #0: a press
++  expectWord(patch, GET_EVENT_PRESS + 0x1c, 0xe12fff3c); // blx ip
++  for (const [start, end] of FN_POSTERS) {
++    expectWord(patch, start, 0xe1a0c00d);
++    if (end <= start || end - start > 0xffff) fail('unexpected-layout', 'the functions that post a button\'s events are not where expected');
++  }
++  expectWord(patch, FN_PRESS_SITE, 0xe3a0201b); // mov r2, #0x1b
++  expectWord(patch, FN_PRESS_SITE + 4, 0xe5933008); // ldr r3, [r3, #8]
++  expectWord(patch, FN_PRESS_SITE + 0xc, 0xe12fff33); // blx r3
++  const posts = (at: number): boolean => FN_POSTERS.some(([start, end]) => at >= start && at < end);
++  if (!posts(FN_PRESS_SITE + 0x10) || posts(FN_ASKED_BY_GUIDE + 0x18) || posts(FN_ASKED_BY_TIMERS + 0xc)) fail('unexpected-layout', 'the functions that post a button\'s events are not where expected');
++
++  // Name and icon.
++  const nameTail = entryTail(patch, FN_NAME_OF);
++  const name = patch.append((a) => assembleWords(
++    `cmp r1, #${fn}; movweq r0, #${text}; bxeq lr
++     ${nameTail}`, a), 16);
++  patch.setWord(FN_NAME_OF, branchWord(FN_NAME_OF, name), `${what}: Fn function name`);
++  const iconTail = entryTail(patch, FN_ICON_OF);
++  const iconOf = patch.append((a) => assembleWords(
++    `cmp r1, #${fn}; bne other
++     cmp r2, #0; movne r0, #0; movweq r0, #${icon}; bx lr
++     other: ${iconTail}`, a), 16);
++  patch.setWord(FN_ICON_OF, branchWord(FN_ICON_OF, iconOf), `${what}: Fn function icon`);
++
++  // The three lists, as they are now, with the function last.
++  for (const [official, bytes, low, high, length, listName] of FN_LISTS) {
++    const at = (movImmediate(patch.word(low)) | (movImmediate(patch.word(high)) << 16)) >>> 0;
++    expectWord(patch, low, movWord(4, lo(at)));
++    expectWord(patch, high, movWord(4, hi(at), true));
++    const lengthWord = patch.word(length);
++    if ((lengthWord & 0xffffff00) >>> 0 !== 0xe2846000) fail('unexpected-layout', `${what}: ${listName} function list length`);
++    const now = [...patch.read(at, lengthWord & 0xff)];
++    const first = patch.read(official, bytes.length);
++    if (!bytes.every((v, i) => first[i] === v && now[i] === v) || now.length > bytes.length + 1 || now.includes(fn)) fail('unexpected-layout', `${what}: ${listName} function list is not as expected`);
++    const list = patch.append(Uint8Array.from([...now, fn]), 16);
++    patch.setWord(low, movWord(4, lo(list)), `${what}: ${listName} function list, low half`);
++    patch.setWord(high, movWord(4, hi(list), true), `${what}: ${listName} function list, high half`);
++    patch.setWord(length, 0xe2846000 | (now.length + 1), `${what}: ${listName} function list length`);
++  }
++
++  // The three switches: a case before the bounds check (the camera's, or an earlier addition's case in its place).
++  const tailOf = (bound: number, register: string, end: number): string => {
++    if ((patch.word(bound + 4) & 0xfffffff0) >>> 0 !== 0x979ff100) fail('unexpected-layout', `${what}: a function switch is not as expected`); // ldrls pc, [pc, rX, lsl #2]
++    expectWord(patch, bound + 12, end); // function 0 (none): the end
++    const first = patch.word(bound);
++    return (first & 0xfff0ffff) >>> 0 === 0xe350002d ? `cmp ${register}, #0x2d; b #${bound + 4}` : first >>> 24 === 0xea ? `b #${branchTarget(bound, first)}` : fail('unexpected-layout', `${what}: a function switch does not start as expected`);
++  };
++  const buttonsTail = tailOf(FN_SWITCH_BOUND, 'r2', FN_SWITCH_END);
++  const press = patch.append((a) => assembleWords(
++    `cmp r2, #${fn}; bne native
++     cmp r6, #0; bne #${FN_SWITCH_END}
++     ldr r0, [fp, #-0xc]
++     ldr r0, [r0, #-0xc]
++     ldr r0, [r0, #-0xc]
++     ldr r0, [r0, #-4]
++     ${FN_POSTERS.map(([start, end]) => `movw r1, #${lo(start)}; movt r1, #${hi(start)}; sub r1, r0, r1
++     movw r3, #${end - start}; cmp r1, r3; blo act`).join('\n     ')}
++     b #${FN_SWITCH_END}
++     act: bl #${toggle}
++     b #${FN_SWITCH_END}
++     native: ${buttonsTail}`, a), 16);
++  patch.setWord(FN_SWITCH_BOUND, branchWord(FN_SWITCH_BOUND, press), `${what}: Fn function`);
++  expectWord(patch, MOVIE_SWITCH_END, 0xe51b2030); // ldr r2, [fp, #-0x30]
++  const movieTail = tailOf(MOVIE_SWITCH_BOUND, 'sl', MOVIE_SWITCH_END);
++  const movie = patch.append((a) => assembleWords(
++    `cmp sl, #${fn}; bne native
++     bl #${toggle}
++     b #${MOVIE_SWITCH_END}
++     native: ${movieTail}`, a), 16);
++  patch.setWord(MOVIE_SWITCH_BOUND, branchWord(MOVIE_SWITCH_BOUND, movie), `${what}: the Movie button`);
++  const heldTail = tailOf(MOVIE_HELD_BOUND, 'r0', MOVIE_SWITCH_END);
++  const held = patch.append((a) => assembleWords(
++    `cmp r0, #${fn}; beq #${MOVIE_SWITCH_END}
++     ${heldTail}`, a), 16);
++  patch.setWord(MOVIE_HELD_BOUND, branchWord(MOVIE_HELD_BOUND, held), `${what}: the held Movie button, event 4`);
++}
++
 +export function installLampFn(patch: Patch, code: LampCode): void {
 +  expectWord(patch, FN_NAME_OF, 0xe3510000); // cmp r1, #0
 +  expectWord(patch, FN_NAME_OF + 4, 0x1a000001); // bne 0x5338FBBC
@@ -6705,6 +6877,783 @@ new file mode 100644
 +     mov r2, #${items}
 +     b #${LIST_ROWS}`, at), 16);
 +  patch.setWord(ROWS_CALL, branchWord(ROWS_CALL, rows, 14, true), `${what}: menu list view with ${items} rows`);
++}
+diff --git a/core/src/fw/gr4v120/aspect/meterlog.ts b/core/src/fw/gr4v120/aspect/meterlog.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/meterlog.ts
+@@ -0,0 +1,173 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * Test builds only (`TestOptions.meterLog`; GR IV 1.20 and 1.21): the live view's block statistics written to the card
++ * (tools/gr4v120/meterlog: README.md, meterlog.c). Step 1 of a metering display: the records are for working out its
++ * zero point, the lens' fall-off and the mapping of blocks onto the picture, and for finding how a half-press shows in
++ * the camera. Nothing of the camera's behaviour is changed.
++ *
++ * Five hooks, each calls the module and then does what the camera did:
++ *  - 0x5368b3d0 `bl 0x536918c0`: after the per-frame live view AE the module gets the live view exposure object, takes
++ *    its records and writes its files. That is the call flash TTL's frame hook takes (`flttl.ts`): not in one build.
++ *  - the entry of the function that sets and clears the half-press request of the focus request state (0x533aeb88
++ *    `mov ip, sp`; `afdist.ts`): logged. The function is not in the address table: it is 0x1D50 after the reader of
++ *    the same byte (0x533ace38), which is, and its first twenty words are checked here.
++ *  - the entry of SwitchModel::Notify (0x53272a80 `ldr r3, [r0, #0x760]`) and the call of the capture-ready fast path
++ *    of a switch message (0x53183c14): the keys, logged. Sensor shift takes the same two places the same way
++ *    (`shift.ts`, on a camera in tests 107 to 111): not in one build.
++ *  - the entry of the AE interface's message handler (0x536a9cd4 `mov ip, sp`; a virtual function, the message's first
++ *    word is the command: `tools/gr4v120/flash/ttl/evidence.py` has two of them at 0x536aa148 and 0x536aa9cc): the
++ *    commands, counted and logged. Not in the address table: 0x474 before the first of those two instructions, and its
++ *    first words are checked here (but the two that load the stack guard's address, which differs by release).
++ * The state pointer is in flash TTL's RAM word (FLTTL_SLOT, the second word of the HDR test counters).
++ *
++ * The focus request state's getter (0x5324105C) builds the state at its first call, so the module does not call it: the
++ * guard word and the state's address are taken from the getter's own instructions here, and the module reads the state
++ * only when the guard says it exists.
++ */
++import { FirmwareError } from '../../types';
++import { assembleWords, branchTarget, branchWord, movImmediate } from './arm';
++import { Patch, expectWord, u32le } from './build';
++import { METERLOG_CODE, METERLOG_CODE_LENGTH } from './meterlog-code';
++import { extendZeroFill } from './lookstash';
++import { flashTtlSlot } from './flttl';
++import { adr } from '../target';
++
++export const METERLOG_MAGIC = 0x4c4d5247; // "GRML" (bytes)
++
++function places() {
++  return {
++    frameCall: adr(0x5368b3d0),
++    frameAe: adr(0x536918c0),
++    alloc: adr(0x539084bc),
++    timerHolder: adr(0x53919d68),
++    tick: adr(0x5391ca64),
++    elapsed: adr(0x5391ca74),
++    aeHolder: adr(0x536ac0b8),
++    /** The camera's file service holder (+ 0x14: the file service), as flash TTL's test builds use it. */
++    fileService: adr(0x537cf950),
++    /** The focus request state's getter. */
++    focusRequests: adr(0x5324105c),
++    /** (state, on): sets or clears the half-press request; 0x533aeb88 in 1.20. */
++    halfPress: adr(0x533ace38) + 0x1d50,
++    /** SwitchModel::Notify(model, switch, event). */
++    notify: adr(0x53272a80),
++    /** bl: the capture-ready fast path of a switch message, (model, message). */
++    fastCall: adr(0x53183c14),
++    fastPath: adr(0x5325e67c),
++    /** The AE interface's message handler, (interface, message); 0x536a9cd4 in 1.20. */
++    aeCommand: adr(0x536aa148) - 0x474,
++    /** The user settings (CURRENT() + 4). */
++    settings: adr(0x550832a8) + 4,
++  };
++}
++
++export function meterLogModule(): Uint8Array {
++  const module = Uint8Array.from(atob(METERLOG_CODE), (c) => c.charCodeAt(0));
++  if (module.length !== METERLOG_CODE_LENGTH) throw new FirmwareError('internal', 'meter log: embedded module length');
++  return module;
++}
++
++/** movw rd / movt rd at `at`: the constant. */
++function constantAt(p: Patch, at: number, rd: number, what: string): number {
++  const lo = p.word(at), hi = p.word(at + 4);
++  if ((lo & 0xfff0f000) >>> 0 !== (0xe3000000 | (rd << 12)) >>> 0 || (hi & 0xfff0f000) >>> 0 !== (0xe3400000 | (rd << 12)) >>> 0) {
++    throw new FirmwareError('unexpected-layout', `meter log: unexpected ${what}`);
++  }
++  return (movImmediate(lo) | (movImmediate(hi) << 16)) >>> 0;
++}
++
++/** The first twenty words of the half-press function (position independent: its branches stay inside these words and the return). */
++const HALF_PRESS_WORDS = [
++  0xe1a0c00d, 0xe92dd830, 0xe2515000, 0xe24cb004, 0xe1a04000, 0x0a00000e, 0xe5d0300b, 0xe3530000, 0x189da830, 0xe5d0300c,
++  0xe3530000, 0x189da830, 0xe5d0300d, 0xe3530000, 0x189da830, 0xe5d03008, 0xe3530000, 0x05c0300a, 0x03a03001, 0x05c03008,
++];
++
++/** The AE message handler's first words by offset (not 2 and 5: movw / movt of the stack guard's address). */
++const AE_COMMAND_WORDS: readonly (readonly [number, number])[] = [
++  [0, 0xe1a0c00d], [1, 0xe92dd9f0], [3, 0xe24cb004], [4, 0xe24dd024], [6, 0xe5913000], [7, 0xe1a05001], [9, 0xe1a06000], [10, 0xe3530000],
++  [13, 0xe3002826], [14, 0xe3442241], [15, 0xe1530002], [18, 0xe3002809], [19, 0xe34621c4],
++];
++
++export interface MeterLogLayout { ctx: number; code: number; frameStub: number; pressStub: number; keyStub: number; fastStub: number; commandStub: number; halfPress: number; aeCommand: number; focusGuard: number; focusState: number }
++
++export function installMeterLog(p: Patch): MeterLogLayout {
++  const a = places();
++  expectWord(p, a.frameCall - 4, 0xe5940034); // ldr r0, [r4, #0x34]
++  const call = p.word(a.frameCall);
++  if (call >>> 24 !== 0xeb || branchTarget(a.frameCall, call) !== a.frameAe) throw new FirmwareError('unexpected-layout', 'meter log: unexpected live view AE call');
++  expectWord(p, a.frameCall + 4, 0xe5940040); // ldr r0, [r4, #0x40]
++  // The getter: movw / movt r4 = the guard word, ldr r3, [r4]; tst r3, #1; beq; movw / movt r0 = the state; return.
++  expectWord(p, a.focusRequests + 0x14, 0xe5943000); // ldr r3, [r4]
++  expectWord(p, a.focusRequests + 0x18, 0xe3130001); // tst r3, #1
++  const focusGuard = constantAt(p, a.focusRequests + 8, 4, 'focus request guard');
++  const focusState = constantAt(p, a.focusRequests + 0x20, 0, 'focus request state');
++  HALF_PRESS_WORDS.forEach((w, k) => expectWord(p, a.halfPress + 4 * k, w));
++  expectWord(p, a.notify, 0xe5903760); // ldr r3, [r0, #0x760]
++  expectWord(p, a.notify + 4, 0xe1a0c00d); // mov ip, sp
++  expectWord(p, a.fastCall, branchWord(a.fastCall, a.fastPath, 14, true));
++  expectWord(p, a.fastCall - 4, 0xe1a01004); // mov r1, r4 (the message)
++  for (const [k, w] of AE_COMMAND_WORDS) expectWord(p, a.aeCommand + 4 * k, w);
++  extendZeroFill(p);
++  const module = meterLogModule();
++  const ctx = p.append(u32le([METERLOG_MAGIC, flashTtlSlot(), a.alloc, a.timerHolder, a.tick, a.elapsed, a.fileService, a.aeHolder, focusGuard, focusState, a.settings, 0]), 16);
++  const code = p.append(module, 16);
++  const frameStub = p.append((at) => assembleWords(
++    `push {r4,lr}
++     bl #${a.frameAe}
++     movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}
++     mov r1,#0
++     ldr r2,[r4,#0x34]
++     bl #${code}
++     pop {r4,pc}`, at), 16);
++  // The half-press function's entry: the module first (which 1, on, the state), every register the function was called
++  // with put back, then the instruction the branch replaced and on into the function.
++  const pressStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,r12,lr}
++     mov r2,r1
++     mov r3,r0
++     movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}
++     mov r1,#1
++     bl #${code}
++     pop {r0,r1,r2,r3,r12,lr}
++     mov r12,sp
++     b #${a.halfPress + 4}`, at), 16);
++  // SwitchModel::Notify's entry: the module (which 2, the switch, the event), the registers put back, the instruction the
++  // branch replaced, and on.
++  const keyStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,r12,lr}
++     mov r3,r2
++     mov r2,r1
++     movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}
++     mov r1,#2
++     bl #${code}
++     pop {r0,r1,r2,r3,r12,lr}
++     ldr r3,[r0,#0x760]
++     b #${a.notify + 4}`, at), 16);
++  // The fast path's call: the module (which 3, the message), the registers put back, then the camera's function, which
++  // returns to the caller.
++  const fastStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,r12,lr}
++     mov r2,r1
++     movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}
++     mov r1,#3
++     bl #${code}
++     pop {r0,r1,r2,r3,r12,lr}
++     b #${a.fastPath}`, at), 16);
++  // The AE message handler's entry: the module (which 4, the message), the registers put back, the instruction the
++  // branch replaced, and on.
++  const commandStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,r12,lr}
++     mov r2,r1
++     movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}
++     mov r1,#4
++     bl #${code}
++     pop {r0,r1,r2,r3,r12,lr}
++     mov r12,sp
++     b #${a.aeCommand + 4}`, at), 16);
++  p.setWord(a.aeCommand, branchWord(a.aeCommand, commandStub), 'meter log (test build): the AE interface\'s commands');
++  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter log (test build): the frame after the live view AE');
++  p.setWord(a.halfPress, branchWord(a.halfPress, pressStub), 'meter log (test build): the half-press request set or cleared');
++  p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter log (test build): the keys');
++  p.setWord(a.fastCall, branchWord(a.fastCall, fastStub, 14, true), 'meter log (test build): the fast path of a switch message');
++  return { ctx, code, frameStub, pressStub, keyStub, fastStub, commandStub, halfPress: a.halfPress, aeCommand: a.aeCommand, focusGuard, focusState };
++}
+diff --git a/core/src/fw/gr4v120/aspect/metermenu.ts b/core/src/fw/gr4v120/aspect/metermenu.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/metermenu.ts
+@@ -0,0 +1,325 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * The camera menu of the zone metering display (`meterview.ts`; GR IV 1.20 / 1.21, test builds so far): a line
++ * "Zone Metering Display" of the still shooting menu, last on the Exposure Settings page, showing On or Off, that
++ * opens a submenu of five lines (as Date Imprint's, `datestamp-menu.ts`; the camera's own "AF Customize"-kind
++ * submenu, record 10, has five too), each opening a list:
++ *
++ *   On/Off                    Off / On                                         byte 0 bit 0
++ *   Style / Number of Zones   Hexagons 14 / 33 / 67, Squares 15 / 35 / 77      byte 0 bit 6 (squares), bits 1..2
++ *   Show Values From          0 EV / 0.3 EV / .. / 2.3 EV                      byte 1 bits 0..2, stored ^ 3 (0 = 1 EV)
++ *   Zones Shown               All / Only With a Value                          byte 0 bit 3
++ *   Imprint on Picture        Off / On                                         byte 0 bit 4
++ *
++ * of the two setting bytes (`METER_BYTE`, `METER_THRESHOLD_BYTE`), which the module reads at every frame. Only the
++ * On/Off line shows its value in the submenu (the camera's icons); the others have no value icon there (their
++ * value-draw function is 0, as lines of the camera's own records 12, 13, 16 and 17), and their lists' rows are text
++ * alone: the row is set with the camera's function and its icon then hidden.
++ *
++ * And an Fn function, 0x2F "Zone Metering Display" (`installFnToggle` of `lamp.ts`, as Constant Light's): offered
++ * for the Fn buttons and the Movie button (pressed, held); a press switches the display on or off (bit 0 of the
++ * first byte, the same the menu sets). Its icon is a hexagon on the tile of the camera's Fn icons. And an ADJ lever
++ * function with the same name and icon, Off / On (`installAdjOnOff` of `lamp.ts`), the last of the functions.
++ *
++ * A submenu holds five lines at most. Until test firmware 178 the style and the number of zones were two lines and
++ * the imprint was on a second line of the still menu ("Zone Metering Shooting", with "Take Picture": a full press
++ * that takes no picture). The owner dropped Take Picture and wanted the imprint here, so the style and the number
++ * are one list of six.
++ */
++import { FirmwareError } from '../../types';
++import { assembleWords } from './arm';
++import { ICON_CATALOG, LANGUAGES, LOOKUP_BOUNDS, Patch, concat, expectWord, u16le, u32le, widenTextRows } from './build';
++import { assembleWords as asm, movImmediate, movWord } from './arm';
++import { installAdjOnOff, installFnToggle } from './lamp';
++import {
++  DATESTAMP_ON_OFF_NAMES, DATESTAMP_STYLE_NAMES, ICON_OFF, ICON_ON, LIST_CONTROLLER_ID, LIST_SET_ITEM, StillLine, SUBMENU_CONTROLLER_ID, SUB_SET_ICON, TEXT_OFF, TEXT_ON,
++  TOP_SET_TITLE, addListRecords, addSubmenuRecord, hookControllerFactory, installTexts, listTemplate, submenuTemplate,
++} from './datestamp-menu';
++import { METER_BARE, METER_BURN, METER_BYTE, METER_ON, METER_SQUARE, METER_ZONES_SHIFT } from './meterview';
++import { adr } from '../target';
++
++export const METER_MENU_ID = 0x020001f0;
++export const METER_LIST_IDS = { on: 0x020001f1, layout: 0x020001f2, from: 0x020001f3, shown: 0x020001f4, burn: 0x020001f5 } as const;
++/** Text numbers: the line, the lines of the submenu, and the lists' values (layouts: 3 for hexagons, 3 for squares; ev: 8). */
++export const METER_TEXT = { name: 1060, onOff: 1061, layout: 1062, from: 1063, shown: 1064, burn: 1065, layouts: 1066, ev: 1072, all: 1080, valued: 1081 } as const;
++/** Link Exposure and Focus Point: the last line of the Exposure Settings page (the new line follows it). */
++const LINK_AE_AF_ID = 0x02000081;
++/** The Fn function: above the function switches' bound 0x2D (sensor shift's is 0x2E). */
++export const FN_METER = 0x2f;
++/** Identity 25 of the ratio icon numbers, never given out (as 734..740). */
++export const METER_ICON_ID = 741;
++const TOP_SET_ICON = adr(0x5359d6f4); // (menu line, icon)
++const SET_VISIBLE = adr(0x535acd84); // (view, visible)
++/** A list row's icon view (the camera's row setter 0x5359E1BC shows it and gives it the icon). */
++const ROW_ICON = 0xf0;
++
++// In the camera's order of languages: cs da en fi fr de el hu it ja ko nl pl pt ru zh-CN es sv th zh-TW tr.
++// Only characters the camera's own texts of the language have (core/test/metermenu.test.ts): hence "Standard" for the
++// hexagons in Chinese and "honeycomb" in Japanese and Korean, and "lower limit" for the least difference shown.
++export const METER_NAMES: readonly string[] = [
++  'Zónové měření na displeji', 'Zonemåling på skærm', 'Zone Metering Display', 'Vyöhykemittauksen näyttö', 'Affichage mesure par zones', 'Zonenmessanzeige', 'Προβολή μέτρησης ζωνών',
++  'Zónamérés kijelzése', 'Display misurazione a zone', 'ゾーン測光表示', '존 측광 표시', 'Zonemeting weergeven', 'Wyświetlanie pomiaru stref', 'Exibição de medição por zonas',
++  'Зональный замер на экране', '分区测光显示', 'Visualización de medición por zonas', 'Zonmätning på skärm', 'แสดงการวัดแสงแบบโซน', '分區測光顯示', 'Bölge ölçümü göstergesi',
++];
++export const METER_ZONES_NAMES: readonly string[] = [
++  'Počet zón', 'Antal zoner', 'Number of Zones', 'Vyöhykkeiden määrä', 'Nombre de zones', 'Anzahl der Zonen', 'Αριθμός ζωνών',
++  'Zónák száma', 'Numero di zone', 'ゾーン数', '존 개수', 'Aantal zones', 'Liczba stref', 'Número de zonas',
++  'Число зон', '分区数量', 'Número de zonas', 'Antal zoner', 'จำนวนโซน', '分區數量', 'Bölge sayısı',
++];
++export const METER_FROM_NAMES: readonly string[] = [
++  'Zobrazit hodnoty od', 'Vis værdier fra', 'Show Values From', 'Näytä arvot alkaen', 'Afficher les valeurs à partir de', 'Werte anzeigen ab', 'Εμφάνιση τιμών από',
++  'Értékek megjelenítése ettől', 'Mostra valori da', '数値表示の下限', '수치 표시 시작', 'Waarden tonen vanaf', 'Pokaż wartości od', 'Mostrar valores a partir de',
++  'Показывать значения от', '数值显示下限', 'Mostrar valores desde', 'Visa värden från', 'แสดงค่าตั้งแต่', '數值顯示下限', 'Değerleri göstermeye başla',
++];
++export const METER_SHOWN_NAMES: readonly string[] = [
++  'Zobrazené zóny', 'Viste zoner', 'Zones Shown', 'Näytettävät vyöhykkeet', 'Zones affichées', 'Angezeigte Zonen', 'Εμφανιζόμενες ζώνες',
++  'Megjelenített zónák', 'Zone mostrate', '表示するゾーン', '표시할 존', 'Getoonde zones', 'Wyświetlane strefy', 'Zonas exibidas',
++  'Отображаемые зоны', '分区显示方式', 'Zonas mostradas', 'Visade zoner', 'โซนที่แสดง', '分區顯示方式', 'Gösterilen bölgeler',
++];
++export const METER_HEXAGONS_NAMES: readonly string[] = [
++  'Šestiúhelníky', 'Sekskanter', 'Hexagons', 'Kuusikulmiot', 'Hexagones', 'Sechsecke', 'Εξάγωνα',
++  'Hatszögek', 'Esagoni', 'ハニカム', '벌집', 'Zeshoeken', 'Sześciokąty', 'Hexágonos',
++  'Шестиугольники', '标准', 'Hexágonos', 'Hexagoner', 'หกเหลี่ยม', '標準', 'Altıgenler',
++];
++export const METER_SQUARES_NAMES: readonly string[] = [
++  'Čtverce', 'Kvadrater', 'Squares', 'Neliöt', 'Carrés', 'Quadrate', 'Τετράγωνα',
++  'Négyzetek', 'Quadrati', '正方形', '정사각형', 'Vierkanten', 'Kwadraty', 'Quadrados',
++  'Квадраты', '方格', 'Cuadrados', 'Kvadrater', 'สี่เหลี่ยมจัตุรัส', '方格', 'Kareler',
++];
++export const METER_ALL_NAMES: readonly string[] = [
++  'Všechny', 'Alle', 'All', 'Kaikki', 'Toutes', 'Alle', 'Όλες',
++  'Mind', 'Tutte', 'すべて', '모두', 'Alle', 'Wszystkie', 'Todas',
++  'Все', '全部显示', 'Todas', 'Alla', 'ทั้งหมด', '全部顯示', 'Tümü',
++];
++export const METER_VALUED_NAMES: readonly string[] = [
++  'Jen s hodnotou', 'Kun med værdi', 'Only With a Value', 'Vain arvolliset', 'Avec valeur uniquement', 'Nur mit Wert', 'Μόνο με τιμή',
++  'Csak értékkel', 'Solo con valore', '数値のあるゾーンのみ', '수치가 있는 존만', 'Alleen met waarde', 'Tylko z wartością', 'Só com valor',
++  'Только со значением', '下限以内不显示', 'Solo con valor', 'Endast med värde', 'เฉพาะที่มีค่า', '下限以內不顯示', 'Yalnızca değerli',
++];
++export const METER_BURN_NAMES: readonly string[] = [
++  'Vkopírovat do snímku', 'Stempl på billede', 'Imprint on Picture', 'Leimaa kuvaan', 'Imprimer sur la photo', 'In Bild einbelichten', 'Αποτύπωση στη φωτογραφία',
++  'Rögzítés a képre', 'Stampa sulla foto', '画像に写し込み', '이미지에 각인', 'Afdrukken op foto', 'Nadruk na zdjęciu', 'Imprimir na foto',
++  'Впечатывать в снимок', '照片上记录测光信息', 'Imprimir en la foto', 'Stämpla på bild', 'ประทับลงบนภาพ', '照片上記錄測光資訊', 'Fotoğrafa bas',
++];
++/** The numbers of zones: hexagons, then squares; a row of the list is the style's name and the number. */
++export const METER_COUNT_TEXTS = ['14', '33', '67', '15 (5 x 3)', '35 (7 x 5)', '77 (11 x 7)'] as const;
++/** The six rows of "Style / Number of Zones" in language k. */
++export function meterLayoutNames(k: number): string[] {
++  return METER_COUNT_TEXTS.map((n, i) => `${(i < 3 ? METER_HEXAGONS_NAMES : METER_SQUARES_NAMES)[k]} ${n}`);
++}
++/** The line's name: "Style / Number of Zones". */
++export const meterLayoutTitles = (): string[] => DATESTAMP_STYLE_NAMES.map((n, k) => `${n} / ${METER_ZONES_NAMES[k]}`);
++export const METER_EV_TEXTS = ['0 EV', '0.3 EV', '0.7 EV', '1 EV', '1.3 EV', '1.7 EV', '2 EV', '2.3 EV'] as const;
++
++function fail(message: string): never {
++  throw new FirmwareError('internal', `zone metering menu: ${message}`);
++}
++const lo = (v: number): number => v & 0xffff;
++const hi = (v: number): number => v >>> 16;
++/** r2 = the address of the first setting byte, r3 = that byte. */
++const LOAD = `movw r2, #${lo(METER_BYTE)}; movt r2, #${hi(METER_BYTE)}; ldrb r3, [r2]`;
++
++/** The texts (before anything draws them). */
++export function installMeterTexts(patch: Patch): void {
++  const all = (s: string): string[] => Array.from({ length: LANGUAGES }, () => s);
++  const T = METER_TEXT;
++  const entries: { id: number; names: readonly string[] }[] = [
++    { id: T.name, names: METER_NAMES }, { id: T.onOff, names: DATESTAMP_ON_OFF_NAMES }, { id: T.layout, names: meterLayoutTitles() },
++    { id: T.from, names: METER_FROM_NAMES }, { id: T.shown, names: METER_SHOWN_NAMES }, { id: T.burn, names: METER_BURN_NAMES },
++    ...METER_COUNT_TEXTS.map((_, i) => ({ id: T.layouts + i, names: Array.from({ length: LANGUAGES }, (_x, k) => meterLayoutNames(k)[i]) })),
++    ...METER_EV_TEXTS.map((s, k) => ({ id: T.ev + k, names: all(s) })),
++    { id: T.all, names: METER_ALL_NAMES }, { id: T.valued, names: METER_VALUED_NAMES },
++  ];
++  if (entries.some((e) => e.names.length !== LANGUAGES) || new Set(entries.map((e) => e.id)).size !== entries.length) fail('texts');
++  widenTextRows(patch, Math.max(...entries.map((e) => e.id)));
++  installTexts(patch, entries);
++}
++
++/** The 40 x 40 icon: a pointy-top hexagon's outline on the tile of the camera's ADJ and Fn icons (as `drawLampIcon`). */
++export function drawMeterIcon(): Uint8Array {
++  const px = new Uint8Array(40 * 40 * 4);
++  // Distance to the centre in "hexagon radii": 1 on the outline of a pointy-top hexagon with corner distance r.
++  const hex = (x: number, y: number, r: number): number => {
++    const dx = Math.abs(x - 20), dy = Math.abs(y - 20);
++    return Math.max(dx / (r * 0.8660254), (dx * 0.5 + dy * 0.8660254) / (r * 0.8660254));
++  };
++  const cover = (x: number, y: number): number => (hex(x, y, 14) <= 1 && hex(x, y, 11) > 1) || hex(x, y, 3.2) <= 1 ? 1 : 0;
++  for (let y = 0; y < 40; y++) {
++    for (let x = 0; x < 40; x++) {
++      const i = (y * 40 + x) * 4;
++      if (x < 1 || y < 1 || x > 38 || y > 38) px.set([255, 255, 255, 0], i);
++      else if (x === 1 || y === 1 || x === 38 || y === 38) px.set([128, 128, 128, 255], i);
++      else {
++        let sum = 0;
++        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) sum += cover(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4);
++        const v = sum / 16;
++        px.set([Math.round(53 + (255 - 53) * v), Math.round(53 + (255 - 53) * v), Math.round(54 + (255 - 54) * v), 255], i);
++      }
++    }
++  }
++  return px;
++}
++
++/** The Fn function's icon (once, before the menus use it). Returns ICONBIN with the icon appended. */
++export function installMeterIcon(patch: Patch, iconbin: Uint8Array): Uint8Array {
++  if (patch.word(ICON_CATALOG + METER_ICON_ID * 4) !== 0) throw new FirmwareError('unexpected-layout', 'icon number already in use');
++  const pad = (4 - (iconbin.length % 4)) % 4;
++  const offset = iconbin.length + pad;
++  const descriptor = patch.append(concat([u16le([1, 40, 40, 0]), u32le([offset / 4])]), 16);
++  patch.write(ICON_CATALOG + METER_ICON_ID * 4, u32le([descriptor]));
++  for (const [site, register] of LOOKUP_BOUNDS) {
++    if ((patch.word(site) & 0xfff0f000) >>> 0 !== (0xe3000000 | (register << 12)) >>> 0) throw new FirmwareError('unexpected-layout', 'icon bound is not a MOVW');
++    patch.setWord(site, movWord(register, Math.max(METER_ICON_ID, movImmediate(patch.word(site)))), 'icon upper bound');
++  }
++  return concat([iconbin, new Uint8Array(pad), drawMeterIcon()]);
++}
++
++/** The Fn function (after Constant Light's, before sensor shift's): a press switches the display over. */
++export function installMeterFn(patch: Patch): number {
++  const toggle = patch.append((at) => asm(`${LOAD}; eor r3, r3, #${METER_ON}; strb r3, [r2]; bx lr`, at), 16);
++  installFnToggle(patch, FN_METER, METER_TEXT.name, METER_ICON_ID, toggle, 'zone metering');
++  return toggle;
++}
++
++/** The still-menu line (its draw function; before the still menu is built): On or Off, and the name. */
++export function meterStillLine(patch: Patch): StillLine {
++  expectWord(patch, TOP_SET_ICON, 0xe1a0c00d);
++  expectWord(patch, TOP_SET_TITLE, 0xe1a0c00d);
++  const draw = patch.append((at) => assembleWords(
++    `push {r4, lr}
++     mov r4, r1
++     ${LOAD}
++     tst r3, #${METER_ON}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
++     mov r0, r4; bl #${TOP_SET_ICON}
++     mov r0, r4; movw r1, #${METER_TEXT.name}
++     pop {r4, lr}; b #${TOP_SET_TITLE}`, at), 16);
++  return { draw, id: METER_MENU_ID, after: LINK_AE_AF_ID };
++}
++
++/** The ADJ lever function (the last of the functions, after exposure preview's, Constant Light's and Sensor Shift's: 0x15 .. 0x18): Off / On of the display. */
++export function installMeterAdj(patch: Patch, fn: number): number {
++  return installAdjOnOff(patch, fn, {
++    text: METER_TEXT.name, icon: METER_ICON_ID, most: 0x18, what: 'zone metering',
++    current: `${LOAD}
++     and r3, r3, #${METER_ON}; cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`,
++    set: `cmp r1, #1; bxhi lr
++     ${LOAD}
++     bic r3, r3, #${METER_ON}; orr r3, r3, r1; strb r3, [r2]; bx lr`,
++  });
++}
++
++export interface MeterMenuLayout { submenu: number; lists: number[]; handlers: Record<string, { count: number; draw: number; set: number; current: number }>; lineOnOff: number }
++
++/** The submenu and its five lists (after the additions that copy the list and submenu tables first). */
++export function installMeterMenu(patch: Patch): MeterMenuLayout {
++  const T = METER_TEXT, I = METER_LIST_IDS;
++  expectWord(patch, LIST_SET_ITEM, 0xe1a0c00d);
++  expectWord(patch, LIST_SET_ITEM + 0x20, 0xe59400f0); // ldr r0, [r4, #0xf0]: the row's icon view, shown
++  expectWord(patch, LIST_SET_ITEM + 0x28, (0xeb000000 | (((SET_VISIBLE - (LIST_SET_ITEM + 0x28) - 8) >> 2) & 0xffffff)) >>> 0);
++  const code = (source: string): number => patch.append((at) => assembleWords(source, at), 16);
++  const count = (n: number): number => code(`mov r0, #${n}; bx lr`);
++  // Lists: this = r0; draw: item = r1, value = r2; set / is current: value = r1.
++  const drawOnOff = code(
++    `cmp r2, #1; bxhi lr
++     mov r0, r1
++     movweq r1, #${ICON_ON}; movweq r2, #${TEXT_ON}
++     movwne r1, #${ICON_OFF}; movwne r2, #${TEXT_OFF}
++     b #${LIST_SET_ITEM}`);
++  // A row of text alone: value v gets text `base + v`; the icon hidden.
++  const drawText = (base: number, n: number): number => code(
++    `cmp r2, #${n - 1}; bxhi lr
++     push {r4, lr}
++     mov r4, r1
++     movw ip, #${base}; add r2, r2, ip
++     mov r0, r4; movw r1, #${ICON_ON}
++     bl #${LIST_SET_ITEM}
++     ldr r0, [r4, #${ROW_ICON}]; mov r1, #0
++     bl #${SET_VISIBLE}
++     pop {r4, pc}`);
++  // One bit of the first byte: value 0 clear, 1 set.
++  const setBit = (bit: number): number => code(
++    `cmp r1, #1; bxhi lr
++     ${LOAD}
++     bic r3, r3, #${bit}; cmp r1, #0; orrne r3, r3, #${bit}; strb r3, [r2]; bx lr`);
++  const isBit = (bit: number): number => code(
++    `${LOAD}
++     tst r3, #${bit}; moveq r3, #0; movne r3, #1
++     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`);
++  const handlers = {
++    on: { count: count(2), draw: drawOnOff, set: setBit(METER_ON), current: isBit(METER_ON) },
++    // Style / Number of Zones: values 0..2 the hexagons' three numbers, 3..5 the squares'.
++    layout: {
++      count: count(6), draw: drawText(T.layouts, 6),
++      set: code(`cmp r1, #5; bxhi lr
++        ${LOAD}
++        bic r3, r3, #${METER_SQUARE | (3 << METER_ZONES_SHIFT)}
++        cmp r1, #3; subhs r1, r1, #3; orrhs r3, r3, #${METER_SQUARE}
++        orr r3, r3, r1, lsl #${METER_ZONES_SHIFT}; strb r3, [r2]; bx lr`),
++      current: code(`${LOAD}
++        mov ip, r3, lsr #${METER_ZONES_SHIFT}; and ip, ip, #3; cmp ip, #3; moveq ip, #0
++        tst r3, #${METER_SQUARE}; addne ip, ip, #3
++        cmp ip, r1; moveq r0, #1; movne r0, #0; bx lr`),
++    },
++    from: {
++      count: count(8), draw: drawText(T.ev, 8),
++      set: code(`cmp r1, #7; bxhi lr
++        ${LOAD}
++        eor r1, r1, #3; strb r1, [r2, #1]; bx lr`),
++      current: code(`${LOAD}
++        ldrb r3, [r2, #1]; and r3, r3, #7; eor r3, r3, #3
++        cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`),
++    },
++    shown: { count: count(2), draw: drawText(T.all, 2), set: setBit(METER_BARE), current: isBit(METER_BARE) },
++    burn: { count: count(2), draw: drawOnOff, set: setBit(METER_BURN), current: isBit(METER_BURN) },
++  };
++  const template = listTemplate(patch);
++  const record = (title: number, h: { count: number; draw: number; set: number; current: number }): Uint8Array => {
++    const r = template.slice();
++    const v = new DataView(r.buffer);
++    v.setUint16(4, title, true);
++    v.setUint32(0x0c, h.count, true);
++    v.setUint32(0x14, h.draw, true);
++    v.setUint32(0x24, h.set, true);
++    v.setUint32(0x2c, h.current, true);
++    for (const off of [0x10, 0x18, 0x28, 0x30]) v.setUint32(off, 0, true);
++    return r;
++  };
++  const order = ['on', 'layout', 'from', 'shown', 'burn'] as const;
++  const titles = { on: T.onOff, layout: T.layout, from: T.from, shown: T.shown, burn: T.burn };
++  const lists = addListRecords(patch, order.map((k) => ({ id: I[k], record: record(titles[k], handlers[k]) })), 'zone metering');
++
++  // The submenu: five lines; the first and the last show their value (the icon of On or Off).
++  expectWord(patch, SUB_SET_ICON, 0xe1a0c00d);
++  const lineOnOff = code(
++    `${LOAD}
++     mov r0, r1
++     tst r3, #${METER_ON}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
++     b #${SUB_SET_ICON}`);
++  const lineBurn = code(
++    `${LOAD}
++     mov r0, r1
++     tst r3, #${METER_BURN}; movweq r1, #${ICON_OFF}; movwne r1, #${ICON_ON}
++     b #${SUB_SET_ICON}`);
++  const sub = submenuTemplate(patch);
++  const v = new DataView(sub.buffer);
++  if (v.getUint32(0x28, true) !== 0x21c) fail('the submenu template\'s value icon place');
++  v.setUint16(2, T.name, true);
++  sub[6] = order.length;
++  order.forEach((k, n) => {
++    v.setUint16(8 + 2 * n, titles[k], true);
++    v.setUint32(0x14 + 4 * n, I[k], true);
++    v.setUint32(0x28 + 4 * n, 0x21c, true);
++    v.setUint32(0x3c + 8 * n, k === 'on' ? lineOnOff : k === 'burn' ? lineBurn : 0, true);
++    v.setUint32(0x40 + 8 * n, 0, true);
++  });
++  v.setUint16(8 + 2 * order.length, 0, true);
++  const submenu = addSubmenuRecord(patch, METER_MENU_ID, sub, 'zone metering');
++  // The controllers: the submenu's for the line, the list's for the five lines of the submenu.
++  hookControllerFactory(patch,
++    `movw ip, #${lo(METER_MENU_ID)}; movt ip, #${hi(METER_MENU_ID)}
++     cmp r1, ip; bne lists
++     movw r1, #${lo(SUBMENU_CONTROLLER_ID)}; movt r1, #${hi(SUBMENU_CONTROLLER_ID)}; b prior
++     lists: sub ip, r1, ip; sub ip, ip, #1; cmp ip, #${order.length - 1}; bhi prior
++     movw r1, #${lo(LIST_CONTROLLER_ID)}; movt r1, #${hi(LIST_CONTROLLER_ID)}`, 'zone metering: the submenu and list controllers');
++  return { submenu, lists, handlers, lineOnOff };
++}
+diff --git a/core/src/fw/gr4v120/aspect/meterview.ts b/core/src/fw/gr4v120/aspect/meterview.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/meterview.ts
+@@ -0,0 +1,264 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * The zone metering display, first version on the camera (GR IV 1.20 / 1.21, TEST BUILDS ONLY: `meterView` of
++ * tools/testfw/build.ts). What it does and how is in the module, `tools/gr4v120/meter/meterview.c`; what it rests on
++ * (the half-press, the block data, the zero point, the lens' fall-off) in `tools/gr4v120/meterlog/README.md`.
++ *
++ * Changed words, each a branch to a stub that calls the module and then does what the camera did:
++ *  - the call after the live view AE in its task (0x5368B3D0, the one the meter log and flash TTL take: not in one
++ *    build): the camera's call, then the module with the live view exposure object ([r4 + 0x34]).
++ *  - SwitchModel::Notify's entry (0x53272A80): the module with the switch and the event.
++ *  - the two ends of the UI's layer render (0x535910AC + 0xD8 after a root is drawn whole, + 0xF8 after its changed
++ *    children are, both `b` to the common end; the live-view shade takes the same two: not in one build): the module
++ *    with the root (r4).
++ *  - JpegEncodeMacroProcess::Execute's entry (0x53727E10, the date imprint's place: when its branch is already
++ *    there, this stub runs first and goes on to it): the module with the configuration (entry 4), which draws the
++ *    zones into the pictures about to be compressed.
++ * (Test firmware 178 also took the message task's hand-over of a release message to the capture, to keep a full
++ * press from taking a picture; the owner dropped that. What was found about it: tools/gr4v120/meter/README.md.)
++ * And nothing changed for the fourth entry: the module posts message 0x17D to the UI application with an object of
++ * its own (0x5325E2D8: application, message, argument, object; the camera's message task posts its own that way at
++ * 0x53183BC8), and the UI's dispatcher (0x5325E4DC) calls the object's first virtual function in the UI's task for
++ * that message without telling the current controller. The object is a word here that points at a one-entry table
++ * with a stub that enters the module.
++ *
++ * With other additions (it is installed after them): each of the three places may already be another addition's.
++ *  - the frame call is flash TTL's (`flttl.ts`: its stub does the camera's call and comes back): this stub calls that
++ *    stub in place of the camera's function;
++ *  - SwitchModel::Notify's entry is sensor shift's (`shift.ts`: its stub may use the event up): this stub goes on to
++ *    that stub, so the display sees every event first and changes none;
++ *  - the render's two ends are the live-view shade's (`shade.ts`: its stubs go over the bands once more and go on to
++ *    the render's end): those stubs' last branch is turned to this stub, so the bands are whole before the zones are
++ *    drawn. A band's pixels have the band's alpha or more, never 0 and none of the module's own, so no zone is drawn
++ *    on a band (and the shade, which puts pixels of less alpha "under" the band, never meets one of the module's).
++ *
++ * The state pointer has a RAM word of its own, METERVIEW_SLOT: the words before the heap are all taken (the 44 bytes
++ * the zero fill is extended over, `lookstash.ts`; the sbrk arena, `battery.ts`; subject recognition's 512 bytes;
++ * handheld night's word at 0x55839280), so `installMeterViewRam`, the very last of the additions, makes the heap
++ * start at 0x55839300 (as handheld night does, whether that is built or not) and the start-up zero fill reach it.
++ */
++import { FirmwareError } from '../../types';
++import { assembleWords, branchTarget, branchWord } from './arm';
++import { Patch, expectWord, u32le } from './build';
++import { METERVIEW_CODE, METERVIEW_CODE_LENGTH, METERVIEW_ENTRY } from './meterview-code';
++import { movWord } from './arm';
++import { adr, byRelease } from '../target';
++import { JPEG_EXECUTE } from './datestamp';
++
++export const METERVIEW_MAGIC = 0x564d5247; // "GRMV" (bytes)
++/** The state pointer: the word after handheld night's (0x55839280), before the heap once that starts at 0x55839300. */
++export const METERVIEW_SLOT = adr(0x55839280) + 4;
++const HEAP_START = adr(0x53ad3684); // movw r3 / movt r3: the heap's first block
++const ZERO_FILL_END = adr(0x53000460); // literal: the end of the start-up zero fill
++const HEAP_AFTER = adr(0x55839300);
++/** ARGB on the 32-bit layer over the live view: the outline, the bright and the dark tint, the light and the dark text.
++ * and the grey tint of a value under 1 EV. Their alphas mark the module's own pixels: none is one the UI palette has (checked at the build). */
++export const METERVIEW_COLOURS = [0xb3ffffff, 0x72ffffff, 0x8d000000, 0xfdffffff, 0xfd000000, 0x7e606060] as const;
++/**
++ * The settings: bytes 0x78A and 0x78B of the user settings (CURRENT() + 4 + ..), padding the factory-defaults
++ * initialiser (UserDataInitValue, emulated on its 30 records) never writes and no other addition uses: 0 on every
++ * camera, saved, loaded and copied to U1..U3 with the settings. Their bits: `tools/gr4v120/meter/meterview.c`.
++ */
++export const METER_BYTE = adr(0x550832a8) + 4 + 0x78a;
++/** (Bit 5, 32, was test firmware 178's "a full press takes no picture": dropped, not read; a camera that ran 178 may have it set.) */
++export const METER_ON = 1, METER_ZONES_SHIFT = 1, METER_BARE = 8, METER_BURN = 16, METER_SQUARE = 64;
++export const METER_THRESHOLD_BYTE = METER_BYTE + 1;
++
++function places() {
++  const render = adr(0x535910ac);
++  return {
++    frameCall: adr(0x5368b3d0),
++    frameAe: adr(0x536918c0),
++    notify: adr(0x53272a80),
++    render,
++    renderEnd: render + 0x60,
++    renderDone: [render + 0xd8, render + 0xf8] as const,
++    alloc: adr(0x539084bc),
++    aeHolder: adr(0x536ac0b8),
++    /** The camera's message task: its two calls for the system object and the UI application of it. */
++    messageTask: adr(0x53183c14) - 0x84, // 0x53183b90 in 1.20: 0x84 before its fast-path call (in the address table)
++    system: adr(0x532406a4),
++    appOf: adr(0x53240818),
++    post: adr(0x5325e2d8),
++    /** The application's current controller, as the UI loop asks for it. */
++    current: adr(0x5325e4b8),
++    dispatch: adr(0x5325e4dc),
++    invalidate: adr(0x535acccc),
++    gridVtable: adr(0x53ecee00),
++    fileService: adr(0x537cf950),
++    timerHolder: adr(0x53919d68),
++    tick: adr(0x5391ca64),
++    /** The rectangle fill (its 32-bit branch leads to the UI palette's getter, as the live-view shade finds it). */
++    fillRect: adr(0x5323e1c0),
++    /** The data cache: the object, "bring these rows in" (before they are changed), "write them out" (after). */
++    cache: adr(0x53918010),
++    cacheIn: adr(0x539180a0),
++    cacheOut: adr(0x5391808c),
++  };
++}
++
++export function meterViewModule(): Uint8Array {
++  const module = Uint8Array.from(atob(METERVIEW_CODE), (c) => c.charCodeAt(0));
++  if (module.length !== METERVIEW_CODE_LENGTH) throw new FirmwareError('internal', 'meter view: embedded module length');
++  return module;
++}
++
++export interface MeterViewModule { ctx: number; code: number; entry: number; object: number; jpegStub: number }
++export interface MeterViewLayout extends MeterViewModule { frameStub: number; keyStub: number; renderStub: number; callbackStub: number }
++
++/**
++ * The module with its context, and its place at the JPEG step: right after the date imprint is installed and before
++ * the other additions that take the step's first word (halation, the HDR gain map: `slots.ts`, `hdrgain.ts`), each of
++ * which runs before what was there. So a picture is worked on in this order: halation's glow, the zones, the date
++ * (on top of them), and the film grain (its place is the step's second word) over all of it. Drawn before halation,
++ * the white of the zones would get a glow of its own.
++ */
++export function installMeterViewModule(p: Patch): MeterViewModule {
++  const a = places();
++  const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
++  // The JPEG step (as the date imprint checks it), its first word the camera's or the date imprint's branch.
++  expectWord(p, JPEG_EXECUTE + 4, 0xe92ddff0); // push {r4-r12, lr, pc}
++  expectWord(p, JPEG_EXECUTE + 0x18, 0xe5914008); // ldr r4, [r1, #8]  (the configuration)
++  const jpegFirst = p.word(JPEG_EXECUTE);
++  if (jpegFirst !== 0xe1a0c00d && jpegFirst >>> 24 !== 0xea) fail('JPEG encode step');
++  expectWord(p, a.cache, byRelease({ '1.20': 0xe30206c4, '1.21': 0xe30206cc }));
++  expectWord(p, a.cacheOut, 0xe1a00001);
++  expectWord(p, a.cacheIn, 0xe1a0c00d);
++
++  const module = meterViewModule();
++  const tableAt = p.append(new Uint8Array(8), 16); // [object: -> table] [table: the callback stub]
++  const ctx = p.append(u32le([METERVIEW_MAGIC, METERVIEW_SLOT, a.alloc, a.aeHolder, a.system, a.appOf, a.post, a.invalidate, a.gridVtable, tableAt, a.fileService, a.timerHolder, a.tick, a.current, ...METERVIEW_COLOURS, METER_BYTE, a.cache, a.cacheIn, a.cacheOut]), 16);
++  const code = p.append(module, 16);
++  const entry = code + METERVIEW_ENTRY;
++  const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
++  // The JPEG step's entry: the module (which 4, the configuration), then the camera's first instruction, or the
++  // date imprint's stub when that is there.
++  const jpegStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,ip,lr}
++     ldr r2,[r1,#8]
++     ${load}
++     mov r1,#4
++     bl #${entry}
++     pop {r0,r1,r2,r3,ip,lr}
++     ${jpegFirst === 0xe1a0c00d ? `mov ip, sp\n b #${JPEG_EXECUTE + 4}` : `b #${branchTarget(JPEG_EXECUTE, jpegFirst)}`}`, at), 16);
++  p.setWord(JPEG_EXECUTE, branchWord(JPEG_EXECUTE, jpegStub), 'meter view (test build): the JPEG encode step');
++  return { ctx, code, entry, object: tableAt, jpegStub };
++}
++
++
++/** The rest: the hooks of the live view, the keys and the screen (after the other additions that take the same places). */
++export function installMeterView(p: Patch, m: MeterViewModule): MeterViewLayout {
++  const a = places();
++  const { ctx, entry, object: tableAt } = m;
++  const load = `movw r0,#${ctx & 65535};movt r0,#${ctx >>> 16}`;
++  const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
++  // The frame hook's place, as the meter log checks it.
++  expectWord(p, a.frameCall - 4, 0xe5940034); // ldr r0, [r4, #0x34]
++  const call = p.word(a.frameCall);
++  if (call >>> 24 !== 0xeb) fail('live view AE call');
++  // The camera's function, or flash TTL's stub: push {r4, lr}; bl the camera's function; ..; pop {r4, pc}.
++  const frameNext = branchTarget(a.frameCall, call);
++  if (frameNext !== a.frameAe && (p.word(frameNext) !== 0xe92d4010 || p.word(frameNext + 4) !== branchWord(frameNext + 4, a.frameAe, 14, true))) fail("live view AE call (another addition's)");
++  expectWord(p, a.frameCall + 4, 0xe5940040); // ldr r0, [r4, #0x40]
++  // SwitchModel::Notify's first word, or sensor shift's branch to its stub (push {r0-r3, ip, lr} first, and that word before it goes on).
++  const notifyFirst = p.word(a.notify);
++  const notifyNext = notifyFirst >>> 24 === 0xea ? branchTarget(a.notify, notifyFirst) : 0;
++  if (notifyNext ? p.word(notifyNext) !== 0xe92d500f : notifyFirst !== 0xe5903760) fail('SwitchModel::Notify');
++  expectWord(p, a.notify + 4, 0xe1a0c00d); // mov ip, sp
++  // The layer render: the surface of the root, and its two ends.
++  expectWord(p, a.render + 0xc4, 0xe59410ec); // ldr r1, [r4, #0xec]
++  expectWord(p, a.render + 0xec, 0xe59410ec);
++  // Each end: the camera's branch to the common end, or the live-view shade's stub, whose last word is that branch.
++  const renderLast = a.renderDone.map((at) => {
++    const w = p.word(at);
++    if (w === branchWord(at, a.renderEnd)) return at;
++    if (w >>> 24 !== 0xea) fail('layer render');
++    const stub = branchTarget(at, w);
++    if (p.word(stub) !== 0xe92d500f) fail("layer render (another addition's)");
++    for (let k = 1; k < 12; k++) if (p.word(stub + 4 * k) === branchWord(stub + 4 * k, a.renderEnd)) return stub + 4 * k;
++    return fail("layer render (another addition's)");
++  });
++  expectWord(p, a.renderEnd, 0xe51b2020); // ldr r2, [fp, #-0x20]
++  // The message task gets the application as the module will, and posts 0x17D with an object.
++  for (const [k, to] of [[0x10, a.system], [0x14, a.appOf]] as const) {
++    const w = p.word(a.messageTask + k);
++    if (w >>> 24 !== 0xeb || branchTarget(a.messageTask + k, w) !== to) fail('message task');
++  }
++  expectWord(p, a.messageTask + 0x30, 0xe300117d); // movw r1, #0x17d
++  const posted = p.word(a.messageTask + 0x38);
++  if (posted >>> 24 !== 0xeb || branchTarget(a.messageTask + 0x38, posted) !== a.post) fail('message post');
++  // The dispatcher: message 0x17D is not given to the controller; the object's first virtual function gets (object, message, argument).
++  [0xe1d120b0, 0xe1a0c00d, 0xe92dd818, 0xe300317d, 0xe1520003].forEach((w, k) => expectWord(p, a.dispatch + 4 * k, w));
++  [0xe5940008, 0xe3500000].forEach((w, k) => expectWord(p, a.dispatch + 0x2c + 4 * k, w));
++  [0xe5903000, 0xe1d410b0, 0xe5933000, 0xe5942004, 0xe12fff33].forEach((w, k) => expectWord(p, a.dispatch + 0x38 + 4 * k, w));
++  expectWord(p, a.invalidate, 0xe5d030a0); // ldrb r3, [r0, #0xa0]
++  expectWord(p, a.current, 0xe1a0c00d); // mov ip, sp
++  expectWord(p, a.current + 0xc, 0xe24cb004); // sub fp, ip, #4
++  // No UI palette colour has one of the module's alphas (the module takes pixels with those alphas for its own).
++  const target = (at: number): number => { const w = p.word(at); if (w >>> 24 !== 0xeb && w >>> 24 !== 0xea) fail('rectangle fill'); return branchTarget(at, w); };
++  const fill32 = target(a.fillRect + 0x80);
++  const palette = target(fill32 + 0xdc);
++  if (p.word(palette + 8) !== 0xe7930100 || p.word(palette + 12) !== 0xe12fff1e) fail('UI palette'); // ldr r0, [r3, r0, lsl #2]; bx lr
++  const lo = p.word(palette), hi = p.word(palette + 4);
++  if ((lo & 0xfff0f000) >>> 0 !== 0xe3003000 || (hi & 0xfff0f000) >>> 0 !== 0xe3403000) fail('UI palette');
++  const imm = (w: number): number => ((w >>> 4) & 0xf000) | (w & 0xfff);
++  const paletteAt = (imm(lo) | (imm(hi) << 16)) >>> 0;
++  const alphas = new Set(METERVIEW_COLOURS.map((c) => c >>> 24));
++  // The palette is 48 colours (text follows it in the image).
++  for (let k = 0; k < 48; k++) if (alphas.has(p.word(paletteAt + 4 * k) >>> 24)) fail(`UI palette colour ${k} (its alpha is one of the meter view's)`);
++
++  const frameStub = p.append((at) => assembleWords(
++    `push {r4,lr}
++     bl #${frameNext}
++     ${load}
++     mov r1,#0
++     ldr r2,[r4,#0x34]
++     bl #${entry}
++     pop {r4,pc}`, at), 16);
++  // SwitchModel::Notify's entry: the module (which 1, the switch, the event), the registers put back, the instruction
++  // the branch replaced, and on.
++  const keyStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,r12,lr}
++     mov r3,r2
++     mov r2,r1
++     ${load}
++     mov r1,#1
++     bl #${entry}
++     pop {r0,r1,r2,r3,r12,lr}
++     ${notifyNext ? `b #${notifyNext}` : `ldr r3,[r0,#0x760]\n b #${a.notify + 4}`}`, at), 16);
++  // After a root is drawn: the module (which 2, the root), then the render's end with every register as it was.
++  const renderStub = p.append((at) => assembleWords(
++    `push {r0,r1,r2,r3,r12,lr}
++     mov r2,r4
++     ${load}
++     mov r1,#2
++     bl #${entry}
++     pop {r0,r1,r2,r3,r12,lr}
++     b #${a.renderEnd}`, at), 16);
++  // The posted message's object, called as its first virtual function: the module (which 3).
++  const callbackStub = p.append((at) => assembleWords(
++    `push {r4,lr}
++     ${load}
++     mov r1,#3
++     bl #${entry}
++     mov r0,#1
++     pop {r4,pc}`, at), 16);
++  p.setWord(tableAt, tableAt + 4, 'meter view (test build): the posted message\'s object');
++  p.setWord(tableAt + 4, callbackStub, 'meter view (test build): the posted message\'s object, its function');
++  p.setWord(a.frameCall, branchWord(a.frameCall, frameStub, 14, true), 'meter view (test build): the frame after the live view AE');
++  p.setWord(a.notify, branchWord(a.notify, keyStub), 'meter view (test build): the release');
++  for (const at of renderLast) p.setWord(at, branchWord(at, renderStub), 'meter view (test build): after the UI has drawn a root');
++  return { ...m, frameStub, keyStub, renderStub, callbackStub };
++}
++
++/** The state pointer's word before the heap (the very last of the additions: after subject recognition and handheld night, which move the heap's start themselves). */
++export function installMeterViewRam(p: Patch): void {
++  const fail = (what: string): never => { throw new FirmwareError('unexpected-layout', `meter view: unexpected ${what}`); };
++  const starts = [0x55839080, 0x55839280, 0x55839300].map(adr);
++  const w = p.word(HEAP_START), t = p.word(HEAP_START + 4);
++  if (!starts.some((x) => w === movWord(3, x & 0xffff) && t === movWord(3, x >>> 16, true))) fail('start of the heap');
++  if (![0x55839014, 0x55839040, 0x55839080, 0x55839280, 0x55839300].map(adr).includes(p.word(ZERO_FILL_END))) fail('end of the start-up zero fill');
++  if (HEAP_AFTER >>> 16 !== starts[0] >>> 16 || METERVIEW_SLOT + 4 > HEAP_AFTER || METERVIEW_SLOT < starts[1] + 4) fail('state word layout');
++  if (w !== movWord(3, HEAP_AFTER & 0xffff)) p.setWord(HEAP_START, movWord(3, HEAP_AFTER & 0xffff), 'meter view: the heap starts later (0x55839300), the state word before it');
++  if (p.word(ZERO_FILL_END) !== HEAP_AFTER) p.setWord(ZERO_FILL_END, HEAP_AFTER, 'meter view: the start-up zero fill also clears the state word before the heap');
 +}
 diff --git a/core/src/fw/gr4v120/aspect/monounlock.ts b/core/src/fw/gr4v120/aspect/monounlock.ts
 --- a/core/src/fw/gr4v120/aspect/monounlock.ts
@@ -9191,7 +10140,7 @@ new file mode 100644
 +  if ((heldLength & 0xffffff00) >>> 0 !== 0xe2846000) fail('unexpected-layout', 'the held Movie button\'s function list length is not as expected');
 +  const held = [...patch.read(heldAt, heldLength & 0xff)];
 +  const official = patch.read(HELD_LIST, HELD_LIST_OFFICIAL.length);
-+  if (!HELD_LIST_OFFICIAL.every((v, i) => official[i] === v && held[i] === v) || held.length > HELD_LIST_OFFICIAL.length + 1 || held.includes(FN_SHIFT)) fail('unexpected-layout', 'the held Movie button\'s function list is not as expected');
++  if (!HELD_LIST_OFFICIAL.every((v, i) => official[i] === v && held[i] === v) || held.length > HELD_LIST_OFFICIAL.length + 2 || held.includes(FN_SHIFT)) fail('unexpected-layout', 'the held Movie button\'s function list is not as expected');
 +  held.push(FN_SHIFT);
 +  const heldList = patch.append(Uint8Array.from(held), 16);
 +  patch.setWord(HELD_LIST_LOW, movWord(4, lo(heldList)), 'sensor shift: held Movie button function list, low half');
@@ -10041,7 +10990,7 @@ diff --git a/core/src/fw/gr4v120/aspect/softfocus.ts b/core/src/fw/gr4v120/aspec
   */
 -export function installAdjSoftFocus(patch: Patch, iconbin: Uint8Array): Uint8Array {
 +export function installAdjSoftFocus(patch: Patch, iconbin: Uint8Array, maxFunction = ADJ_FUNCTIONS - 1): Uint8Array {
-+  if (!(Number.isInteger(maxFunction) && maxFunction >= ADJ_FUNCTIONS - 1 && maxFunction <= ADJ_FUNCTIONS + 2)) fail('internal', 'soft focus: the last ADJ function');
++  if (!(Number.isInteger(maxFunction) && maxFunction >= ADJ_FUNCTIONS - 1 && maxFunction <= ADJ_FUNCTIONS + 3)) fail('internal', 'soft focus: the last ADJ function');
    // --- Checks of the official code this relies on.
    for (const [off, value] of OFFICIAL_RECORD) expectWord(patch, ADJ_TABLE + ADJ_SOFT_FOCUS * ADJ_RECORD + off, value);
    if (ADJ_SOFT_FOCUS >= ADJ_FUNCTIONS) fail('internal', 'soft focus must reuse a record of the table');

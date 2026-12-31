@@ -194,6 +194,12 @@ for (const { version, path, SITE, NOTIFY, RENDER, KNOWN, FAST, FIXED } of releas
     expect(word(a, NOTIFY)).toBe(0xe5903760);
   }, 240000);
 
+  it('not together with an interface theme: one or the other', async () => {
+    const e = await Engine.open(raw);
+    await expect(e.buildFirmware([], [], [], { theme: 'modern', meterView: true } as BuildOptions)).rejects.toThrow(/interface theme/);
+    expect((await e.buildFirmware([], [], [], { theme: 'original', meterView: true } as BuildOptions)).file.length).toBeGreaterThan(1e6);
+  }, 120000);
+
   it('not together with the meter log (the same call and no chain between test tools)', async () => {
     const e = await Engine.open(raw);
     await expect(e.buildFirmware([], [], [], { meterLog: true, meterView: true } as BuildOptions)).rejects.toThrow(/meter view/);

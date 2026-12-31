@@ -160,3 +160,18 @@ render keeps the two branches). Not on a camera yet. Still refused: the meter lo
 tools). Known and left: the Modern theme's palette is installed after the display's check of the UI palette's
 alphas, and what the theme draws itself over the live view has not been looked at with the zones on.
 
+## Not with an interface theme (2026-12-31)
+
+Looked at with the two themes of 0.9.11 (Modern, iOS Style; a local merge, both releases, alone and with every
+addition): everything builds and `test_view.py` / `test_menu.py` pass. A theme's own copies of the layer render
+carry the two branches, iOS Style's touch module enters SwitchModel::Notify first and comes on to this stub, the
+RAM words do not meet. What does not fit is the picture: the zones are drawn only where the theme draws nothing,
+so Modern's bottom bar cuts the last row's values, and iOS Style's left column (white readings) and right
+controls sit on the outer zones. Also: the themes' images are anti-aliased, and about 1 % of their pixels have
+one of the module's five alphas, which the module takes for its own (not visible at 6x; a mask would end it);
+and the themes redraw the whole root each time, the zones with it (about 3 million instructions a redraw).
+
+The owner's decision: the display is not made for the themes. A build with both is refused (engine.ts, build.ts);
+the app is to undo one when the other is chosen, as it does for a theme and more than five ADJ slots
+(`setTheme` / `setAdjSlots` in ui/src/store/features.ts).
+

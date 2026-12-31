@@ -1412,6 +1412,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (test.meterView) {
     if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
     if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics');
+    // Not with an interface theme (uiskin/): the theme's own controls sit where the zones are drawn; the owner's decision, 2026-12-31.
+    if (features.modernTheme || features.iosStyle) fail('bad-edit', 'the zone metering display cannot be combined with an interface theme');
     installMeterView(patch, meter!);
   }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
