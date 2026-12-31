@@ -1363,7 +1363,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   const movieRes = features.movie3k ? installMovie3k(patch, { uhd: !!features.movie4k, phaseAf: !!features.videoAf })
     : features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
   // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
-  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
+  if (adjSlots > 0) installAdjSlots(patch, adjSlots, { themed: !!features.modernTheme || !!features.iosStyle, ...(adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {}) });
   if (ep) installExposurePreviewLive(patch, ep);
   else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
   // Last: wraps every other settings save/load and user-mode recall hook.

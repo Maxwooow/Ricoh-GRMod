@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { Engine, fw } from '../src';
+import type { BuildOptions } from '../src/app/engine';
 import { ADJSLOTS_CODE, ADJSLOTS_SOURCE_SHA256 } from '../src/fw/aspect/adjslots-code';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +110,17 @@ describe.skipIf(!file120 || !existsSync(file120))('ADJ lever slots: GR IV 1.20',
       expect([s.adjSlots, s.adjSoftFocus, s.dateStamp, s.directFlash]).toEqual([n, true, true, true]);
     }
   }, 240_000);
+  it('a slot without a function takes no room, except where the Modern theme lays the strip out itself', async () => {
+    const eng = await Engine.open(new Uint8Array(readFileSync(file120!)));
+    // closedUpLayout: ldrh r0, [sl, #0xea]; cmp r0, #0; movne sb, r6; subne r6, r6, #52
+    const closing = async (options: BuildOptions): Promise<number> => {
+      const d = new fw.Firmware((await eng.buildFirmware([], [], [], options)).file).decoded, r = fw.sectionsOf(d).find((x) => x.name === 'RTOS')!;
+      const b = Buffer.from(d.buffer, d.byteOffset + r.offset, r.size), code = Buffer.alloc(16);
+      [0xe1da0eba, 0xe3500000, 0x11a09006, 0x12466034].forEach((w, i) => code.writeUInt32LE(w, 4 * i));
+      return b.indexOf(code) < 0 ? 0 : 1;
+    };
+    expect([await closing({ adjSlots: 6 }), await closing({ adjSlots: 8 }), await closing({ adjSoftFocus: true }), await closing({ theme: 'modern', adjSlots: 8 })]).toEqual([1, 1, 0, 0]);
+  }, 600_000);
   it('the compiled 1.20 module is the one of its committed source', async () => {
     const m = await import('../src/fw/gr4v120/aspect/adjslots-code');
     const src = readFileSync(new URL('../../tools/gr4v120/adjslots/adjslots.c', import.meta.url));

@@ -35,16 +35,17 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
   *    6..N are kept in a record of their own (appended, never opened) and SubMenuController reads
   *    them there for ADJ Mode Setting (record 10): the line's text, value icon x and value draw in
   *    its list builder (0x531E3E70), the line's controller id on OK (0x531E3AF4). Its list (made once
-@@ -56,14 +57,18 @@
+@@ -56,14 +57,19 @@
   *    (the builder's own limit); with seven or eight lines the list scrolls with the cursor, as long
   *    lists do. Customize Settings is as the camera's.
   * In the fixed layout (movies) the extra slots are empty and their frames hidden: the five fixed
-- * functions are as before.
+- * functions are as before. In the free layout a slot that shows no function takes no room (`closedUpLayout`).
 + * functions are as before, and where the camera has them: each time the strip is drawn, the frames
 + * and icons of the five slots are put at the official places (425 + 60 k) in the fixed layout and
 + * at the N-slot places otherwise (View::SetX 0x535ABF2C, the function the selection frame is moved
 + * with), and the selection frame's x is the official one in the fixed layout. (Before test 097 the
 + * five stood at their N-slot places with the room of slots 6..N empty to their right.)
++ * In the free layout a slot that shows no function takes no room (`closedUpLayout`).
   */
  import { FirmwareError } from '../../types';
 -import { assembleWords, branchTarget, branchWord } from './arm';
@@ -57,7 +58,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  
  export const ADJ_SLOTS_MIN = 5;
  export const ADJ_SLOTS_MAX = 8;
-@@ -74,7 +79,7 @@
+@@ -74,7 +80,7 @@
  export const ADJ_MENU_ID = 0x020001c0;
  export const ADJ_LIST_ID = 0x020001c1;
  /** Texts: the lines of slots 6..8 are ADJ_TEXT_ID + 1.. (ADJ_TEXT_ID itself is not used). */
@@ -66,17 +67,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  /** The controller's new members and size. */
  export const ADJ_FRAMES = 0x294;
  export const ADJ_ICONS = 0x2b4;
-@@ -134,6 +139,9 @@
- /** SlotFunction's return: sub sp, fp, #0x18; ldm sp, {r4, r5, r6, fp, sp, pc}. */
- const SLOT_FUNCTION_RETURN = adr(0x531beba0);
- const DRAW = adr(0x531c0f74);
-+const IS_FIXED = adr(0x531be238); // (this) -> 1 in the fixed layout (movies)
-+const VIEW_SET_X = adr(0x535abf2c); // (view, x)
-+const SELECTION_SET_X = adr(0x531c0930); // bl View::SetX(selection frame, x0 + pitch * slot), slot in r2, this in r4
- const TOUCHABLE = adr(0x531bebf4);
- const TAPS = adr(0x531bd078);
- const TAP_SELECT = adr(0x531c0e84);
-@@ -146,19 +154,19 @@
+@@ -149,19 +155,19 @@
  
  /** Official words of every place changed, checked first. */
  const OFFICIAL: readonly (readonly [number, number])[] = [
@@ -100,7 +91,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
    [adr(0x531be238), MOV_IP_SP], [adr(0x531beab8), MOV_IP_SP], [adr(0x535ab874), MOV_IP_SP], [adr(0x539084bc), MOV_IP_SP],
  ];
  
-@@ -254,8 +262,8 @@
+@@ -257,8 +263,8 @@
    return text.slice(0, ascii) + String(digit) + text.slice(ascii + 1);
  }
  
@@ -111,7 +102,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  
  /** Texts of row l (every row of the catalog, as the program indexes languages). */
  function installTexts(patch: Patch, entries: readonly { id: number; make: (row: number) => string }[]): void {
-@@ -277,7 +285,7 @@
+@@ -280,7 +286,7 @@
  
  // --- Settings: ADJ Mode Setting's submenu record and lists, SubMenuController's list.
  const ADJ_SUBMENU = 10;
@@ -120,7 +111,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  const SELECT_TABLE = adr(0x53dcd470);
  const SELECT_RECORD = 0x4c;
  const ADJ1_COUNT = adr(0x531d0b7c);
-@@ -311,9 +319,31 @@
+@@ -314,9 +320,31 @@
    [adr(0x531e3b34), 0xe5925014],
  ];
  
@@ -154,7 +145,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  
  function installMenu(patch: Patch, n: number): void {
    // --- Checks.
-@@ -340,7 +370,7 @@
+@@ -343,7 +371,7 @@
      const k = 5 + j;
      const set = patch.append((at) => assembleWords(
        `ldr r3, [r0, #0x1a8]; ldr ip, [r0, #0x1ac]; sub ip, ip, r3; cmp r1, ip; bxhs lr
@@ -163,12 +154,14 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
         movw r2, #${lo(ADJ_EXTRA_BYTE + j)}; movt r2, #${hi(ADJ_EXTRA_BYTE + j)}
         ldrb r3, [r2]; bic r3, r3, #0x1f; orr r3, r3, r1; strb r3, [r2]; bx lr`, at), 16);
      const current = patch.append((at) => assembleWords(
-@@ -441,7 +471,12 @@
+@@ -498,7 +526,14 @@
   * Install N ADJ slots (6..8; 5 only for the emulator checks, the official layout through the new
   * code). Returns nothing; the ICONBIN data does not change.
   */
 -export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean } = {}): void {
-+export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean; functionTable?: number; lastFunction?: number } = {}): void {
++export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean; functionTable?: number; lastFunction?: number; themed?: boolean } = {}): void {
++  // A slot that shows no function takes no room. The Modern theme lays its strip out itself, in the same way (uiskin/wheel.ts).
++  const closeUp = n > 5 && !options.themed;
 +  // Test 080: the function table copied with function 0x15 (exposure preview, `exposure.ts`).
 +  const functionTable = options.functionTable ?? 0;
 +  // Constant Light (`lamp.ts`) and Sensor Shift (`shift.ts`) add one more each: `lastFunction`.
@@ -177,7 +170,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
    if (!(Number.isInteger(n) && n >= ADJ_SLOTS_MIN && n <= ADJ_SLOTS_MAX)) fail('internal', 'ADJ slots: 5 to 8');
    for (const [at, word] of OFFICIAL) expectWord(patch, at, word);
    const officialTable = patch.readMapped(VIEW_TABLE, OFFICIAL_VIEWS * VIEW_ENTRY);
-@@ -456,7 +491,9 @@
+@@ -513,7 +548,9 @@
    }
  
    // --- The module and the view table.
@@ -188,16 +181,21 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
    const E = ADJSLOTS_ENTRY;
    const table = patch.append(adjViewTable(officialTable, n), 16);
    const stub = (body: string): number => patch.append((at) => assembleWords(body, at), 16);
-@@ -485,7 +522,36 @@
+@@ -542,15 +579,36 @@
      const wrap = stub(`push {r4, lr}; mov r4, r0; bl #${tramp}; mov r0, r4; ${call}; pop {r4, pc}`);
      patch.setWord(fn, branchWord(fn, wrap), what);
    };
--  after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}`, 'ADJ slots: the strip, slots 6..N');
+-  // A slot that shows no function takes no room (more than five slots). In the fixed layout (movies) all are at the N-slot places.
 +  // The five slots' places: the official ones in the fixed layout (movies), the N-slot ones otherwise.
-+  expectWord(patch, VIEW_SET_X, MOV_IP_SP);
-+  expectWord(patch, SELECTION_SET_X - 0x14, 0xe5d421fc); // ldrb r2, [r4, #0x1fc]
-+  expectWord(patch, SELECTION_SET_X, branchWord(SELECTION_SET_X, VIEW_SET_X, 14, true));
-+  const layout = stub(
+   expectWord(patch, VIEW_SET_X, MOV_IP_SP);
+-  expectWord(patch, IS_FIXED, MOV_IP_SP);
+   expectWord(patch, SELECTION_SET_X - 0x14, 0xe5d421fc); // ldrb r2, [r4, #0x1fc]
+   expectWord(patch, SELECTION_SET_X, branchWord(SELECTION_SET_X, VIEW_SET_X, 14, true));
+-  const closeUp = n > 5;
+-  const places = closeUp ? `; mov r0, r4; bl #${stub(closedUpLayout(n, adjFrameX(n, 0), ADJ_PITCH))}` : '';
+-  if (closeUp) patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, stub(closedUpSelection(adjFrameX(n, 0), ADJ_PITCH)), 14, true), 'ADJ slots: the selection frame');
+-  after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}${places}`, 'ADJ slots: the strip, slots 6..N, and the places');
++  const layout = stub(closeUp ? closedUpLayout(n, 425, 60) :
 +    `push {r4, r5, r6, r7, r8, lr}
 +     mov r4, r0
 +     bl #${IS_FIXED}
@@ -212,7 +210,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
 +     add r5, r5, #1
 +     cmp r5, #5; blo next
 +     pop {r4, r5, r6, r7, r8, pc}`);
-+  const selection = stub(
++  const selection = stub(closeUp ? closedUpSelection(425, 60) :
 +    `push {r0, r1, r2, lr}
 +     mov r0, r4; bl #${IS_FIXED}
 +     cmp r0, #1
@@ -221,7 +219,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
 +     mov r1, #60; mul r1, r1, r2
 +     movw r3, #425; add r1, r1, r3
 +     b #${VIEW_SET_X}`);
-+  patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, selection, 14, true), 'ADJ slots: the selection frame in the fixed layout');
++  patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, selection, 14, true), 'ADJ slots: the selection frame');
 +  after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}; mov r0, r4; bl #${layout}`, 'ADJ slots: the strip, slots 6..N; the places of slots 1..5');
    after(TOUCHABLE, `mov r1, #${n}; bl #${module + E.touchable_more}`, 'ADJ slots: icons that can be touched, slots 6..N');
    const taps = Array.from({ length: n - 5 }, (_, j) => stub(`ldrb r3, [r0, #0x1fc]; cmp r3, #${5 + j}; bxeq lr; mov r1, #${5 + j}; b #${TAP_SELECT}`));
@@ -1207,7 +1205,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    : features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
    // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
 -  if (adjSlots > 0) installAdjSlots(patch, adjSlots);
-+  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
++  if (adjSlots > 0) installAdjSlots(patch, adjSlots, { themed: !!features.modernTheme || !!features.iosStyle, ...(adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {}) });
 +  if (ep) installExposurePreviewLive(patch, ep);
 +  else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
    // Last: wraps every other settings save/load and user-mode recall hook.
@@ -17135,7 +17133,7 @@ diff --git a/tools/gr4v120/hdrgain/menu_check.py b/tools/gr4v120/hdrgain/menu_ch
 diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
 --- a/tools/gr4v120/adjslots/check.py
 +++ b/tools/gr4v120/adjslots/check.py
-@@ -57,6 +57,19 @@
+@@ -59,6 +59,19 @@
  TABLE = 0x53dc9dfc
  REC = 0x5c
  FUNCTIONS = 0x15
@@ -17155,7 +17153,18 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
  FIXED_FUNCTIONS = [0x0f, 0x01, 0x07, 0x12, 0x11]
  OFFICIAL_SIZE, NEW_SIZE = 0x294, 0x3a0
  FRAMES, ICONS, STATE = 0x294, 0x2b4, 0x2d8
-@@ -179,7 +192,7 @@
+@@ -81,8 +94,8 @@
+ 
+ 
+ def FIXED_X(n, k):
+-    """The five slots of the fixed layout (movies): on 1.11 at the N-slot places."""
+-    return frame_x(n, k)
++    """The five slots of the fixed layout (movies): where the camera has them."""
++    return 425 + 60 * k
+ 
+ 
+ def pitch(n):
+@@ -186,7 +199,7 @@
              uc.reg_write(UC_ARM_REG_R0, 0)
              uc.reg_write(UC_ARM_REG_PC, lr)
              return
@@ -17164,7 +17173,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              r0, r1, r2 = (uc.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2))
              ret = 0
              if addr == 0x535ad1b4:
-@@ -256,11 +269,11 @@
+@@ -268,11 +281,11 @@
                  f = FIXED_FUNCTIONS[k] if k < 5 else 0
              elif k < 5:
                  f = slots[k]
@@ -17178,7 +17187,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              self.fn.append(f)
  
      def disabled(self, f):
-@@ -318,8 +331,12 @@
+@@ -342,8 +355,12 @@
      this = cam.construct()
      check(not cam.e.calls, f'n{n}: constructor: {cam.e.calls[:3]}')
      count = 39 + 2 * (n - 5)
@@ -17193,7 +17202,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
          s = semantic(n, i)
          if s[0] == 'frame':
              check(e[:5] == (11, frame_x(n, s[1]), 5, 50, 50) and e[5] & 0xffff == 0, f'n{n}: frame {s[1]}: {e}')
-@@ -386,11 +403,12 @@
+@@ -410,11 +427,12 @@
      for _ in range(14):
          s = [rnd.choice([0, 0, 1, 2, 3, 6, 9, 10, 13, 16, 20, 21, 25]) for _ in range(5)]
          x = [rnd.choice([0, 0, 1, 4, 7, 14, 18, 20, 22]) for _ in range(3)]
@@ -17209,34 +17218,28 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
      return out
  
  
-@@ -411,6 +429,12 @@
+@@ -435,7 +453,7 @@
          # strip
          cam.run(0x531c0f74)
          r['strip'] = strip_of(cam)
-+        # where the strip's drawing leaves the frames and icons of slots 1..5 (test 097)
-+        places = {}
-+        for v in cam.log:
-+            if v[0] == 'x' and isinstance(v[1], tuple) and v[1][0] in ('frame', 'icon'):
-+                places[v[1]] = v[2]
-+        r['places'] = places
-         # can ADJ be used
-         fn = cam.img.u32(VTABLE_9)
-         r['open'] = cam.run(fn) & 0xff
-@@ -484,8 +508,11 @@
-             src = (k + 1) % n
-             want = src if m.disabled(m.fn[k]) else k   # (an empty slot's icon cannot be touched)
-             check(got == want, f'{what}: tap {k} (from {src}): {got} want {want}')
--        x0 = frame_x(n, 0)
--        check(all((x - x0) % pitch(n) == 0 and 0 <= (x - x0) // pitch(n) < n for x in r['x']), f'{what}: selection x {r["x"]}')
-+        # the fixed layout (movies): the five slots and the selection where the camera has them
-+        x0, step, slots_shown = (425, 60, 5) if fixed else (frame_x(n, 0), pitch(n), n)
-+        check(all((x - x0) % step == 0 and 0 <= (x - x0) // step < slots_shown for x in r['x']), f'{what}: selection x {r["x"]}')
-+        want = {(kind, k): x0 + step * k + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k in range(5)}
-+        check(r['places'] == want, f'{what}: places of slots 1..5 {r["places"]} want {want}')
+-        # where the strip's drawing leaves the frames and icons
++        # where the strip's drawing leaves the frames and icons (test 097; every slot in the free layout)
+         places = {}
+         for v in cam.log:
+             if v[0] == 'x' and isinstance(v[1], tuple) and v[1][0] in ('frame', 'icon'):
+@@ -526,9 +544,8 @@
+         # the places: closed up in the free layout, the camera's five in the fixed one; the selection on its slot
+         # (the taps of slots 6..N are called in the fixed layout too, where their icons cannot be touched: its row, continued)
+         at = m.places()
+-        if n > 5:
+-            want = {(kind, k): x + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k, x in enumerate(at)}
+-            check(r['places'] == want, f'{what}: places {r["places"]} want {want}')
++        want = {(kind, k): x + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k, x in enumerate(at)}
++        check(r['places'] == want, f'{what}: places {r["places"]} want {want}')
+         check(len(r['selected']) > 0 and all(x == (at[k] if k < len(at) else FIXED_X(n, k)) for x, k in r['selected']), f'{what}: selection (x, slot) {r["selected"]} places {at}')
  
  
- def compare_official(d):
-@@ -499,6 +526,11 @@
+@@ -543,6 +560,11 @@
          b, m = run_scenario(d / 'n5.rtos', 5, False, sc)
          for pos, (ra, rb) in enumerate(zip(a, b)):
              for key in ra:
@@ -17248,7 +17251,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
                  check(ra[key] == rb[key], f'n5 vs official, {sc[0]} fixed {sc[2]} pos {pos}: {key} {ra[key]} / {rb[key]}')
          check_model(5, sc, b, m)
          count += 1
-@@ -519,11 +551,11 @@
+@@ -563,11 +585,11 @@
  # Menu
  
  ADJ_MENU_ID = 0x020001c0
@@ -17262,7 +17265,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
  SUB_CTOR, SUB_SET_CURRENT, SUB_SHOW = 0x531e4414, 0x531e361c, 0x531e4168
  SUB_DOWN, SUB_UP, SUB_OK = 0x531e3a8c, 0x531e3a44, 0x531e3af4
  SUB_DRAW_CALL = 0x531e3f90   # blx r2: a line's value draw (skipped and recorded)
-@@ -673,10 +705,10 @@
+@@ -717,10 +739,10 @@
      check(rec[0] == off_adj[0] and rec[1] == off_adj[1], f'{name}: lines record head')
      # Lists: count / row draw are ADJ Mode Setting 1's; set and is current per value.
      seltab = new.movw_movt(0x531d825c, 0x531d826c)
@@ -17275,7 +17278,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
          check(v('<H', r, 4)[0] == T0 + 1 + j, f'{name}: list {j} title')
          check(v('<I', r, 0x0c)[0] == v('<I', o, 0x0c)[0] and v('<I', r, 0x14)[0] == v('<I', o, 0x14)[0], f'{name}: list {j} count / draw')
          setf, cur = v('<I', r, 0x24)[0], v('<I', r, 0x2c)[0]
-@@ -690,12 +722,12 @@
+@@ -734,12 +756,12 @@
                  e.mu.mem_write(EXT + j, bytes([raw]))
                  ic = e.call(cur, (this, i))
                  fval = raw & 0x1f
@@ -17290,7 +17293,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
                      check(after == (raw & 0xe0) | vec[i], f'{name}: list {j} byte {raw:#x} set {i}: {after:#x}')
                  else:
                      check(after == raw, f'{name}: list {j} byte {raw:#x} set {i} (none): {after:#x}')
-@@ -708,7 +740,7 @@
+@@ -752,7 +774,7 @@
              e.call(draw, (0x70000000, 0x70700000))
              icons = [c for c in e.calls if c[0] == 'sub-icon']
              fval = raw & 0x1f
@@ -17299,7 +17302,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              check(icons == [('sub-icon', 0x70700000, ICON_BASE + fval, icons[0][3] if icons else 0)], f'{name}: line {j} icon for {raw:#x}: {icons}')
  
      # SubMenuController itself, every widget function real: every other submenu as in the reference
-@@ -808,7 +840,7 @@
+@@ -852,7 +874,7 @@
                  want.append(0)
                  continue
              f = b[j] & 0x1f
@@ -17308,7 +17311,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              v = (b[j] & 0xe0) | (f if ok else 0)
              if j == 0:
                  if (v >> 5) > n - 5:
-@@ -828,8 +860,16 @@
+@@ -872,8 +894,16 @@
  
  def check_calls(d, name):
      img = dm.Image(d / name)
@@ -17327,7 +17330,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
      # find the module in the image
      at = img.R.find(code)
      check(at > 0, f'{name}: module not found')
-@@ -856,7 +896,7 @@
+@@ -900,7 +930,7 @@
      # each is a function the firmware itself calls (a bl to it exists in the official image)
      off = dm.Image(d / 'official.rtos')
      called = set()
@@ -17336,7 +17339,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
          x = struct.unpack_from('<I', off.R, o)[0]
          if (x >> 24) in (0xeb, 0xea):
              called.add(0x53000000 + o + 8 + (((x & 0xffffff) ^ 0x800000) - 0x800000) * 4)
-@@ -879,6 +919,9 @@
+@@ -923,6 +953,9 @@
          images = (('n6.rtos', 6, False), ('n7.rtos', 7, False), ('n8.rtos', 8, False), ('n8sf.rtos', 8, True), ('n8all.rtos', 8, True))
      for name, n, sf in images:
          print(f'{name}:')
