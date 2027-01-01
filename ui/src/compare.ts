@@ -28,6 +28,7 @@ export function featureRows(s: FirmwareSummary, family?: string): { label: strin
     { label: t('navShadow'), on: !!s.shadowLearn },
     { label: t('navGrain'), on: !!s.filmGrain },
     { label: t('navFlashTtl'), on: !!s.flashTtl },
+    { label: t('keepGf2On'), on: !!s.keepGf2On },
     { label: t('navSubjectAf'), on: !!s.subjectAf },
     { label: t('navLockProtect'), on: !!s.lockProtect },
     { label: t('navAfDistance'), on: !!s.afDistance },

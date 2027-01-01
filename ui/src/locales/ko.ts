@@ -200,6 +200,7 @@ export const ko: Dict = {
   navHlg: 'HLG 사진(실험적)', hlgSub: 'HLG 화상 컨트롤 스타일을 추가해 카메라에서 바로 BT.2100 HLG HDR JPEG를 기록합니다(추가 슬롯 1개 사용)', hlgLine: 'HLG 사진  ·  HLG 스타일 추가로 네이티브 BT.2100 HLG JPEG 기록(추가 슬롯 1개 사용)', hlgNeedSlot: '추가 슬롯 {n}개가 모두 사용 중입니다. HLG 사진을 켜려면 슬롯 1개를 비워 주세요',
   navFlash: '플래시 기능 강화', flashSub: '다이렉트 플래시: 플래시를 일정한 출력으로 발광시키고, 카메라는 초점 거리와 입력한 가이드 번호로 노출을 정합니다.',
   flashPlusSub: '다이렉트 플래시(일정한 출력으로 발광, 초점 거리와 가이드 번호로 노출 결정) + 플래시 TTL(GF-2의 [강제발광 TTL]·[저속싱크로 TTL]에서 예비 발광 실측, 얼굴 우선).', flashLine: '다이렉트 플래시  ·  플래시 모드의 다섯 번째 항목(일정한 출력, 초점 거리로 노출)',
+  keepGf2On: 'GF-2 전원 유지', keepGf2OnSub: '카메라의 전원을 꺼도 GF-2 플래시의 전원이 켜져 있습니다.',
   navMono: '흑백 프리셋', monoSub: 'GR IV Monochrome의 화상 컨트롤 스타일을 사용할 수 있게 합니다', monoLine: '흑백 프리셋  ·  GR IV Monochrome의 화상 컨트롤 스타일 사용',
   extraTitle: '추가 슬롯', chkChanges: '변경 {n}건', chkCount: '{n}개', chkPictures: '{n}장', chkHidden: '{n}개 숨김', chkRatios: '추가한 화상비율', extraSub: 'Cinema 뒤에 화상 컨트롤 슬롯 추가(최대 {n}개)', extraAdd: '슬롯 추가', extraCountLabel: '{n}개 추가', extraNone: '추가 안 함',
   prevSlot: '이전 슬롯', nextSlot: '다음 슬롯',

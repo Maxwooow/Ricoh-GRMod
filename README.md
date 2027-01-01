@@ -48,7 +48,7 @@ Use only firmware intended for your camera model and a base version listed above
 - **Soft focus and halation:** create softer images and red or white highlight effects; on GR IV 1.20 / 1.21 halation can be set for every look, the camera's own included (with at least one added slot).
 - **Date imprint:** add a shooting date, date and time, and optionally the Image Control name to JPEGs.
 - **Monochrome looks:** use supported GR IV Monochrome looks on colour GR IV models.
-- **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes (named "Flash On TTL" and "Slow-speed Sync TTL" in the camera).
+- **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes (named "Flash On TTL" and "Slow-speed Sync TTL" in the camera). The separate **Keep GF-2 powered on** switch skips the flash shutdown request on the GR IV series. It is off by default and independent of both exposure modes. This build-time option is experimental. Check the flash after switching the camera off and turn it off manually before removing it.
 - **HDR gain maps:** create JPEGs with brighter highlights on compatible HDR displays.
 - **HLG photo (experimental):** an added Image Control look named HLG writes BT.2100 HLG JPEGs (Rec.2020 and the HLG curve, with its ICC profile) for HDR displays, on the GR IV (firmware 1.11, 1.20 and 1.21); it takes one added slot, and the picture looks flat on the camera's screen. Contributed by cqkking, with ZephrFish's port.
 - **More ADJ options:** 6 to 8 items on the ADJ lever instead of 5, on supported GR IV firmware; with more than 5, an item without a function takes no room. Goes with the Modern UI, not with iOS 27 Camera Style.
@@ -94,6 +94,7 @@ Use only firmware intended for your camera model and a base version listed above
 | Monochrome looks on colour models | ✓ |  |  |  |
 | Direct Flash | ✓ | ✓ |  |  |
 | Pre-flash (TTL) metering for a GF-2 | 1.20, 1.21 | ✓ |  |  |
+| Keep GF-2 powered on | ✓ | ✓ |  |  |
 | HDR gain maps | ✓ | ✓ |  |  |
 | HLG photo (experimental) | ✓ |  |  |  |
 | More ADJ options | ✓ | ✓ |  |  |
@@ -214,6 +215,7 @@ GR Mod is free software licensed under [GNU GPL version 2 only](LICENSE) (`GPL-2
 - The aspect-ratio compiler is based on [DoYitNow/gr-custom-tool](https://github.com/DoYitNow/gr-custom-tool).
 - The Monochrome unlock follows the method of [lemonadesaltbagel/GR4-MonoUnlock](https://github.com/lemonadesaltbagel/GR4-MonoUnlock); no code from that project is included.
 - The power-off image method builds on public research from [radium-wang/ricoh-gr4-firmware-analysis-and-feature-expansion](https://github.com/radium-wang/ricoh-gr4-firmware-analysis-and-feature-expansion).
+- [ahonn's GRKit flash work](https://github.com/ahonn/GRKit/commit/9f389e85b8af00adea71fd0c014be74298f0ad98) identified the GF-2 shutdown call. GR Mod checks and patches it independently. No GRKit code is included.
 
 The sample image `ui/src/assets/preview.jpg` and Ricoh firmware are not covered by the project's software licence.
 

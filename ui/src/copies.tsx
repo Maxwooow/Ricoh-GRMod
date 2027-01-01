@@ -64,6 +64,7 @@ function FirmwareLine({ info, builds, lang, name }: { info: CopyInfo | undefined
           {s.shadowLearn && <span className="chip tiny" title={t('shadowLine')}><b>{t('navShadow')}</b></span>}
           {s.filmGrain && <span className="chip tiny" title={t('grainLine')}><b>{t('navGrain')}</b></span>}
           {s.flashTtl && <span className="chip tiny" title={t('flashTtlLine')}><b>{t('navFlashTtl')}</b></span>}
+          {s.keepGf2On && <span className="chip tiny" title={t('keepGf2OnSub')}><b>{t('keepGf2On')}</b></span>}
           {s.subjectAf && <span className="chip tiny" title={t('subjectAfLine')}><b>{t('navSubjectAf')}</b></span>}
           {s.lockProtect && <span className="chip tiny" title={t('lockProtectLine')}><b>{t('navLockProtect')}</b></span>}
           {s.afDistance && <span className="chip tiny" title={t('afDistanceLine')}><b>{t('navAfDistance')}</b></span>}

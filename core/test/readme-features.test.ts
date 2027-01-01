@@ -46,6 +46,7 @@ const ROWS: [string, Has][] = [
   ['Monochrome looks on colour models', colourOnly('monoUnlock')],
   ['Direct Flash', f('directFlash')],
   ['Pre-flash (TTL) metering for a GF-2', f('flashTtl')],
+  ['Keep GF-2 powered on', f('keepGf2On')],
   ['HDR gain maps', f('hdrGainMap')],
   ['HLG photo (experimental)', colourOnly('hlgPhoto')],
   ['More ADJ options', (i) => (i.features.maxAdjSlots ?? 5) > 5],

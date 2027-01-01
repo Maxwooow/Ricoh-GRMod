@@ -99,6 +99,10 @@ const FEATURE3_CUSTOM_GRID = 8;
 const FEATURE4_MORE = 128;
 /** Fifth feature byte: bit 6, BT.2100 HLG Photo slot (`hlg.ts`). */
 const FEATURE5_HLG_PHOTO = 64;
+/** Fifth feature byte: bit 7, a sixth feature byte follows (same layout as 1.20 / 1.21). */
+const FEATURE5_MORE = 128;
+/** Sixth feature byte: bit 3, keep the GF-2 powered on at camera shutdown. */
+const FEATURE6_KEEP_GF2_ON = 8;
 
 /**
  * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
@@ -132,7 +136,8 @@ function encodeRecord(specs: readonly RatioSpec[], revision: BuildRevision, feat
   if (tone !== 'dark' && !features.ratioShade) fail('internal', 'a shade tone needs the live-view shade');
   if (features.ratioShade && specs.length === 0) fail('internal', 'the live-view shade needs an added ratio');
   const f3 = (features.ratioShade ? FEATURE3_RATIO_SHADE : 0) | (tone === 'light' ? FEATURE3_SHADE_LIGHT : 0) | (features.batteryPercent ? FEATURE3_BATTERY : 0) | (features.customGrid ? FEATURE3_CUSTOM_GRID : 0);
-  const f5 = features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0;
+  const f6 = features.keepGf2On ? FEATURE6_KEEP_GF2_ON : 0;
+  const f5 = (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
   const f4 = f5 ? FEATURE4_MORE : 0;
   if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.shadowLearn || f3 || f4) {
     if (revision < 3) fail('internal', 'the HDR gain map, ADJ slots, the learned shadow correction and the third feature byte need revision 3');
@@ -145,6 +150,7 @@ function encodeRecord(specs: readonly RatioSpec[], revision: BuildRevision, feat
     if (features.customGrid) bytes.push(gridByte(features.customGrid.g3), gridByte(features.customGrid.g4));
     if (f4) bytes.push(f4);
     if (f5) bytes.push(f5);
+    if (f6) bytes.push(f6);
   }
   while (bytes.length % 4) bytes.push(0);
   return Uint8Array.from(bytes);
@@ -272,13 +278,17 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
           if (f4 !== FEATURE4_MORE) return null;
           if (p >= rec.length) return null;
           const f5 = rec[p++];
-          if (f5 !== FEATURE5_HLG_PHOTO) return null;
-          features.hlgPhoto = true;
+          if (f5 === 0 || (f5 & ~(FEATURE5_HLG_PHOTO | FEATURE5_MORE)) !== 0) return null;
+          if (f5 & FEATURE5_HLG_PHOTO) features.hlgPhoto = true;
+          if (f5 & FEATURE5_MORE) {
+            if (p >= rec.length || rec[p++] !== FEATURE6_KEEP_GF2_ON) return null;
+            features.keepGf2On = true;
+          }
         } else if (f3 === 0) return null;
       }
     }
     if (extraSlots + (features.hlgPhoto ? 1 : 0) > MAX_EXTRA_SLOTS) return null;
-    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.shadowLearn && !features.hlgPhoto) return null;
+    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.keepGf2On && !features.hdrGainMap && !features.adjSlots && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.shadowLearn && !features.hlgPhoto) return null;
   }
   for (; p < rec.length; p++) if (rec[p] !== 0) return null;
   return { specs: out, features, extraSlots, shutdownPictures };

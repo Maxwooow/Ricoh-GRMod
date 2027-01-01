@@ -1,7 +1,7 @@
 {
  "gr4-1.11": {
   "version": "1.11",
-  "info": "498dd85f571a7db6deae25b489a064875bec01d7e6ce1ce75e5de41b4f9ef87e",
+  "info": "f52720ef10af0608a1bdcc2737f7cd9aab5d8d488fcda1ad84e58888c57db0fa",
   "ratios": "6e8de8e2edd17955e2a1dfdf7645ecc51b2ae5f3ed7e84c820bbbbadee407668",
   "ratios / inspect": "35389f97b141f15c28bd27d0b228136222b544d1bbff0a87cd77dab798b0f208",
   "ratios, no guard": "e5bbb0ffd5850dfff04a65e0599e4e747c7e533320043ddec50a073a5e351bc6",
@@ -60,7 +60,7 @@
  },
  "gr4-1.20": {
   "version": "1.20",
-  "info": "fbfde0a202e86ceb942ba6ee902e4b023c457f91337fbf9002792ec3775b2c7b",
+  "info": "430e3be2dad6fdbc352b964daef3dfd1dc144e3834d384506dafa380206625e8",
   "ratios": "0fa42ac943f23dba78dde02aff2bbd5d559f84663daa6dc7bd774a3e89ab1a6c",
   "ratios / inspect": "8841640a4e7d9d6e496b87416e82e387822f10c6af9a11c981baad6dfc619000",
   "ratios, no guard": "ddf4d9acf7f3ef258055f33f9ac984979bf6ed102d52a749209dd8829f5fba63",
@@ -150,7 +150,7 @@
  },
  "gr4-1.21": {
   "version": "1.21",
-  "info": "0f998332fe24049cf68a99a308fd4b3a1d77e3446f02397a4a42f0b4276c7c4e",
+  "info": "605344fef0548c9e38126b064eee4964a5be86878f61d62be202c376cb1a848b",
   "ratios": "f0acb0a531b5f2c02613f7bfe149d941ef61e8963965be63eaef44a5105d9788",
   "ratios / inspect": "7687063cb661e13fc9094e5c75bff79dd54e01bad7952a04dc23fd85d44727e3",
   "ratios, no guard": "124557659cc82458dd7da34311c596cdbb85797f33a2595521d395c4d5b8168b",
