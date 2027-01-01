@@ -21,12 +21,18 @@ export function featureRows(s: FirmwareSummary, family?: string): { label: strin
     { label: t('navBrightAuto'), on: !!s.brightAuto, detail: bright || undefined },
     { label: t('navFlash'), on: !!s.directFlash },
     { label: t('navHdr'), on: !!s.hdrGainMap },
+    { label: t('navHlg'), on: !!s.hlgPhoto },
     { label: t('navPreview'), on: !!s.exposurePreview },
     { label: t('navBattery'), on: !!s.batteryPercent },
     { label: t('navGrid'), on: !!s.customGrid || !!s.framing },
     { label: t('navShadow'), on: !!s.shadowLearn },
     { label: t('navGrain'), on: !!s.filmGrain },
     { label: t('navFlashTtl'), on: !!s.flashTtl },
+    { label: t('navSubjectAf'), on: !!s.subjectAf },
+    { label: t('navLockProtect'), on: !!s.lockProtect },
+    { label: t('navAfDistance'), on: !!s.afDistance },
+    { label: t('navNight'), on: !!s.handheldNight },
+    { label: t('navTheme'), on: !!s.theme, detail: s.theme ? t(s.theme === 'ios' ? 'themeIos' : 'themeModern') : undefined },
     // Video Recording Enhancements: the three together; a firmware of an earlier version may hold some of them, which are then named
     { label: t('navVideoPlus'), on: videoParts.length > 0, detail: videoParts.length > 0 && videoParts.length < 3 ? videoParts.join(' + ') : undefined },
     { label: t('navMovie3k'), on: !!s.movie3k },
@@ -36,6 +42,12 @@ export function featureRows(s: FirmwareSummary, family?: string): { label: strin
     { label: t('navShift'), on: !!s.sensorShift },
     { label: t('navMeter'), on: !!s.meterView },
     { label: t('navUnits'), on: !!s.distanceFeet, detail: s.distanceFeet ? t('unitsFeet') : undefined },
+    { label: t('navWbLook'), on: !!s.wbPerLook },
+    { label: t('haloLabel'), on: !!s.halationAll },
+    // GR III / IIIx only
+    ...(family === 'gr3x' || s.dimLightAf || s.customsBeforeFilms || s.lookMenu ? [
+      { label: t('navDimAf'), on: !!s.dimLightAf }, { label: t('navCustomsFirst'), on: !!s.customsBeforeFilms }, { label: t('navLookMenu'), on: !!s.lookMenu },
+    ] : []),
     { label: t('navAdjSlots'), on: !!s.adjSlots, detail: s.adjSlots ? String(s.adjSlots) : undefined },
     { label: t('ratioLive'), on: !!s.ratioShade, detail: s.ratioShade ? toneLabel(s.ratioShadeTone ?? 'dark') : undefined },
   ];
