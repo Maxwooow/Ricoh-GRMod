@@ -1,7 +1,7 @@
 diff --git a/tools/gr4v121/adjslots/check.py b/tools/gr4v121/adjslots/check.py
 --- a/tools/gr4v121/adjslots/check.py
 +++ b/tools/gr4v121/adjslots/check.py
-@@ -930,7 +930,7 @@
+@@ -939,7 +939,7 @@
      # each is a function the firmware itself calls (a bl to it exists in the official image)
      off = dm.Image(d / 'official.rtos')
      called = set()

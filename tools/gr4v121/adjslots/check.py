@@ -70,7 +70,8 @@ def use_table(path):
     img = dm.Image(path)
     TABLE = img.movw_movt(TABLE_MOVW, TABLE_MOVT)
     FUNCTIONS = (img.u32(TABLE_END) - TABLE) // REC
-    assert FUNCTIONS in (0x15, 0x16) and img.u32(TABLE_END) == TABLE + FUNCTIONS * REC, 'ADJ function table'
+    # (one more each: exposure preview, Constant Light, Sensor Shift, the zone metering display)
+    assert 0x15 <= FUNCTIONS <= 0x19 and img.u32(TABLE_END) == TABLE + FUNCTIONS * REC, 'ADJ function table'
     return TABLE, FUNCTIONS
 FIXED_FUNCTIONS = [0x0f, 0x01, 0x07, 0x12, 0x11]
 OFFICIAL_SIZE, NEW_SIZE = 0x294, 0x3a0
@@ -847,11 +848,19 @@ def check_guard(d, name, n, softfocus):
     save = 0x533f3f9c
     w = new.u32(save)
     stub = save + 8 + (((w & 0xffffff) ^ 0x800000) - 0x800000) * 4
-    bls = []
-    for k in range(12):
-        x = new.u32(stub + 4 * k)
-        if (x >> 24) == 0xeb:
-            bls.append(stub + 4 * k + 8 + (((x & 0xffffff) ^ 0x800000) - 0x800000) * 4)
+    target = lambda at, x: at + 8 + (((x & 0xffffff) ^ 0x800000) - 0x800000) * 4
+    # (an addition installed after the guard, Handheld Night, is entered first and goes on to the guard's stub)
+    for _ in range(3):
+        bls = []
+        for k in range(16):
+            x = new.u32(stub + 4 * k)
+            if (x >> 24) == 0xeb:
+                bls.append(target(stub + 4 * k, x))
+            if (x >> 24) == 0xea:
+                break
+        if len(bls) >= 2:
+            break
+        stub = target(stub + 4 * k, x)
     fix = bls[1]
     import random
     rnd = random.Random(8)
@@ -900,7 +909,7 @@ def check_calls(d, name):
         # test 080: the module with the copied table (adjslots.ts, moduleWithTable)
         member = TABLE + 0x3c
         mw = lambda r, v, t: (0xe3400000 if t else 0xe3000000) | ((v & 0xf000) << 4) | (r << 12) | (v & 0xfff)
-        struct.pack_into('<I', code, 68, 0xe3540015)
+        struct.pack_into('<I', code, 68, 0xe3540000 | (FUNCTIONS - 1))
         for at in (172, 416):
             struct.pack_into('<2I', code, at, mw(1, member & 0xffff, False), mw(1, member >> 16, True))
     code = bytes(code)
