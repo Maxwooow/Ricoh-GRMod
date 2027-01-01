@@ -10,7 +10,8 @@
    node tools/version.mjs all 0.9.1         # 安卓的 versionCode 自动加 1
    ```
 
-   不要手工改 `package.json`、`build.gradle` 或 Xcode 工程，脚本会一起改好。
+   不要手工改 `package.json`、`build.gradle` 或 Xcode 工程，脚本会一起改好。exe 文件属性里的版本号（`shell/rsrc_windows_amd64.syso`）
+   也由它用 go-winres 重新生成，所以需要装有 Go；`npm run check` 会核对。
 2. **检查。** `npm run check && npm run typecheck && npm test`，再跑 `shell` 的测试。改动涉及 `core/` 时，要放好
    官方固件文件再跑一遍（见 [development.md](development.md)），并在相机上实测。
 3. **合并到 `main`**，等 GitHub 上的 Tests 通过。
@@ -52,7 +53,9 @@
    node tools/version.mjs all 0.9.1         # Android's versionCode goes up by one
    ```
 
-   Do not edit `package.json`, `build.gradle` or the Xcode project by hand: the script changes them together.
+   Do not edit `package.json`, `build.gradle` or the Xcode project by hand: the script changes them together. It also
+   makes the version in the exe's file properties anew (`shell/rsrc_windows_amd64.syso`, with go-winres), so it needs Go;
+   `npm run check` compares it.
 2. **Check.** `npm run check && npm run typecheck && npm test`, and the shell's tests. When `core/` changed, run
    them again with the official firmware files in place (see [development.md](development.md)) and test on a camera.
 3. **Merge into `main`** and wait for the Tests workflow.
