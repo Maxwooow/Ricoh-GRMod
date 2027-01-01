@@ -103,6 +103,16 @@ describe('the camera theme in project.json', () => {
     expect(store.getState()).toMatchObject({ theme: 'original', adjSlots: 6 });
   });
 
+  it('the zone metering display goes with more ADJ lever slots; iOS 27 Camera Style undoes both', async () => {
+    await start();
+    await adopt();
+    store.setMeterView(true);
+    store.setAdjSlots(8);
+    expect(store.getState()).toMatchObject({ meterView: true, adjSlots: 8, theme: 'original' });
+    store.setTheme('ios');
+    expect(store.getState()).toMatchObject({ meterView: false, adjSlots: 5, theme: 'ios' });
+  });
+
   it('reads the camera theme of an older file from `theme`', async () => {
     put(PROJECT, { v: 1, model: 'HDF', theme: 'modern' });
     await start();
