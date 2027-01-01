@@ -42,6 +42,7 @@ class Harness:
   assert hashlib.sha256(e.rt[self.inst['module']-0x53000000:self.inst['module']-0x53000000+self.inst['moduleBytes']]).hexdigest()==self.m['assets']['moduleSha256']==self.mb['code_sha256']
   assert hashlib.sha256(e.rt[self.inst['model']-0x53000000:self.inst['model']-0x53000000+self.inst['modelBytes']]).hexdigest()==self.m['assets']['modelSha256']
   mu.mem_map(0x59600000,0x01000000);e.heap=0x59600000;mu.mem_map(0xa0000000,0x00600000)
+  import dsp_mock;self.dsp_mock=dsp_mock.DspServiceMock(mu)
   self.install_hooks();self.setup()
  def ret(self,mu,v=0):mu.reg_write(UC_ARM_REG_R0,v&0xffffffff);mu.reg_write(UC_ARM_REG_PC,mu.reg_read(UC_ARM_REG_LR))
  def hook(self,at,fn):self.mu.hook_add(UC_HOOK_CODE,fn,begin=at,end=at)

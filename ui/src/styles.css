@@ -1115,3 +1115,15 @@ html.mobile-app .tour-hole { border-radius: 14px; }
 .app.mobile .halo-cap-sub { line-height: 1.45; }
 .app.mobile .halo-cap-row { margin-left: 0; }
 .halo-warn { color: var(--amber); }
+
+/* DSP Modern AF companion 3-file generator inside capsule */
+.dsp-tool { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.dsp-tool-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dsp-tool-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dsp-tool-prog { display: flex; flex-direction: column; gap: 4px; }
+.dsp-tool-bar { height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.dsp-tool-bar i { display: block; height: 100%; background: var(--blue); transition: width 0.2s; }
+.dsp-tool-msg { margin: 0; line-height: 1.4; word-break: break-all; }
+.dsp-tool-msg.dsp-ok { color: var(--green, #16a34a); }
+.dsp-tool-msg.dsp-err { color: var(--red, #dc2626); }
+.dsp-tool-hint { margin: 0; line-height: 1.4; }

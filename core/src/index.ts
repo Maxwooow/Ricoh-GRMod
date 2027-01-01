@@ -34,3 +34,6 @@ import { FIRMWARE_VERSION as FIRMWARE_VERSION_121 } from './fw/gr4v121';
 export { FIRMWARE_VERSION_121 };
 export { GFX_RATIOS, GR3X_BASE_SIZES, GR3X_MAX_CUSTOM_RATIOS, GR3X_RATIO_NAME_MAX, GR3X_T4_CUSTOM, planGr3xMenu, planGr3xRatio, validateGr3xRatioName } from './fw/gr3x/geometry';
 export { GR3X_FILM_IDS, GR3X_FILM_NAMES } from './fw/gr3x/look-resources';
+
+export { buildK3DspFiles, buildAndVerifyK3DspFiles, DSP_EXPECTED_SHA256, K3_FW_EXPECTED_BYTES, K3_FW_EXPECTED_SHA256 } from './fw/k3-dsp';
+export type { DspWeightPreset, DspCardFiles } from './fw/k3-dsp';

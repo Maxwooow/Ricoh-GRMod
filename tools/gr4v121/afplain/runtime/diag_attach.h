@@ -20,4 +20,8 @@ enum aft19_attach_result {
 uint32_t aft19_diag_append96_tag(uintptr_t maker,uint32_t byte_capacity,const uint8_t wire[AFT19_DIAG_BYTES],uint32_t tag);
 uint32_t aft19_diag_append96(uintptr_t maker,uint32_t byte_capacity,
                             const uint8_t wire[AFT19_DIAG_BYTES]);
+#define AFT19_DSP_DUMP_TAG 0xc7a4u
+#define AFT19_DSP_DUMP_VA  0x52c10000u
+#define AFT19_DSP_DUMP_BYTES (32u + 56u * 38u * 2u + 28u * 19u * 3u)
+uint32_t aft19_diag_append_blob_tag(uintptr_t maker,uint32_t byte_capacity,const uint8_t *wire,uint32_t wire_len,uint32_t tag);
 #endif

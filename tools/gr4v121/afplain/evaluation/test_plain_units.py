@@ -18,6 +18,7 @@ from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import *
 spec=importlib.util.spec_from_file_location('rd',here.parent/'metadata/read_plain.py');rd=importlib.util.module_from_spec(spec);spec.loader.exec_module(rd)
 e=fwemu.Emu();mu=e.mu;mu.mem_map(0x59600000,0x01000000);e.heap=0x59600000
+import dsp_mock;DSP_MOCK=dsp_mock.DspServiceMock(mu)
 mp=next(x for x in mb['maps']if x['origin']==0x54450000);DISPATCH=inst['module']+mp['symbols']['af_s1_dispatch']-mp['origin'];CTX=inst['context'];TRAMP=inst['nativeGetterTrampoline']
 U,F,SOUND,CAF,ST=0x550832a8,0x550873e4,0x55087450,0x550a56a4,0x55839080
 LP,C,B,M,POOL,I,REGS,OWNER,IFD,ENTRY,DATA,VEC,WAVE1,WAVE2,OUT,BADC,BADB,ENTRY2,DATA2=[0x60400000+i*0x10000 for i in range(19)];Y=0x62000000
@@ -144,14 +145,14 @@ w(ENTRY+4,'H',0xc7a3);v=e.call(SETTER,0x1234,ENTRY,0,count=2_000_000);assert v==
 w(ENTRY+4,'H',0x0005);e.call(SETTER,0x1234,ENTRY,0,count=2_000_000);assert stock[0]==1,'every other tag still goes to the stock setter'
 w(ENTRY+4,'H',0xc7a3)
 rows.append(dict(case='record setter: tag 0xc7a3 skips the stock data setter; other tags reach it unchanged',ok=True))
-# 9. the network has no answer (blank frame): the box is the middle of the frame, never empty
+# 9. the network has no answer (blank frame): no fake centre box; leave focus to stock Auto-area AF
 mu.mem_write(Y,b'\x80'*(AW*AH+AW*AH//2));w(ENTRY+4,'H',0xc7a3)
 for _ in range(20):collect()
-ok0=static()['model_ok'];st=press();assert st['s1_last_gate']==0 and st['model_last']==4 and st['box_tick']and st['gated']==255 and st['model_ok']==ok0,st
-assert st['box']==[5*5461,3*8192,7*5461,5*8192]and st['roi'][0]and st['roi'][1],st
-v,out=get(0x5360f610);assert out==struct.pack('<4I',*st['roi'])+bytes(44),'the centre box is offered like any other'
-e.call(DISPATCH,5,OWNER,0,CTX,count=900_000_000);rec=rd.decode(e.rb(DATA,96));assert rec['box']['centreFallback']and rec['halfPress']['lastModel']=='blank frame -> centre box',rec
-rows.append(dict(case='no answer from the network (blank frame): centre box is published instead of leaving the choice to stock AF',ok=True,boxQ16=st['box']))
+ok0=static()['model_ok'];st=press();assert st['s1_last_gate']==0 and st['model_last']==4 and st['box_tick']==0 and st['gated']==255 and st['model_ok']==ok0,st
+assert st['box']==[0,0,0,0]and st['roi']==[0,0,0,0],st
+v,out=get(0x5360f610);assert out==bytes(60),'no box is offered on blank frame so stock AF takes over'
+e.call(DISPATCH,5,OWNER,0,CTX,count=900_000_000);rec=rd.decode(e.rb(DATA,96));assert rec['box']is None and not rec['aiUsedForThisFocus']and rec['halfPress']['lastModel']=='blank frame -> centre box',rec
+rows.append(dict(case='no answer from the network (blank frame): box withdrawn so stock AF chooses normally',ok=True,boxQ16=st['box']))
 # 10. a half-press the mode gate refuses leaves no box and no "used" mark of the previous one in the record
 w(U+0xc1d,'B',1);st=press();w(U+0xc1d,'B',0);assert st['s1_last_gate']==4 and st['box_tick']==0 and st['late_state']==0,st
 e.call(DISPATCH,5,OWNER,0,CTX,count=900_000_000);rec=rd.decode(e.rb(DATA,96));assert rec['box']is None and not rec['aiUsedForThisFocus']and not rec['latestHalfPressProducedBox']and rec['halfPress']['lastGateRaw']==4,rec
@@ -163,16 +164,16 @@ def _sleep(cpu,*_):sleeps.append(cpu.reg_read(UC_ARM_REG_R0));ret(cpu,0)
 mu.hook_add(UC_HOOK_CODE,_sleep,begin=0x5390a920,end=0x5390a920)
 # (the picture is still the blank one of case 9)
 for _ in range(100):collect(BADC)
-ok0=static()['model_ok'];st=press();centre=struct.pack('<4I',*st['roi'])+bytes(44)
-assert st['s1_last_gate']==0 and st['frame_age']>10 and st['model_last']==9 and st['gated']==255 and st['box']==CENTRE and st['box_tick']and st['late_state']==1 and st['model_ok']==ok0,st
-v,out=get(CAT);st=static();assert sleeps==[] and out==centre and st['late_state']==1,('the centre box is offered at once',st)
-collect();v,out=get(CAT);st=static();assert st['late_state']==4 and out==centre and st['gated']==255,('blank new frame: no answer, the centre box stays',st)
-e.call(DISPATCH,5,OWNER,0,CTX,count=900_000_000);rec=rd.decode(e.rb(DATA,96));assert rec['box']['centreFallback']and rec['lateBox']['stateRaw']==4 and not rec['thumbnailSource']['halfPressUsedDirectCanvas'],rec
+ok0=static()['model_ok'];st=press();empty=bytes(60)
+assert st['s1_last_gate']==0 and st['frame_age']>10 and st['model_last']==9 and st['gated']==255 and st['box']==[0,0,0,0] and st['box_tick']==0 and st['late_state']==1 and st['model_ok']==ok0,st
+v,out=get(CAT);st=static();assert sleeps==[] and out==empty and st['late_state']==1,('no box is offered while waiting for fresh frame',st)
+collect();v,out=get(CAT);st=static();assert st['late_state']==4 and out==empty and st['gated']==255,('blank new frame: still no box',st)
+e.call(DISPATCH,5,OWNER,0,CTX,count=900_000_000);rec=rd.decode(e.rb(DATA,96));assert rec['box']is None and rec['lateBox']['stateRaw']==4 and not rec['thumbnailSource']['halfPressUsedDirectCanvas'],rec
 if fx:
  mu.mem_write(Y,py.tobytes()+pu.tobytes())
  for _ in range(100):collect(BADC)
  ok0=static()['model_ok'];st=press();assert st['gated']==255 and st['late_state']==1,st
- v,out=get(CAT);assert out==struct.pack('<4I',*st['roi'])+bytes(44)
+ v,out=get(CAT);assert out==empty
  collect(BADC);collect();v,out=get(CAT);st=static()
  assert st['late_state']==7 and st['late_ticks']==2 and st['gated']<96 and st['box']!=CENTRE and st['model_last']==0 and st['model_ok']==ok0+1,st
  assert out==struct.pack('<4I',*st['roi'])+bytes(44)

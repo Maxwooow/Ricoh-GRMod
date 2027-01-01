@@ -49,10 +49,30 @@ var Models = map[string]string{
 	"STANDARD": "GR IV",
 	"HDF":      "GR IV HDF",
 	"MONO":     "GR IV Monochrome",
+	"K3III":    "K-3 Mark III",
+}
+
+// auxiliaryPinned are fixed non-GR releases fetched by path and verified by SHA-256
+// (Pentax K-3 Mark III v2.20, used to extract the GR IV DSP AF companion files locally).
+var auxiliaryPinned = map[string]Release{
+	"K3III": {
+		Name:    "K-3 Mark III",
+		Applies: "PENTAX K-3 Mark III",
+		Version: "2.20",
+		Date:    "2024/11/14",
+		File:    "k3III_v220.zip",
+		Size:    32799443,
+		Page:    "/english/support/digital/k-3-3.html",
+		URL:     "/english/support/digital/firmware/k3III_v220.zip",
+		SHA256:  "6175dae81f56d225b9863d656282ead9617ca82b75884532458675a2372d113d",
+	},
 }
 
 // baseModel is the row that covers several variants of the camera.
 func baseModelFor(model string) string {
+	if model == "K3III" {
+		return "K-3 Mark III"
+	}
 	if model == "GR3X_HDF" || model == "GR3X" {
 		return "GR IIIx"
 	}
@@ -399,6 +419,14 @@ func (c *Client) Latest(ctx context.Context, model string) (*Release, error) {
 		fileURL := base.ResolveReference(&url.URL{Path: p.URL})
 		rel.Page, rel.URL = pageURL.String(), fileURL.String()
 		rel.Size = c.size(ctx, base, fileURL)
+		return &rel, nil
+	}
+	if p, ok := auxiliaryPinned[model]; ok {
+		rel := p
+		rel.Model = model
+		pageURL := base.ResolveReference(&url.URL{Path: p.Page})
+		fileURL := base.ResolveReference(&url.URL{Path: p.URL})
+		rel.Page, rel.URL = pageURL.String(), fileURL.String()
 		return &rel, nil
 	}
 	return c.current(ctx, base, model, name)

@@ -16,6 +16,6 @@ struct s1_module_ctx {
 };
 /* Hook numbers are the adapter template numbers of the earlier builds. Only
  * these seven are installed. */
-enum { PL_OP_RUN=1,PL_OP_COLLECT=2,PL_OP_JPEG=5,PL_OP_DNG=6,PL_OP_SET_PRIVATE=7,PL_OP_GETTER=8,PL_OP_AF_END=12,PL_OP_SOUND=26 };
+enum { PL_OP_RUN=1,PL_OP_COLLECT=2,PL_OP_JPEG=5,PL_OP_DNG=6,PL_OP_SET_PRIVATE=7,PL_OP_GETTER=8,PL_OP_AF_END=12,PL_OP_SOUND=26,PL_OP_FD_OSD=27,PL_OP_LV_UPDATE=28,PL_OP_LV_FREE=29 };
 uint32_t af_s1_dispatch(uint32_t,uintptr_t,uintptr_t,const struct s1_module_ctx*);
 #endif
