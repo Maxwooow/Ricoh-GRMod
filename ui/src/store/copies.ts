@@ -169,6 +169,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.filmGrain) lines.push(t('grainLine'));
   if (summary.flashTtl) lines.push(t('flashTtlLine'));
   if (summary.subjectAf) lines.push(t('subjectAfLine'));
+  if (summary.dspModernAf) lines.push(t('dspModernAfLine'));
   if (summary.lockProtect) lines.push(t('lockProtectLine'));
   if (summary.afDistance) lines.push(t('afDistanceLine'));
   if (summary.handheldNight) lines.push(t('nightLine'));

@@ -154,6 +154,8 @@ const FEATURE6_IOS_STYLE = 1;
 const FEATURE6_MOVIE_3K = 2;
 /** Sixth feature byte: bit 2, the zone metering display (`meterview.ts`, `metermenu.ts`); never with a theme (bit 0, or the fifth byte's bit 5). */
 const FEATURE6_METER_VIEW = 4;
+/** Sixth feature byte: bit 3, modern CEVA-XM4 DSP AI AF (`subjectaf.ts`, Seqlock bus + One Euro tracking). */
+const FEATURE6_DSP_MODERN_AF = 8;
 
 /**
  * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
@@ -193,7 +195,7 @@ function encodeRecord(specs: readonly RatioSpec[], revision: BuildRevision, feat
   if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
   if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
   if (features.meterView && (features.iosStyle || features.modernTheme)) fail('internal', 'the zone metering display is not built with an interface theme');
-  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0) | (features.meterView ? FEATURE6_METER_VIEW : 0);
+  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0) | (features.meterView ? FEATURE6_METER_VIEW : 0) | (features.dspModernAf ? FEATURE6_DSP_MODERN_AF : 0);
   const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
   const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
   if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
@@ -374,12 +376,13 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
             if (f5 & FEATURE5_MORE) {
               if (p >= rec.length) return null;
               const f6 = rec[p++];
-              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K | FEATURE6_METER_VIEW)) !== 0) return null;
+              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K | FEATURE6_METER_VIEW | FEATURE6_DSP_MODERN_AF)) !== 0) return null;
               if ((f6 & FEATURE6_METER_VIEW) && ((f6 & FEATURE6_IOS_STYLE) || features.modernTheme)) return null;
               if (f6 & FEATURE6_METER_VIEW) features.meterView = true;
               if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
               if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
               if (f6 & FEATURE6_MOVIE_3K) features.movie3k = true;
+              if (f6 & FEATURE6_DSP_MODERN_AF) features.dspModernAf = true;
             }
             if (f5 & FEATURE5_WB_PER_LOOK) {
               if (totalSlots === 0) return null;
@@ -390,7 +393,7 @@ function parseRecord(rtos: Uint8Array): ParsedRecord | null {
       }
     }
     if (extraSlots + (features.hlgPhoto ? 1 : 0) > MAX_EXTRA_SLOTS) return null;
-    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movie3k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
+    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movie3k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.dspModernAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
   }
   for (; p < rec.length; p++) if (rec[p] !== 0) return null;
   return { specs: out, features, extraSlots, shutdownPictures };

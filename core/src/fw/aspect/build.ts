@@ -202,6 +202,8 @@ export interface ExtensionFeatures {
   halationAll?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/subjectaf.ts`; the engine refuses it on 1.11): subject recognition for photo AF. */
   subjectAf?: boolean;
+  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/subjectaf.ts`; mutually exclusive with `subjectAf`): modern CEVA-XM4 DSP AI AF with Seqlock bus and One Euro tracking. */
+  dspModernAf?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/lockprotect.ts`; the engine refuses it on 1.11): the mode dial's lock button protects the picture in single-picture playback. */
   lockProtect?: boolean;
   /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/afdist.ts`; the engine refuses it on 1.11): the focus distance while autofocusing, as the distance scale and a number under the focus frame. */

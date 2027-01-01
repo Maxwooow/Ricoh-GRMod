@@ -807,7 +807,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    /**
     * Live view of an added ratio shows the whole 3:2 frame, the part outside the ratio darkened
     * (see `shade.ts`); the photo is cropped as before. Needs at least one added ratio.
-@@ -175,42 +211,59 @@
+@@ -175,44 +211,61 @@
    ratioShadeTone?: ShadeTone;
    /** A learned Auto for Shadow Correction (see `shadowml.ts`); GR IV 1.11, 1.20 and 1.21. Off unless asked for. */
    shadowLearn?: boolean;
@@ -865,6 +865,9 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 -  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/subjectaf.ts`; the engine refuses it on 1.11): subject recognition for photo AF. */
 +  /** Subject recognition for photo AF (`subjectaf.ts`); 1.20 and 1.21. Off unless asked for. */
    subjectAf?: boolean;
+-  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/subjectaf.ts`; mutually exclusive with `subjectAf`): modern CEVA-XM4 DSP AI AF with Seqlock bus and One Euro tracking. */
++  /** Modern CEVA-XM4 DSP AI AF with Seqlock bus, One Euro smoothing, 420 ms occlusion coasting and Tap-to-Track (`subjectaf.ts`); 1.20 and 1.21. Mutually exclusive with `subjectAf`. */
+   dspModernAf?: boolean;
 -  /** GR IV 1.20 and 1.21 only (`fw/gr4v120/aspect/lockprotect.ts`; the engine refuses it on 1.11): the mode dial's lock button protects the picture in single-picture playback. */
 +  /** The mode dial's lock button protects the picture in single-picture playback (`lockprotect.ts`); 1.20 and 1.21. Off unless asked for. */
    lockProtect?: boolean;
@@ -885,7 +888,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    iosStyle?: boolean;
    /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
    hlgPhoto?: boolean;
-@@ -218,16 +271,37 @@
+@@ -220,16 +273,37 @@
  
  /** For test builds only: a fixed setting byte (1 short, 3 long style) instead of the camera menu. */
  export interface TestOptions {
@@ -924,7 +927,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  export interface AspectResult {
    revision: BuildRevision;
-@@ -390,7 +464,7 @@
+@@ -392,7 +466,7 @@
    for (let l = 0; l < LANGUAGES; l++) textRows.push(patch.readMapped(roots.getUint32(l * 4, true), TEXT_COUNT * 4));
    const rowsStart = TEXT_CATALOG + 0x100;
    const end = rowsStart + LANGUAGES * ROW_STRIDE;
@@ -933,7 +936,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    patch.extendTo(end - BASE);
    patch.write(ICON_CATALOG, icons);
    const relocated: number[] = [];
-@@ -402,8 +476,15 @@
+@@ -404,8 +478,15 @@
    // language directory themselves.
    patch.setWord(adr(0x534013f8), movWord(0, ICON_CATALOG & 65535), 'use the extended icon catalog');
    patch.setWord(adr(0x534013fc), movWord(0, ICON_CATALOG >>> 16, true), 'use the extended icon catalog');
@@ -951,7 +954,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    }
    for (const [low, high] of [[adr(0x535967cc), adr(0x535967d0)], [adr(0x53595db4), adr(0x53595dbc)]] as const) {
      patch.setWord(low, movWord(3, TEXT_CATALOG & 65535), 'extended language catalog, low half');
-@@ -434,7 +515,10 @@
+@@ -436,7 +517,10 @@
  // --------------------------------------------------------------------------------------------
  // crop_icons.py
  
@@ -963,7 +966,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
  
  function installIcons(patch: Patch, iconbin: Uint8Array, ratios: readonly RatioEntry[]): { iconbin: Uint8Array; ids: Map<number, number> } {
    const parts: Uint8Array[] = [iconbin];
-@@ -526,7 +610,7 @@
+@@ -528,7 +612,7 @@
    // Complete language rows again, now wide enough for the new names; every original entry is kept.
    let priorColumns = TEXT_CAPACITY;
    for (const site of patch.textBoundSites) priorColumns = Math.max(priorColumns, movImmediate(patch.word(site)) + 1);
@@ -972,7 +975,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    for (const id of allIds) upper = Math.max(upper, textId(id));
    const columns = Math.max(priorColumns, upper + 1);
    const catalogs: Uint8Array[] = [];
-@@ -655,7 +739,7 @@
+@@ -657,7 +741,7 @@
    p.hook(adr(0x538b40ec), out);
    out = `push {r0-r3,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;pop {r0-r3,ip,lr};movne r0,r3;bne #${adrHEX(0x538B41CC)};b #${p.target(adr(0x538b41b4))};`;
    p.hook(adr(0x538b41b4), out);
@@ -981,7 +984,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x53664430), out);
    // Both callers select the cropped window only for their original 2..5 range; a computed window
    // is invisible if selector 0 copies the untouched full canvas instead.
-@@ -718,7 +802,7 @@
+@@ -720,7 +804,7 @@
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
    out += adrText('cmp r2,#5;beq #0x5367298C;b #0x536728E8;');
@@ -990,7 +993,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x536728e4), out);
    out = '';
    for (const row of rows) out += `cmp r2,#${row.id};beq ratio${row.id};`;
-@@ -739,8 +823,8 @@
+@@ -741,8 +825,8 @@
      out = '';
      for (const row of rows) out += `cmp ip,#${row.id};beq custom;`;
      out += `bic ip,ip,#4;b #${resume};custom:`;
@@ -1001,7 +1004,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      out += adrText('ldr lr,[ip];str lr,[r1];ldr lr,[ip,#4];str lr,[r1,#4];b #0x53672668;');
      p.hook(entry, out);
    }
-@@ -826,7 +910,7 @@
+@@ -828,7 +912,7 @@
    const get = p.emit(lookup + 'mov r0,#0;bx lr;');
    // The native code at 0x53726698 divides s15 by the crop magnification; the other branch writes
    // it directly. Both contracts are kept.
@@ -1010,7 +1013,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    p.hook(adr(0x537266e8), code);
    // r8 / sb are the source dimensions: exact known sizes first, then fit the ratio for anything else.
    code = `push {r0,r4-r7,r10,ip,lr};mov r0,r3;bl #${get};cmp r0,#0;beq old;mov r4,r0;mov r5,r8;mov r6,sb;`;
-@@ -960,7 +1044,7 @@
+@@ -962,7 +1046,7 @@
  function installState(patch: Patch, ratios: readonly RatioEntry[], activeBitmap: number): void {
    const priorSave = branchTarget(adr(0x533f3674), patch.word(adr(0x533f3674)));
    const priorLoad = branchTarget(adr(0x533f3254), patch.word(adr(0x533f3254)));
@@ -1019,7 +1022,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    expectWord(patch, adr(0x5381d6bc), 0xe1a0c00d);
    // {identity, magnification (float bits), rectangle[4]} for the photo-info display.
    const rects: Uint8Array[] = [];
-@@ -1098,6 +1182,18 @@
+@@ -1100,6 +1184,18 @@
   * features this is `installRatios`, byte for byte. With features the revision is 3.
   */
  export function installExtensions(rtos: Uint8Array, iconbin: Uint8Array, ratios: readonly RatioEntry[], features: ExtensionFeatures, revision: BuildRevision = BUILD_REVISION, test: TestOptions = {}): AspectResult {
@@ -1038,12 +1041,12 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.hlgPhoto !== undefined && typeof features.hlgPhoto !== 'boolean') fail('bad-edit', 'hlgPhoto must be boolean');
    const userSlots = features.extraSlots ?? [];
    const hlg = !!features.hlgPhoto;
-@@ -1107,9 +1203,16 @@
+@@ -1109,9 +1205,16 @@
    const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
    const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
    const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
 -  const extra = !!features.brightAuto || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.ratioShade || !!features.shadowLearn;
-+  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.iosStyle || !!features.afDistance || !!features.handheldNight;
++  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.dspModernAf || !!features.lockProtect || !!features.modernTheme || !!features.iosStyle || !!features.afDistance || !!features.handheldNight;
    if (features.customGrid && (!validCustomGrid(features.customGrid) || isCameraGrid(features.customGrid))) fail('internal', 'a custom grid must differ from the camera’s');
 +  if (features.framing && features.customGrid) fail('internal', 'custom grid lines and framing guides together');
 +  if (features.framing) {
@@ -1056,7 +1059,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (extra) revision = 3;
    if (revision !== 1 && revision !== 2 && revision !== 3) fail('internal', 'unknown build revision');
    if (rtos.length !== OFFICIAL_RTOS_LENGTH || iconbin.length !== OFFICIAL_ICONBIN_LENGTH) fail('unexpected-layout', 'RTOS or ICONBIN does not have the official length');
-@@ -1119,9 +1222,23 @@
+@@ -1121,9 +1224,23 @@
      if (r.id !== FIRST_CUSTOM_ID + i) fail('internal', 'ratio identities must be consecutive');
    });
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
@@ -1075,14 +1078,14 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (features.movieExposure !== undefined && typeof features.movieExposure !== 'boolean') fail('bad-edit', 'movieExposure must be boolean');
 +  if (features.constantLight !== undefined && typeof features.constantLight !== 'boolean') fail('bad-edit', 'constantLight must be boolean');
 +  if (features.meterView !== undefined && typeof features.meterView !== 'boolean') fail('bad-edit', 'meterView must be boolean');
-+  for (const name of ['sensorShift', 'movie4k', 'movie3k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
++  for (const name of ['sensorShift', 'movie4k', 'movie3k', 'movieSr', 'distanceFeet', 'subjectAf', 'dspModernAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
 +  if (features.wbPerLook !== undefined && typeof features.wbPerLook !== 'boolean') fail('bad-edit', 'wbPerLook must be boolean');
 +  if (features.wbPerLook && slots.length === 0) fail('bad-edit', 'white balance per look needs at least one added Image Control slot');
 +  if (features.halationAll !== undefined && typeof features.halationAll !== 'boolean') fail('bad-edit', 'halationAll must be boolean');
    const patch = new Patch(rtos);
    const ramCopy = new DataView(patch.read(BASE + 0x450, 12).buffer);
    if (ramCopy.getUint32(0, true) !== RAM.source || ramCopy.getUint32(4, true) !== RAM.destination || ramCopy.getUint32(8, true) !== RAM.length) {
-@@ -1135,33 +1252,92 @@
+@@ -1137,33 +1254,92 @@
      const menu = installMenu(patch, ratios, installed.ids);
      const { p, get, scale } = buildGeometry(patch, ratios);
      installDevelop(p, scale, ratios);
@@ -1183,7 +1186,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      const style = CINEMA_STYLES[id];
      // The engine asks for it only with a preset (curves of its own: Toning does nothing then). The
      // check of a built file installs this on the official image too, to find the hook places.
-@@ -1169,9 +1345,10 @@
+@@ -1171,9 +1347,10 @@
      halation.push({ style, light: colour.ownCurves ? halationLight(colour.curves, colour.postQ9) : halationLight() });
    }
    // Last: the added slots compose with the monochrome looks' visibility check.
@@ -1196,7 +1199,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
      ...(hlg ? { neutralMaSlots: new Set([userSlots.length]) } : {}),
    });
    else if (features.lookLayout) {
-@@ -1179,7 +1356,7 @@
+@@ -1181,7 +1358,7 @@
      installLookOrder(patch, features.lookLayout.order);
      installFactoryHidden(patch, features.lookLayout.hidden);
    }
@@ -1205,7 +1208,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1190,19 +1367,118 @@
+@@ -1192,19 +1369,119 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1252,7 +1255,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  if (features.flashTtl) {
 +    // Its state pointer is the second of the HDR test counters (FLTTL_SLOT): one or the other.
 +    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'flash TTL cannot be built together with the HDR diagnostics (same RAM word)');
-+    installFlashTtl(patch, { subject: !!features.subjectAf, files: !!test.flashTtlFiles });
++    installFlashTtl(patch, { subject: !!features.subjectAf || !!features.dspModernAf, files: !!test.flashTtlFiles });
 +    installTtlFlashNames(patch);
 +  }
 +  if (test.meterLog) {
@@ -1290,7 +1293,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +  // Subject recognition for photo AF: last, so that a build with it differs from the one without only by its own words and
 +  // the appended module (and the record of the additions). It moves the heap start and the end of the start-up zero fill
 +  // (after the zero fill over the sbrk arena above).
-+  if (features.subjectAf) installSubjectAf(patch);
++  if (features.subjectAf && features.dspModernAf) fail('bad-edit', 'subjectAf and dspModernAf cannot be enabled together');
++  if (features.subjectAf || features.dspModernAf) installSubjectAf(patch, { dsp: !!features.dspModernAf });
 +  // Handheld Night: last (its list, texts, module and hooks), so that a build with it differs from the one without only by its
 +  // menu line and what is appended after everything else. It moves the heap start and the end of the start-up zero fill.
 +  // With the Modern theme the theme comes first, then Handheld Night with the theme's compile of its module and its processing
@@ -1328,7 +1332,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
 -  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.ratioShade ? { ratioShade: true, ...(features.ratioShadeTone && features.ratioShadeTone !== 'dark' ? { ratioShadeTone: features.ratioShadeTone } : {}) } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}) } };
 -}
-+  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.meterView ? { meterView: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
++  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.meterView ? { meterView: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.dspModernAf ? { dspModernAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
 +}
 diff --git a/core/src/fw/gr4v120/aspect/datestamp-menu.ts b/core/src/fw/gr4v120/aspect/datestamp-menu.ts
 --- a/core/src/fw/gr4v120/aspect/datestamp-menu.ts
@@ -9276,7 +9280,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
  /** Second feature byte: bit 5, the learned Auto for Shadow Correction (`shadowml.ts`). */
  const FEATURE2_SHADOW_LEARN = 32;
  /** Second feature byte: bit 7, a third feature byte follows (after the bytes of bits 1 and 2). */
-@@ -95,10 +104,56 @@
+@@ -95,10 +104,58 @@
  const FEATURE3_BATTERY = 4;
  /** Third feature byte: bit 3, custom grid lines (`grid.ts`); two bytes follow, the 3x3 and the 4x4 style's lines. */
  const FEATURE3_CUSTOM_GRID = 8;
@@ -9331,10 +9335,12 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +const FEATURE6_MOVIE_3K = 2;
 +/** Sixth feature byte: bit 2, the zone metering display (`meterview.ts`, `metermenu.ts`); never with a theme (bit 0, or the fifth byte's bit 5). */
 +const FEATURE6_METER_VIEW = 4;
++/** Sixth feature byte: bit 3, modern CEVA-XM4 DSP AI AF (`subjectaf.ts`, Seqlock bus + One Euro tracking). */
++const FEATURE6_DSP_MODERN_AF = 8;
  
  /**
   * `u8 count, then per ratio: u8 length + ratio text, u8 length + name`, (revision 3: `u8 features`),
-@@ -113,7 +168,8 @@
+@@ -113,7 +170,8 @@
      bytes.push(r.length, ...r, n.length, ...n);
    }
    const slots = features.extraSlots?.length ?? 0;
@@ -9344,7 +9350,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    const pictures = features.shutdown?.pictures.length ?? 0;
    const layout = features.lookLayout;
    if (revision >= 3) bytes.push((features.adjSoftFocus ? FEATURE_ADJ_SOFT_FOCUS : 0) | (features.dateStamp ? FEATURE_DATE_STAMP : 0) | (features.monoUnlock ? FEATURE_MONO_UNLOCK : 0) | (slots > 0 ? FEATURE_EXTRA_SLOTS : 0) | (pictures > 0 ? FEATURE_SHUTDOWN : 0) | (features.guard ? FEATURE_GUARD : 0) | (layout ? FEATURE_LOOK_LAYOUT : 0) | (features.directFlash ? FEATURE_DIRECT_FLASH : 0));
-@@ -131,20 +187,31 @@
+@@ -131,20 +189,31 @@
    if (tone !== 'dark' && tone !== 'light') fail('internal', 'unknown shade tone');
    if (tone !== 'dark' && !features.ratioShade) fail('internal', 'a shade tone needs the live-view shade');
    if (features.ratioShade && specs.length === 0) fail('internal', 'the live-view shade needs an added ratio');
@@ -9359,7 +9365,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +  if (features.halationAll && totalSlots === 0) fail('internal', 'halation for every look needs added slots');
 +  if (features.iosStyle && features.modernTheme) fail('internal', 'the Modern theme and iOS 27 Camera Style are one choice');
 +  if (features.meterView && (features.iosStyle || features.modernTheme)) fail('internal', 'the zone metering display is not built with an interface theme');
-+  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0) | (features.meterView ? FEATURE6_METER_VIEW : 0);
++  const f6 = (features.iosStyle ? FEATURE6_IOS_STYLE : 0) | (features.movie3k ? FEATURE6_MOVIE_3K : 0) | (features.meterView ? FEATURE6_METER_VIEW : 0) | (features.dspModernAf ? FEATURE6_DSP_MODERN_AF : 0);
 +  const f5 = (features.wbPerLook ? FEATURE5_WB_PER_LOOK : 0) | (features.halationAll ? FEATURE5_HALATION_ALL : 0) | (features.lockProtect ? FEATURE5_LOCK_PROTECT : 0) | (features.afDistance ? FEATURE5_AF_DISTANCE : 0) | (features.handheldNight ? FEATURE5_HANDHELD_NIGHT : 0) | (features.modernTheme ? FEATURE5_MODERN_THEME : 0) | (features.hlgPhoto ? FEATURE5_HLG_PHOTO : 0) | (f6 ? FEATURE5_MORE : 0);
 +  const f4 = f4own | (f5 ? FEATURE4_MORE : 0);
 +  if (features.brightAuto || features.hdrGainMap || (features.adjSlots && features.adjSlots > 5) || features.exposurePreview || features.softFocusMenu || features.shadowLearn || features.filmGrain || f3 || f4) {
@@ -9382,7 +9388,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
    }
    while (bytes.length % 4) bytes.push(0);
    return Uint8Array.from(bytes);
-@@ -235,8 +302,11 @@
+@@ -235,8 +304,11 @@
      if (f & FEATURE_DIRECT_FLASH) features.directFlash = true;
      if (p < rec.length) {
        const f2 = rec[p++];
@@ -9395,7 +9401,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
        if (f2 & FEATURE2_ADJ_SLOTS) {
          if (p >= rec.length) return null;
          const n = rec[p++];
-@@ -253,7 +323,11 @@
+@@ -253,7 +325,11 @@
        if (f2 & FEATURE2_MORE) {
          if (p >= rec.length) return null;
          const f3 = rec[p++];
@@ -9408,7 +9414,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
          if (f3 & FEATURE3_RATIO_SHADE) {
            if (count === 0) return null;
            features.ratioShade = true;
-@@ -269,16 +343,54 @@
+@@ -269,16 +345,55 @@
          const f4 = p < rec.length ? rec[p] : 0;
          if (f4 !== 0) {
            p++;
@@ -9448,12 +9454,13 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
 +            if (f5 & FEATURE5_MORE) {
 +              if (p >= rec.length) return null;
 +              const f6 = rec[p++];
-+              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K | FEATURE6_METER_VIEW)) !== 0) return null;
++              if (f6 === 0 || (f6 & ~(FEATURE6_IOS_STYLE | FEATURE6_MOVIE_3K | FEATURE6_METER_VIEW | FEATURE6_DSP_MODERN_AF)) !== 0) return null;
 +              if ((f6 & FEATURE6_METER_VIEW) && ((f6 & FEATURE6_IOS_STYLE) || features.modernTheme)) return null;
 +              if (f6 & FEATURE6_METER_VIEW) features.meterView = true;
 +              if ((f6 & FEATURE6_IOS_STYLE) && features.modernTheme) return null;
 +              if (f6 & FEATURE6_IOS_STYLE) features.iosStyle = true;
 +              if (f6 & FEATURE6_MOVIE_3K) features.movie3k = true;
++              if (f6 & FEATURE6_DSP_MODERN_AF) features.dspModernAf = true;
 +            }
 +            if (f5 & FEATURE5_WB_PER_LOOK) {
 +              if (totalSlots === 0) return null;
@@ -9465,7 +9472,7 @@ diff --git a/core/src/fw/gr4v120/aspect/package.ts b/core/src/fw/gr4v120/aspect/
      }
      if (extraSlots + (features.hlgPhoto ? 1 : 0) > MAX_EXTRA_SLOTS) return null;
 -    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.shadowLearn && !features.hlgPhoto) return null;
-+    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movie3k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
++    if (count === 0 && !features.adjSoftFocus && !features.dateStamp && !features.monoUnlock && !features.guard && extraSlots === 0 && shutdownPictures === 0 && !features.lookLayout && !features.directFlash && !features.hdrGainMap && !features.adjSlots && !features.exposurePreview && !features.brightAuto && !features.batteryPercent && !features.customGrid && !features.framing && !features.shadowLearn && !features.filmGrain && !features.flashTtl && !features.videoAf && !features.awbLearn && !features.movieExposure && !features.sensorShift && !features.movie4k && !features.movie3k && !features.movieSr && !features.constantLight && !features.distanceFeet && !features.wbPerLook && !features.halationAll && !features.subjectAf && !features.dspModernAf && !features.lockProtect && !features.modernTheme && !features.iosStyle && !features.afDistance && !features.handheldNight && !features.hlgPhoto) return null;
    }
    for (; p < rec.length; p++) if (rec[p] !== 0) return null;
    return { specs: out, features, extraSlots, shutdownPictures };
@@ -11077,7 +11084,7 @@ diff --git a/core/src/fw/gr4v120/aspect/subjectaf.ts b/core/src/fw/gr4v120/aspec
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/subjectaf.ts
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,287 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Subject recognition for photo AF (GR IV 1.20 and 1.21; tools/gr4v120/afplain: README.md, runtime/, model/).
@@ -11115,8 +11122,9 @@ new file mode 100644
 +import { FirmwareError } from '../../types';
 +import { branchTarget } from './arm';
 +import { Patch, expectWord, u32le } from './build';
-+import { adr } from '../target';
++import { adr, release } from '../target';
 +import { SUBJECTAF_CODE, SUBJECTAF_CODE_LENGTH, SUBJECTAF_ENTRY } from './subjectaf-code';
++import { DSPAF_CODE, DSPAF_CODE_LENGTH, DSPAF_ENTRY } from './dspaf-code';
 +import { SUBJECTAF_MODEL, SUBJECTAF_MODEL_LENGTH, SUBJECTAF_MODEL_SHA256 } from './subjectaf-model-code';
 +
 +const fail = (message: string): never => { throw new FirmwareError('unexpected-layout', 'subject recognition: ' + message); };
@@ -11145,12 +11153,15 @@ new file mode 100644
 +const RECORD_ARGS = [0xe59c1000, 0xe59c2004];     // ldr r1, [ip]; ldr r2, [ip, #4]
 +const CALL = [0, 0, 0, 0, 0xe12fff3c];             // the four movw / movt, blx ip
 +const op = (n: number) => 0xe3a00000 | n;         // mov r0, #n
-+function hooks(): HookSpec[] {
++function hooks(dsp = false): HookSpec[] {
 +  const simple = (name: string, n: number, site: number, kind: Kind, target: number, args: number[], replay?: number): HookSpec => {
 +    const words = [...SAVE, ...args, op(n), ...CALL, ...RESTORE, ...(replay !== undefined ? [replay] : []), 0];
 +    return { name, op: n, site, kind, target, ...(replay !== undefined ? { replay } : {}), words, fixups: [15, 16, 17, 18, words.length - 1] };
 +  };
-+  const setter: number[] = [...SAVE, ...RECORD_ARGS, 0xe1d200b4, 0xe30cc7a2, 0xe150000c, 0x0a000002, 0xe30cc7a3, 0xe150000c, 0x1a000010, op(7), ...CALL, ...RESTORE, 0xe3a00001, 0xe12fff1e, ...RESTORE, 0];
++  const setterCheck = dsp && release === '1.21'
++    ? [0xe1d200b4, 0xe30cc7a2, 0xe040000c, 0xe3500002, 0xe1a00000, 0xe1a00000, 0x8a000010] // protect 0xc7a2..0xc7a4
++    : [0xe1d200b4, 0xe30cc7a2, 0xe150000c, 0x0a000002, 0xe30cc7a3, 0xe150000c, 0x1a000010];
++  const setter: number[] = [...SAVE, ...RECORD_ARGS, ...setterCheck, op(7), ...CALL, ...RESTORE, 0xe3a00001, 0xe12fff1e, ...RESTORE, 0];
 +  const getter: number[] = [...SAVE, ...FRAME_ARGS, op(8), ...CALL, 0xe3500001, 0x0a00000a, ...RESTORE, 0xe590c02c, 0, ...RESTORE, 0xe12fff1e];
 +  const sound: number[] = [0xe92d5fff, 0xe1a0c00d, 0xe3cdd007, 0xe24dd010, 0xe58dc008, 0xe10fc000, 0xe58dc000, 0xe59dc008, 0xe59c0004, 0xe58d0004, 0xe59c0008, 0xe58d000c,
 +    ...FRAME_ARGS, op(26), ...CALL, 0xe3500001, 0x0a000004, 0xe59dc008, 0xe59d0004, 0xe58c0004, 0xe59d000c, 0xe58c0008, 0xe59dc000, 0xe12cf00c, 0xe59dc008, 0xe1a0d00c, 0xe8bd5fff, 0];
@@ -11163,6 +11174,11 @@ new file mode 100644
 +    { name: 'getter', op: 8, site: adr(0x5360ebd0), kind: 'entry', target: adr(0x5360ebd4), replay: 0xe590c02c, words: getter, fixups: [15, 16, 17, 18, 32] },
 +    simple('afEnd', 12, adr(0x53626410), 'entry', adr(0x53626414), FRAME_ARGS, 0xe3a06000),
 +    { name: 'sound', op: 26, site: adr(0x533b060c), kind: 'entry', target: adr(0x533b0530), words: sound, fixups: [15, 16, 17, 18, 32] },
++    ...(dsp && release === '1.21' ? [
++      simple('fdOsd', 27, 0x53897054, 'entry', 0x53897058, FRAME_ARGS, 0xe1a00006),
++      simple('lvUpdate', 28, 0x5318bed8, 'entry', 0x5318bedc, FRAME_ARGS, 0xe1a05000),
++      simple('lvFree', 29, 0x531844e8, 'entry', 0x531844ec, FRAME_ARGS, 0xe1a0c00d),
++    ] : []),
 +  ];
 +}
 +
@@ -11179,13 +11195,49 @@ new file mode 100644
 +  };
 +}
 +
++/**
++ * GR IV 1.21 CEVA-XM4 DSP ROM / Memory-Pool / String patches (15 words, verified against official v1.21 RTOS):
++ *  - Memory Pool relocation: Pool[3] DspFw 0x51200000 -> 0x52100000; Pool[8] ImageAdjustWork keeps its full stock 0x01210000
++ *    (18.06 MB) size and relocates to 0x7ed00000..0x7ff10000, carved cleanly from the tail of Heap[14] IMAGE1 (551.375 MB -> 532.375 MB).
++ *    ModifiableAdjustWork (0x52810000..0x52930000) stays untouched; DSP weights/work buffers live above it in 0x52960000..0x52c20000.
++ *  - ChunkLoader & LoadDsp base address relocation: 0x5120 -> 0x5210, 0x515e -> 0x524e (DF_ID_S.BIN), 0x515f -> 0x524f (DF_IP.BIN).
++ *  - Drive letter strings "A:\DF_*.BIN" -> "C:\DF_*.BIN" (SD card) + LoadDsp drive-limit/stack-path bugfixes.
++ */
++const DSP_LOAD_FIX_121: readonly [addr: number, before: number, after: number, note: string][] = [
++  // ChunkLoader & LoadDsp base addresses (0x5120xxxx -> 0x5210xxxx)
++  [0x5398f740, 0xe3453120, 0xe3453210, 'subject recognition (DSP): ChunkLoader base 0x5120 -> 0x5210'],
++  [0x53990464, 0xe3453120, 0xe3453210, 'subject recognition (DSP): LoadDsp base 0x5120 -> 0x5210'],
++  [0x53990540, 0xe345015e, 0xe345024e, 'subject recognition (DSP): LoadDsp DF_ID_S.BIN dest 0x515e -> 0x524e'],
++  [0x5399057c, 0xe345015f, 0xe345024f, 'subject recognition (DSP): LoadDsp DF_IP.BIN dest 0x515f -> 0x524f'],
++  // LoadDsp drive limit and stack path buffer bugfixes
++  [0x539904a4, 0xe3530005, 0xe353000f, 'subject recognition (DSP): LoadDsp allow drive C:/I:'],
++  [0x53990530, 0xe301179c, 0xe24b1040, 'subject recognition (DSP): LoadDsp DF_ID_S.BIN path uses stack buffer'],
++  [0x53990534, 0xe3451434, 0xe1a00000, 'subject recognition (DSP): LoadDsp DF_ID_S.BIN path nop'],
++  [0x53990574, 0xe301178c, 0xe24b1040, 'subject recognition (DSP): LoadDsp DF_IP.BIN path uses stack buffer'],
++  [0x53990580, 0xe3451434, 0xe1a00000, 'subject recognition (DSP): LoadDsp DF_IP.BIN path nop'],
++  // Firmware path strings "A:\DF_*.BIN" -> "C:\DF_*.BIN"
++  [0x5434177c, 0x445c3a41, 0x445c3a43, 'subject recognition (DSP): path string A:\DF_EX.BIN -> C:\DF_EX.BIN'],
++  [0x5434178c, 0x445c3a41, 0x445c3a43, 'subject recognition (DSP): path string A:\DF_IP.BIN -> C:\DF_IP.BIN'],
++  [0x5434179c, 0x445c3a41, 0x445c3a43, 'subject recognition (DSP): path string A:\DF_ID_S.BIN -> C:\DF_ID_S.BIN'],
++  // Memory Pool relocation: Pool[3] DspFw -> 0x52100000; Pool[8] ImageAdjustWork (full 0x01210000) -> 0x7ed00000 (tail of Heap[14] IMAGE1)
++  [0x543cf660, 0x51200000, 0x52100000, 'subject recognition (DSP): Pool[3] DspFw base 0x51200000 -> 0x52100000'],
++  [0x5390c3bc, 0xe3423276, 0xe3423146, 'subject recognition (DSP): Heap[14] IMAGE1 size 0x22760000 -> 0x21460000 (carve 19MB tail)'],
++  [0x543cf6b0, 0x51600000, 0x7ed00000, 'subject recognition (DSP): Pool[8] ImageAdjustWork base 0x51600000 -> 0x7ed00000 (full 18.06MB)'],
++];
++
++const DSP_GUARD_SITES_121 = [0x53990344, 0x5398f7d0] as const;
++
++const condB = (cond: number, at: number, to: number): number => (((cond << 28) | 0x0a000000 | (((to - (at + 8)) >> 2) & 0xffffff)) >>> 0);
 +const B = (at: number, to: number, link = false): number => (((link ? 0xeb000000 : 0xea000000) | (((to - (at + 8)) >> 2) & 0xffffff)) >>> 0);
 +const movHalf = (reg: number, value: number, top: boolean): number => ((top ? 0xe3400000 : 0xe3000000) | ((value & 0xf000) << 4) | (reg << 12) | (value & 0xfff)) >>> 0;
 +
 +/** The runtime and the model as embedded (for tests). */
-+export function subjectAfModule(): Uint8Array {
-+  const m = Uint8Array.from(atob(SUBJECTAF_CODE), (c) => c.charCodeAt(0));
-+  if (m.length !== SUBJECTAF_CODE_LENGTH) throw new FirmwareError('internal', 'subject recognition: embedded module length');
++export function subjectAfModule(dsp = false): Uint8Array {
++  const useDsp = dsp && release === '1.21';
++  const code = useDsp ? DSPAF_CODE : SUBJECTAF_CODE;
++  const len = useDsp ? DSPAF_CODE_LENGTH : SUBJECTAF_CODE_LENGTH;
++  const m = Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
++  if (m.length !== len) throw new FirmwareError('internal', 'subject recognition: embedded module length');
 +  return m;
 +}
 +export function subjectAfModel(): Uint8Array {
@@ -11195,14 +11247,16 @@ new file mode 100644
 +}
 +
 +/** Every word changed in the official image (for tests): the heap start, the zero fill end, the face rule, the hooks. */
-+export function subjectAfSites(): number[] {
++export function subjectAfSites(dsp = false): number[] {
 +  const a = places();
-+  return [a.heapStart, a.zeroFillEnd, a.faceRule, a.faceRule + 4, a.faceRule + 8, ...hooks().map((h) => h.site)];
++  const useDsp = dsp && release === '1.21';
++  const dspFix = useDsp ? [...DSP_LOAD_FIX_121.map(([addr]) => addr), ...DSP_GUARD_SITES_121] : [];
++  return [a.heapStart, a.zeroFillEnd, a.faceRule, a.faceRule + 4, a.faceRule + 8, ...dspFix, ...hooks(useDsp).map((h) => h.site)];
 +}
 +
 +/** The hooks: name, op, site, kind and adapter length (for the tools that read a build, tools/gr4v120/afplain/build.ts). */
-+export function subjectAfHooks(): { name: string; op: number; site: number; kind: Kind; stubLength: number }[] {
-+  return hooks().map((h) => ({ name: h.name, op: h.op, site: h.site, kind: h.kind, stubLength: h.words.length * 4 }));
++export function subjectAfHooks(dsp = false): { name: string; op: number; site: number; kind: Kind; stubLength: number }[] {
++  return hooks(dsp && release === '1.21').map((h) => ({ name: h.name, op: h.op, site: h.site, kind: h.kind, stubLength: h.words.length * 4 }));
 +}
 +
 +export interface SubjectAfLayout {
@@ -11212,8 +11266,10 @@ new file mode 100644
 +}
 +
 +/** Subject recognition for photo AF (option subjectAf). */
-+export function installSubjectAf(p: Patch): SubjectAfLayout {
-+  const a = places(), specs = hooks();
++export function installSubjectAf(p: Patch, opts?: { dsp?: boolean }): SubjectAfLayout {
++  if (opts?.dsp && release !== '1.21') throw new FirmwareError('bad-edit', 'dspModernAf is only supported on GR IV 1.21');
++  const useDsp = !!opts?.dsp && release === '1.21';
++  const a = places(), specs = hooks(useDsp);
 +  // Preflight: every word this changes must be the camera's before anything is appended.
 +  for (const h of specs) {
 +    const w = p.word(h.site);
@@ -11227,8 +11283,13 @@ new file mode 100644
 +  if (fill !== adr(0x55839014) && fill !== adr(0x55839040) && fill !== adr(0x55839080)) fail('unexpected end of the start-up zero fill');
 +  const faceWords = [[0xe3500001, 0xe3100001], [0x03a02000, 0x13a02000], [0x13a02002, 0x03a02002]] as const;
 +  faceWords.forEach(([before], i) => expectWord(p, a.faceRule + 4 * i, before));
++  if (useDsp) {
++    DSP_LOAD_FIX_121.forEach(([addr, before]) => expectWord(p, addr, before));
++    expectWord(p, 0x53990344, 0x1afffff9); // StopDsp: bne 0x53990330
++    expectWord(p, 0x5398f7d0, 0xe3560000); // ChunkLoader: cmp r6, #0
++  }
 +
-+  const module = subjectAfModule(), model = subjectAfModel();
++  const module = subjectAfModule(useDsp), model = subjectAfModel();
 +  const moduleAt = p.append(module, 16), modelAt = p.append(model, 16);
 +  const context = new Uint8Array(80), v = new DataView(context.buffer);
 +  const contextAt = p.next(16), trampoline = contextAt + 80;
@@ -11240,7 +11301,7 @@ new file mode 100644
 +  if (p.append(context, 16) !== contextAt) fail('context moved');
 +  const getter = specs.find((h) => h.name === 'getter')!;
 +  if (p.append((at) => [getter.replay!, B(at + 4, getter.target)], 16) !== trampoline) fail('getter trampoline moved');
-+  const dispatch = moduleAt + SUBJECTAF_ENTRY;
++  const dispatch = moduleAt + (useDsp ? DSPAF_ENTRY : SUBJECTAF_ENTRY);
 +  const installed = specs.map((h) => {
 +    const stub = p.append((at) => {
 +      const w = [...h.words];
@@ -11256,6 +11317,55 @@ new file mode 100644
 +  p.setWord(a.heapStart, 0xe3093280, 'subject recognition: the heap starts 512 bytes later (0x55839280), the module\'s counters before it');
 +  p.setWord(a.zeroFillEnd, adr(0x55839280), 'subject recognition: the start-up zero fill also clears the module\'s 512 bytes before the heap');
 +  faceWords.forEach(([, after], i) => p.setWord(a.faceRule + 4 * i, after, 'subject recognition: the face setting stays On in Follow as well (Common AF kind 1 or 3)'));
++  if (useDsp) {
++    DSP_LOAD_FIX_121.forEach(([addr, , after, note]) => p.setWord(addr, after, note));
++    // Bounded timeout around StopDsp status poll (0x53990330-0x53990344): r4 starts at 0 (0x53990304)
++    // and is not read until overwritten at 0x539903b8; cap at 0x100000 polls so a crashed DSP cannot hang.
++    const stopStub = p.append((at) => [
++      0xe2844001,                     // add r4, r4, #1
++      0xe3540601,                     // cmp r4, #0x100000
++      condB(0x3, at + 8, 0x53990330), // blo 0x53990330
++      B(at + 12, 0x53990348),         // b   0x53990348 (proceed with StopDsp teardown)
++    ], 16);
++    p.setWord(0x53990344, condB(0x1, 0x53990344, stopStub), 'subject recognition (DSP): bounded timeout on StopDsp poll');
++    // Validate every DF_EX.BIN chunk header before reading payload into RAM:
++    //   n_chunks <= 2, size != 0, chunk 0 at sb (0x52100000) <= 4 MB Pool[3],
++    //   chunk >= 1 within DSP weights region 0x52960000..0x52b00000 (overflow-free).
++    const chunkStub = p.append((at) => [
++      0xe3540000,                        // 0x00: cmp  r4, #0
++      condB(0x0, at + 0x04, at + 0x6c),  // 0x04: beq  fail
++      0xe51b0040,                        // 0x08: ldr  r0, [fp, #-0x40] (n_chunks)
++      0xe3500002,                        // 0x0c: cmp  r0, #2
++      condB(0x8, at + 0x10, at + 0x6c),  // 0x10: bhi  fail
++      0xe51b1044,                        // 0x14: ldr  r1, [fp, #-0x44] (addr)
++      0xe51b2048,                        // 0x18: ldr  r2, [fp, #-0x48] (size)
++      0xe3520000,                        // 0x1c: cmp  r2, #0
++      condB(0x0, at + 0x20, at + 0x6c),  // 0x20: beq  fail
++      0xe35a0000,                        // 0x24: cmp  sl, #0
++      condB(0x1, at + 0x28, at + 0x40),  // 0x28: bne  chunk_ge1
++      0xe1510009,                        // 0x2c: cmp  r1, sb
++      condB(0x1, at + 0x30, at + 0x6c),  // 0x30: bne  fail
++      0xe3520604,                        // 0x34: cmp  r2, #0x400000
++      condB(0x9, at + 0x38, at + 0x74),  // 0x38: bls  ok
++      B(at + 0x3c, at + 0x6c),           // 0x3c: b    fail
++      movHalf(3, 0x0000, false),         // 0x40: movw r3, #0x0000
++      movHalf(3, 0x5296, true),          // 0x44: movt r3, #0x5296
++      0xe1510003,                        // 0x48: cmp  r1, r3
++      condB(0x3, at + 0x4c, at + 0x6c),  // 0x4c: blo  fail
++      movHalf(3, 0x0000, false),         // 0x50: movw r3, #0x0000
++      movHalf(3, 0x52b0, true),          // 0x54: movt r3, #0x52b0
++      0xe1510003,                        // 0x58: cmp  r1, r3
++      condB(0x2, at + 0x5c, at + 0x6c),  // 0x5c: bhs  fail
++      0xe0433001,                        // 0x60: sub  r3, r3, r1
++      0xe1520003,                        // 0x64: cmp  r2, r3
++      condB(0x9, at + 0x68, at + 0x74),  // 0x68: bls  ok
++      0xe3a04000,                        // 0x6c: mov  r4, #0 (fail)
++      B(at + 0x70, 0x5398f860),          // 0x70: b    0x5398f860 (close & return 0)
++      0xe3560000,                        // 0x74: cmp  r6, #0 (ok, replay)
++      B(at + 0x78, 0x5398f7d4),          // 0x78: b    0x5398f7d4
++    ], 16);
++    p.setWord(0x5398f7d0, B(0x5398f7d0, chunkStub), 'subject recognition (DSP): validate DF_EX.BIN chunk bounds before load');
++  }
 +  for (const h of installed) {
 +    p.setWord(h.site, h.kind === 'vtable' ? h.stub : B(h.site, h.stub, h.kind === 'call'), `subject recognition: ${h.name} adapter (op ${h.op})`);
 +  }
@@ -18598,7 +18708,7 @@ diff --git a/core/src/fw/gr4v120/patch.ts b/core/src/fw/gr4v120/patch.ts
    // Additions that append code or icons need the grown layout. The monochrome looks change 13
    // words in place: on their own (or with only same-length edits) the file keeps the official layout.
 -  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.shadowLearn;
-+  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.meterView || !!features.distanceFeet || !!features.subjectAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
++  const grows = !!features.brightAuto || ratios.length > 0 || !!features.adjSoftFocus || !!features.dateStamp || (features.extraSlots?.length ?? 0) > 0 || !!features.hlgPhoto || (features.shutdown?.pictures.length ?? 0) > 0 || !!features.guard || !!features.cinemaHalation || !!features.directFlash || (features.adjSlots ?? 5) > 5 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.meterView || !!features.distanceFeet || !!features.subjectAf || !!features.dspModernAf || !!features.modernTheme || !!features.iosStyle || !!features.handheldNight;
    const inPlaceMono = !grows && !!features.monoUnlock;
    const inPlaceLooks = !grows && !!features.lookLayout;
    const { fw, DEC, img, ranges } = await editPayload(officialRaw, edits, clarity, inPlaceMono, inPlaceLooks ? features.lookLayout : undefined);

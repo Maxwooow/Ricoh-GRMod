@@ -150,3 +150,18 @@ describe('subject recognition: where it is not offered', () => {
     await expect(e.buildFirmware([], [], [], { dateStamp: true, subjectAf: true })).rejects.toMatchObject({ code: 'bad-edit' });
   }, 60000);
 });
+
+describe('DSP Subject Recognition (dspModernAf)', () => {
+  it.skipIf(!existsSync(file121))('exposes dspModernAf on 1.21, builds cleanly, reads back, and refuses conflict with subjectAf', async () => {
+    const raw = new Uint8Array(readFileSync(file121));
+    const e = await Engine.open(raw);
+    expect(e.info.features.dspModernAf).toBe(true);
+    await expect(e.buildFirmware([], [], [], { dspModernAf: 1 } as unknown as BuildOptions)).rejects.toMatchObject({ code: 'bad-edit' });
+    await expect(e.buildFirmware([], [], [], { subjectAf: true, dspModernAf: true })).rejects.toMatchObject({ code: 'bad-edit' });
+    const built = await e.buildFirmware([], [], [], { dspModernAf: true });
+    const summary = await e.inspect(built.file);
+    expect(summary.verified).toBe(true);
+    expect(summary.dspModernAf).toBe(true);
+    expect(summary.subjectAf).toBeUndefined();
+  }, 120000);
+});

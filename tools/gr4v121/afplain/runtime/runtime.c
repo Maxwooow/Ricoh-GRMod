@@ -89,6 +89,11 @@ struct pl_state {
  struct aft_subject box;uint32_t box_id,box_tick;
  uint32_t latched,latch_id;struct aft_subject latch;   /* AF task only */
  volatile uint32_t cue_id,cue_tick;
+ uint32_t osd_valid,osd_miss,osd_last_tick,osd_box_tick;
+ uint32_t osd_x0,osd_y0,osd_x1,osd_y1;
+ uint32_t osd_runs,osd_hits;
+ uintptr_t osd_badge_root,osd_badge_view;
+ uint32_t osd_badge_ok_tick,osd_badge_state;   /* 0=hidden, 1=DSP (auto-hide ~4s), 2=NO DSP (persistent) */
 };
 typedef char state_bounded[(sizeof(struct pl_state)<=0x28000u)?1:-1];
 typedef char context_layout[(sizeof(struct s1_module_ctx)==80u)?1:-1];
@@ -143,7 +148,7 @@ static struct pl_state*state_or_create(void){
  if(!cas(&st()->state_word,0,1))return 0;
  s=((struct pl_state*(*)(uint32_t))0x53909154u)(sizeof(*s));
  if(!s||((uintptr_t)s&3u)||(uintptr_t)s<HEAP_BEGIN||(uintptr_t)s>HEAP_END-sizeof(*s)){barrier();st()->state_word=2;barrier();return 0;}
- zero(s,sizeof(*s));s->magic=PL_MAGIC;barrier();st()->state_word=(uint32_t)(uintptr_t)s;barrier();
+ zero(s,sizeof(*s));s->magic=PL_MAGIC;*(volatile uint32_t*)0x52c00100u=0u;barrier();st()->state_word=(uint32_t)(uintptr_t)s;barrier();
  return s;
 }
 /* ---- live view: LV task ------------------------------------------------ */
@@ -257,7 +262,7 @@ static uint32_t face_target(struct pl_state*s,uintptr_t ops,Gr4Point*target){
  * stock face or eye when a faceFollow build sees one, otherwise onto the cell the network picks.
  * The stock tracker or continuous AF then starts from there. With no answer the frame stays where
  * the user left it. Nothing is offered to the face getter. */
-static void place_frame(struct pl_state*s,const struct s1_module_ctx*k,uint32_t mode){
+static __attribute__((unused)) void place_frame(struct pl_state*s,const struct s1_module_ctx*k,uint32_t mode){
  struct subj_result result;struct subj_header h;Gr4PointResult p;Gr4Point target;uintptr_t ops=0;uint32_t age=0,status,col,row,face=0;
  bump(&st()->point_runs);st()->point_mode=mode;
  if(!cas(&s->s1_busy,0,1)){st()->point_last=GATE_BUSY;return;}
@@ -303,10 +308,7 @@ static void invalidate_box(struct pl_state*s){
 static void half_press(struct pl_state*s,const struct s1_module_ctx*k,const uint32_t*r){
  struct subj_result result;struct aft_subject subject;struct aft_bbox box;uint32_t gate,age=0,status=PL_MODEL_STALE,i;
  if(r[1]!=0x42410808u)return;                  /* not the AF START send */
- if((k->reserved[1]&4u)&&(i=follow_mode())!=0){
-  if(cas(&s->s1_busy,0,1)){invalidate_box(s);barrier();s->s1_busy=0;barrier();}
-  place_frame(s,k,i);return;
- }
+ /* Tracking AF (5) & Continuous AF (6) are left 100% native: never override user touch/track point. */
  bump(&st()->s1_runs);
  gate=mode_gate();
  if(gate==GATE_OK&&!cas(&s->s1_busy,0,1))gate=GATE_BUSY;
@@ -331,11 +333,12 @@ static void half_press(struct pl_state*s,const struct s1_module_ctx*k,const uint
    t1=cyc();st()->t_model=t1-t0;}
   st()->model_last=status;
   if(status!=SUBJ_OK){
-   /* no answer from the network: the middle 2x2 cells of its 12x8 grid, marked as cell 255 */
-   result.x0_q16=5u*5461u;result.x1_q16=7u*5461u;result.y0_q16=3u*8192u;result.y1_q16=5u*8192u;
-   result.best_score=0;result.second_score=0;result.best_index=255u;result.luma_variance=0;
-  }
-  {
+   /* no answer from the network: leave box withdrawn so stock Auto-area AF chooses normally */
+   st()->box[0]=0;st()->box[1]=0;st()->box[2]=0;st()->box[3]=0;
+   st()->score=0;st()->presence=0;st()->gated=255u;st()->texture=0;
+   for(i=0;i<4u;i++)st()->roi[i]=0;
+   bump(&st()->model_fail);
+  }else{
    box.left=result.x0_q16;box.top=result.y0_q16;box.right=result.x1_q16;box.bottom=result.y1_q16;
    st()->box[0]=box.left;st()->box[1]=box.top;st()->box[2]=box.right;st()->box[3]=box.bottom;
    /* record: best and runner-up score (1/256 of a logit), chosen cell, luma variance */
@@ -343,7 +346,7 @@ static void half_press(struct pl_state*s,const struct s1_module_ctx*k,const uint
    if(aft_map_bbox(&s->work_view,&box,&subject)){
     s->box_seq++;barrier();copy(&s->box,&subject,sizeof(subject));s->box_tick=s->tick?s->tick:1u;barrier();s->box_seq++;barrier();
     for(i=0;i<4u;i++)st()->roi[i]=((const uint32_t*)&subject.face)[i];
-    st()->box_tick=s->box_tick;bump(status==SUBJ_OK?&st()->model_ok:&st()->model_fail);
+    st()->box_tick=s->box_tick;bump(&st()->model_ok);
    }else{gate=GATE_MAP;bump(&st()->model_fail);}
   }
  }
@@ -423,7 +426,7 @@ static uint32_t getter(struct pl_state*s,const struct s1_module_ctx*k,const uint
  if(lr==LR_CATEGORY)bump(&st()->cat_calls);
  /* faceFollow build in Follow mode: the face only decides where the tracking frame starts
   * (place_frame); stock AF keeps its ordinary tracking category instead of the face category. */
- if((k->reserved[1]&8u)&&follow_mode()==5u){s->latched=0;zero((void*)out,60);if(lr==LR_CATEGORY)bump(&st()->no_box);return 1;}
+ /* Follow mode stays completely native; getter only augments Auto-Area AF when stock FotoNation sees no face. */
  if(nonzero((const void*)out,60)){s->latched=0;bump(&st()->native_wins);return 1;}
  if(lr==LR_CATEGORY){
   s->latched=0;
@@ -505,6 +508,166 @@ static void photo(const struct s1_module_ctx*k,uintptr_t owner,uint32_t op){
   barrier();s->s1_busy=0;barrier();
   (void)aft19_diag_append96_tag(maker,capacity,w,0xc7a2u);
  }
+#if defined(AFT19_ENABLE_DSP_DUMP) && AFT19_ENABLE_DSP_DUMP
+ {const uint8_t*dp=(const uint8_t*)AFT19_DSP_DUMP_VA;
+  if(dp[0]=='G'&&dp[1]=='R'&&dp[2]=='D'&&dp[3]=='S'&&dp[4]=='P'&&dp[5]=='D'&&dp[6]=='M'&&dp[7]=='P'){
+   (void)aft19_diag_append_blob_tag(maker,capacity,dp,AFT19_DSP_DUMP_BYTES,AFT19_DSP_DUMP_TAG);
+  }
+ }
+#endif
+}
+/* ---- LiveView FaceDetectionService OSD white-box injection (FD task) ---- */
+static inline int osd_ddr_ok(uintptr_t p){return (p-0x40000000u)<0xa0000000u;}
+static void fd_osd(struct pl_state*s,const struct s1_module_ctx*k,const uint32_t*r){
+ uintptr_t fds=r[4],fd_svc,res_arr;
+ uint32_t fd_w,fd_h,age=0,status=PL_MODEL_STALE;
+ struct subj_result result;struct subj_header h;
+ if(!osd_ddr_ok(fds))return;
+ fd_svc=r32(fds,0x38u);res_arr=r32(fds,0x78u);
+ if(!osd_ddr_ok(fd_svc)||!osd_ddr_ok(res_arr))return;
+ fd_w=*(const volatile uint16_t*)(fds+0xfcu);
+ fd_h=*(const volatile uint16_t*)(fds+0xfeu);
+ if(fd_w<48u||fd_w>2048u||fd_h<48u||fd_h>2048u)return;
+ /* Native FotoNation frontal face/eye always wins with zero latency */
+ if(r32(fd_svc,0x30u)!=0u){s->osd_valid=0u;s->osd_miss=0u;return;}
+ if(mode_gate()!=GATE_OK){s->osd_valid=0u;s->osd_miss=0u;return;}
+ /* Throttled background DSP inference (~8-10 Hz) in Auto-Area AF preview when stock FotoNation sees no face */
+ if((s->tick-s->osd_last_tick)>=4u&&cas(&s->s1_busy,0u,1u)){
+  s->osd_last_tick=s->tick;
+  if(newest_frame(s,&age)&&age<=PL_FRESH_TICKS){
+   zero(&result,sizeof(result));
+   status=(uint32_t)subj_check(k->model,k->model_bytes,&h);
+   if(!status&&(h.in_w!=TW||h.in_h!=TH))status=SUBJ_BAD_MODEL;
+   if(!status)status=(uint32_t)subj_run(s->work_rgb,k->model,k->model_bytes,s->net_work,sizeof(s->net_work),&result);
+   s->osd_runs++;
+   if(status==SUBJ_OK){
+    struct aft_bbox pbox;struct aft_subject psubj;
+    s->osd_x0=result.x0_q16;s->osd_y0=result.y0_q16;
+    s->osd_x1=result.x1_q16;s->osd_y1=result.y1_q16;
+    s->osd_box_tick=s->tick?s->tick:1u;
+    s->osd_valid=1u;s->osd_miss=0u;s->osd_hits++;
+    pbox.left=result.x0_q16;pbox.top=result.y0_q16;pbox.right=result.x1_q16;pbox.bottom=result.y1_q16;
+    if(aft_map_bbox(&s->work_view,&pbox,&psubj)){
+     s->box_seq++;barrier();copy(&s->box,&psubj,sizeof(psubj));s->box_tick=s->osd_box_tick;s->box_seq++;barrier();
+    }
+   }else{
+    s->osd_miss++;
+    if(s->osd_miss>=2u)s->osd_valid=0u;
+   }
+  }
+  barrier();s->s1_busy=0u;barrier();
+ }
+ /* Submit cached AI box to m_DetectedFaceResult[0] so stock UpdateFaceDetectionResult draws white box */
+ if(s->osd_valid&&s->osd_box_tick&&(s->tick-s->osd_box_tick)<=24u){
+  uint32_t left=(s->osd_x0*fd_w)>>8;
+  uint32_t top=(s->osd_y0*fd_h)>>8;
+  uint32_t right=(s->osd_x1*fd_w)>>8;
+  uint32_t bottom=(s->osd_y1*fd_h)>>8;
+  uint32_t bw=(right>left)?(right-left):0x2400u;
+  uint32_t bh=(bottom>top)?(bottom-top):0x2400u;
+  uint32_t cx=left+(bw>>1),cy=top+(bh>>1);
+  uint32_t max_w=fd_w<<8,max_h=fd_h<<8,fid;
+  if(bw<0x2400u)bw=0x2400u;
+  if(bh<0x2400u)bh=0x2400u;
+  if(bw>0x7000u)bw=0x7000u;
+  if(bh>0x7000u)bh=0x7000u;
+  if(bw>max_w)bw=max_w;
+  if(bh>max_h)bh=max_h;
+  left=(cx>(bw>>1))?(cx-(bw>>1)):0u;
+  top=(cy>(bh>>1))?(cy-(bh>>1)):0u;
+  if(left+bw>max_w)left=max_w-bw;
+  if(top+bh>max_h)top=max_h-bh;
+  zero((void*)res_arr,0x64u);
+  *(volatile uint32_t*)(res_arr+0x00u)=left;
+  *(volatile uint32_t*)(res_arr+0x04u)=top;
+  *(volatile uint32_t*)(res_arr+0x08u)=bw;
+  *(volatile uint32_t*)(res_arr+0x0cu)=bh;
+  *(volatile uint32_t*)(res_arr+0x4cu)=95u;
+  fid=r32(fds,0x118u);if(!fid)fid=1u;
+  *(volatile uint32_t*)(res_arr+0x50u)=fid;
+  *(volatile uint32_t*)(fds+0x100u)=left+(bw>>1);
+  *(volatile uint32_t*)(fds+0x104u)=top+(bh>>1);
+  *(volatile uint32_t*)(fds+0x108u)=bw;
+  *(volatile uint32_t*)(fds+0x10cu)=bh;
+  *(volatile uint32_t*)(fds+0x118u)=fid;
+  *(volatile uint32_t*)(fds+0x11cu)=fid;
+  *(volatile uint8_t*)(fds+0x13cu)=1u;
+  *(volatile uint8_t*)(fds+0x121u)=0u;
+  *(volatile uint16_t*)(fds+0x124u)=0u;
+  *(volatile uint32_t*)(fd_svc+0x30u)=1u;
+  *(volatile uint32_t*)(fd_svc+0x34u)=0u;
+ }
+}
+/* ---- LiveView minimal DSP status OSD badge (UI task, GR IV 1.21) -------- */
+struct osd_badge_desc { uint8_t type,pad[3]; int32_t x,y,w,h; };
+#define OSD_VIEW_FACTORY 0x535adadcu
+#define OSD_ADD_CHILD    0x535abd50u
+#define OSD_SET_VISIBLE  0x535ad6acu
+#define OSD_SET_TEXT     0x53590db8u
+#define OSD_SET_ALIGN    0x53590d64u
+#define OSD_SET_FONT     0x53590d80u
+#define OSD_SET_EDGE     0x53590eb8u
+#define OSD_DSP_STATUS   0x52c00100u
+#define OSD_DSP_MAGIC    0x44535032u
+#define OSD_BADGE_OK_TICKS 120u
+#define OSD_BADGE_FAIL_STREAK 3u
+static inline int ram_view(uintptr_t p){return p>=0x54000000u&&p<0x60000000u&&!(p&3u);}
+static inline int rtos_fn(uintptr_t p){return p>=0x53000000u&&p<0x55000000u&&!(p&3u);}
+static void lv_badge_update(struct pl_state*s,const uint32_t*r){
+ uintptr_t lv=r[0],root,v;uint32_t want=0u;
+ if(!ram_view(lv))return;
+ root=r32(lv,0x15cu);
+ if(!ram_view(root))return;
+ if(s->osd_badge_root!=root){
+  struct osd_badge_desc d;
+  d.type=0u;d.pad[0]=0u;d.pad[1]=0u;d.pad[2]=0u;
+  d.x=458;d.y=10;d.w=78;d.h=20;
+  v=((uintptr_t(*)(const struct osd_badge_desc*))OSD_VIEW_FACTORY)(&d);
+  if(!ram_view(v))return;
+  ((void(*)(uintptr_t,uintptr_t))OSD_ADD_CHILD)(root,v);
+  ((void(*)(uintptr_t,uint32_t))OSD_SET_ALIGN)(v,1u);
+  ((void(*)(uintptr_t,uint32_t,uint32_t))OSD_SET_FONT)(v,0x10u,0x10u);
+  ((void(*)(uintptr_t,uint32_t))OSD_SET_EDGE)(v,1u);
+  ((void(*)(uintptr_t,uint32_t))OSD_SET_VISIBLE)(v,0u);
+  s->osd_badge_root=root;s->osd_badge_view=v;s->osd_badge_state=0u;
+ }
+ v=s->osd_badge_view;
+ if(!ram_view(v))return;
+ if(r32(OSD_DSP_STATUS,0u)==OSD_DSP_MAGIC){
+  uint32_t loaded=r32(OSD_DSP_STATUS,4u);
+  uint32_t fails=r32(OSD_DSP_STATUS,40u);
+  if(fails>=OSD_BADGE_FAIL_STREAK||(!loaded&&fails>0u)){
+   s->osd_badge_ok_tick=0u;
+   want=2u;
+  }else if(loaded){
+   if(!s->osd_badge_ok_tick||s->osd_badge_state==2u)s->osd_badge_ok_tick=s->tick?s->tick:1u;
+   if((s->tick-s->osd_badge_ok_tick)<=OSD_BADGE_OK_TICKS)want=1u;
+  }
+ }
+ if(want!=s->osd_badge_state){
+  if(want==0u){
+   ((void(*)(uintptr_t,uint32_t))OSD_SET_VISIBLE)(v,0u);
+  }else{
+   char txt[12];
+   if(want==1u){txt[0]='D';txt[1]='S';txt[2]='P';txt[3]='A';txt[4]='F';txt[5]=0;}
+   else{txt[0]='!';txt[1]='D';txt[2]='S';txt[3]='P';txt[4]=' ';txt[5]='A';txt[6]='F';txt[7]=0;}
+   ((void(*)(uintptr_t,const char*))OSD_SET_TEXT)(v,txt);
+   ((void(*)(uintptr_t,uint32_t))OSD_SET_VISIBLE)(v,1u);
+  }
+  s->osd_badge_state=want;
+ }
+}
+static void lv_badge_free(struct pl_state*s,const uint32_t*r){
+ uintptr_t views=r[1],v,vt,dtor;uint32_t cnt=r[2];
+ if(!cnt||!ram_view(views)||!s->osd_badge_root)return;
+ if(r32(views,0u)!=s->osd_badge_root)return;
+ v=s->osd_badge_view;
+ s->osd_badge_root=0u;s->osd_badge_view=0u;s->osd_badge_state=0u;
+ if(!ram_view(v))return;
+ vt=r32(v,0u);
+ if(!rtos_fn(vt))return;
+ dtor=r32(vt,4u);
+ if(rtos_fn(dtor))((void(*)(uintptr_t))dtor)(v);
 }
 uint32_t af_s1_dispatch(uint32_t op,uintptr_t a,uintptr_t b,const struct s1_module_ctx*k){
  struct pl_state*s;uint32_t*r=(uint32_t*)a;(void)b;
@@ -521,6 +684,9 @@ uint32_t af_s1_dispatch(uint32_t op,uintptr_t a,uintptr_t b,const struct s1_modu
  /* End of a stock AF pass: region/rectangle reads outside a pass get the stock answer again. */
  case PL_OP_AF_END:st()->seen|=64u;if(r[5]==CAF&&(s=state())!=0)s->latched=0;return 0;
  case PL_OP_SOUND:st()->seen|=8u;return (s=state())!=0?sound(s,k,r):0;
+ case PL_OP_FD_OSD:st()->seen|=256u;if((s=state())!=0)fd_osd(s,k,r);return 0;
+ case PL_OP_LV_UPDATE:if((s=state())!=0)lv_badge_update(s,r);return 0;
+ case PL_OP_LV_FREE:if((s=state())!=0)lv_badge_free(s,r);return 0;
  default:return 0;
  }
 }
