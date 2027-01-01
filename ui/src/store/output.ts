@@ -11,7 +11,7 @@ import { scheduleSave } from './families';
 import { nameProblem } from './slots';
 import { extraSpecs, hasExtraErrors, lookLayoutSpec } from './looks';
 import { menuPictures, menuReady } from './wall';
-import { GR3X_SOFT_FOCUS, adjSlotsOf, batteryOn, brightAutoOf, customGridOf, directFlashOn, exposurePreviewOn, filmGrainOn, flashTtlOn, hdrOn, hlgPhotoOn, handheldNightOn, subjectAfOn, lockProtectOn, modernThemeOn, afDistanceOn, videoAfOn, dimLightAfOn, awbLearnOn, wbPerLookOn, customsFirstOn, lookMenuOn, constantLightOn, movieExposureOn, sensorShiftOn, movie4kOn, movieSrOn, distanceFeetOn, monoUnlockOn, shadowLearnOn, softOn } from './features';
+import { GR3X_SOFT_FOCUS, adjSlotsOf, batteryOn, brightAutoOf, customGridOf, directFlashOn, exposurePreviewOn, filmGrainOn, flashTtlOn, hdrOn, hlgPhotoOn, handheldNightOn, subjectAfOn, lockProtectOn, modernThemeOn, afDistanceOn, videoAfOn, dimLightAfOn, awbLearnOn, wbPerLookOn, customsFirstOn, lookMenuOn, constantLightOn, meterViewOn, movieExposureOn, sensorShiftOn, movie4kOn, movie3kOn, movieSrOn, distanceFeetOn, monoUnlockOn, shadowLearnOn, softOn } from './features';
 import { hasRatioErrors, ratioShadeOn, ratioSpecs, toneLabel } from './ratios';
 import { canEject } from './photo';
 import { fmtSize, recordBuild, refreshCopies } from './copies';
@@ -190,7 +190,9 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
   const movieExposure = !stock && movieExposureOn();
   const constantLight = !stock && constantLightOn();
   const sensorShift = !stock && sensorShiftOn();
+  const meterView = !stock && meterViewOn();
   const movie4k = !stock && movie4kOn();
+  const movie3k = !stock && movie3kOn();
   const movieSr = !stock && movieSrOn();
   const distanceFeet = !stock && distanceFeetOn();
   const brightAuto = stock ? false : brightAutoOf();
@@ -215,7 +217,7 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
   if (lookMenu && (dateStamp || pictures.length > 0)) { toast(t('lookMenuConflict'), 'error'); return; }
   const films = filmCountChoosable() ? state.filmCount : 0;
   const lookLayout = stock ? undefined : lookLayoutSpec();
-  if (!stock && changes.length === 0 && ratios.length === 0 && !soft && !dateStamp && !monoUnlock && !directFlash && !hdr && !hlgPhoto && !exposurePreview && !filmGrain && !shadowLearn && !battery && !customGrid && !framing && !flashTtl && !handheldNight && !subjectAf && !lockProtect && !modernTheme && !afDistance && !videoAf && !dimLightAf && !awbLearn && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !constantLight && !brightAuto && adjSlots === 5 && extras.length === 0 && pictures.length === 0 && films === 0 && !lookLayout) { toast(t('nothingToDo'), 'info'); return; }
+  if (!stock && changes.length === 0 && ratios.length === 0 && !soft && !dateStamp && !monoUnlock && !directFlash && !hdr && !hlgPhoto && !exposurePreview && !filmGrain && !shadowLearn && !battery && !customGrid && !framing && !flashTtl && !handheldNight && !subjectAf && !lockProtect && !modernTheme && !afDistance && !videoAf && !dimLightAf && !awbLearn && !movieExposure && !sensorShift && !movie4k && !movie3k && !movieSr && !distanceFeet && !constantLight && !meterView && !brightAuto && adjSlots === 5 && extras.length === 0 && pictures.length === 0 && films === 0 && !lookLayout) { toast(t('nothingToDo'), 'info'); return; }
   const fresh = newFirmwareWarning(sourceInfo);
   // The cannot-go-back warning is a paragraph (the dialog's lines are cut to one line each).
   // GR III / IIIx cannot take a firmware over Wi-Fi (only the GR IV's camera has that interface).
@@ -250,8 +252,8 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
     if (lockProtect) lines.push(t('navLockProtect'));
     if (afDistance) lines.push(t('navAfDistance'));
     if (handheldNight) lines.push(t('navNight'));
-    if (modernTheme) lines.push(t('themeLine'));
-    // Video Recording Enhancements: the three go together (store/features.ts)
+    if (modernTheme) lines.push(t(state.theme === 'ios' ? 'themeLineIos' : 'themeLine'));
+    // Video Recording Enhancements: one switch for all of them (store/features.ts)
     if (videoAf && movie4k && movieSr) lines.push(t('navVideoPlus'));
     else if (videoAf) lines.push(t('navVideoAf'));
     if (dimLightAf) lines.push(t('navDimAf'));
@@ -259,8 +261,10 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
     if (movieExposure) lines.push(t('navMovieExp'));
     if (constantLight) lines.push(t('navLamp'));
     if (sensorShift) lines.push(t('navShift'));
+    if (meterView) lines.push(t('navMeter'));
     if (movie4k && !(videoAf && movieSr)) lines.push(t('navMovie4k'));
     if (movieSr && !(videoAf && movie4k)) lines.push(t('navMovieSr'));
+    if (movie3k && !(videoAf && movie4k && movieSr)) lines.push(t('navMovie3k'));
     if (distanceFeet) lines.push(t('unitsLine'));
     if (wbPerLook) lines.push(t('navWbLook'));
     if (customsBeforeFilms) lines.push(t('navCustomsFirst'));
@@ -286,7 +290,7 @@ export async function outputFirmware(dest: Dest, stock = false): Promise<void> {
       set({ busy: t('building') });
       const clarity = soft && sourceInfo.features.softFocus === 'clarity' ? [...GR3X_SOFT_FOCUS] : [];
       const built = await engine.build(changes.map((c) => c.request), ratios, clarity,
-        { ...(brightAuto ? { brightAuto } : {}), adjSoftFocus: soft && sourceInfo.features.softFocus === 'adj', dateStamp, monoUnlock, ...(directFlash ? { directFlash } : {}), ...(ratioShade ? { ratioShade, ratioShadeTone: state.ratioShadeTone } : {}), ...(hdr ? { hdrGainMap: true } : {}), ...(hlgPhoto ? { hlgPhoto: true } : {}), ...(exposurePreview ? { exposurePreview: true } : {}), ...(shadowLearn ? { shadowLearn: true } : {}), ...(battery ? { batteryPercent: true } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(filmGrain ? { filmGrain: true } : {}), ...(flashTtl ? { flashTtl: true } : {}), ...(subjectAf ? { subjectAf: true } : {}), ...(lockProtect ? { lockProtect: true } : {}), ...(modernTheme ? { theme: 'modern' as const } : {}), ...(afDistance ? { afDistance: true } : {}), ...(handheldNight ? { handheldNight: true } : {}), ...(videoAf ? { videoAf: true } : {}), ...(dimLightAf ? { dimLightAf: true } : {}), ...(awbLearn ? { awbLearn: true } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(lookMenu ? { liveLayout: true, lookMenu: true } : {}), ...(halationAll ? { halationAll: true } : {}), ...(movieExposure ? { movieExposure: true } : {}), ...(sensorShift ? { sensorShift: true } : {}), ...(movie4k ? { movie4k: true } : {}), ...(movieSr ? { movieSr: true } : {}), ...(distanceFeet ? { distanceFeet: true } : {}), ...(constantLight ? { constantLight: true } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(extras.length ? { extraSlots: extras } : {}), ...(pictures.length ? { shutdownPictures: pictures } : {}),
+        { ...(brightAuto ? { brightAuto } : {}), adjSoftFocus: soft && sourceInfo.features.softFocus === 'adj', dateStamp, monoUnlock, ...(directFlash ? { directFlash } : {}), ...(ratioShade ? { ratioShade, ratioShadeTone: state.ratioShadeTone } : {}), ...(hdr ? { hdrGainMap: true } : {}), ...(hlgPhoto ? { hlgPhoto: true } : {}), ...(exposurePreview ? { exposurePreview: true } : {}), ...(shadowLearn ? { shadowLearn: true } : {}), ...(battery ? { batteryPercent: true } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(filmGrain ? { filmGrain: true } : {}), ...(flashTtl ? { flashTtl: true } : {}), ...(subjectAf ? { subjectAf: true } : {}), ...(lockProtect ? { lockProtect: true } : {}), ...(modernTheme ? { theme: state.theme === 'ios' ? 'ios' as const : 'modern' as const } : {}), ...(afDistance ? { afDistance: true } : {}), ...(handheldNight ? { handheldNight: true } : {}), ...(videoAf ? { videoAf: true } : {}), ...(dimLightAf ? { dimLightAf: true } : {}), ...(awbLearn ? { awbLearn: true } : {}), ...(wbPerLook ? { wbPerLook: true } : {}), ...(customsBeforeFilms ? { customsBeforeFilms: true } : {}), ...(lookMenu ? { liveLayout: true, lookMenu: true } : {}), ...(halationAll ? { halationAll: true } : {}), ...(movieExposure ? { movieExposure: true } : {}), ...(sensorShift ? { sensorShift: true } : {}), ...(movie4k ? { movie4k: true } : {}), ...(movie3k ? { movie3k: true } : {}), ...(movieSr ? { movieSr: true } : {}), ...(distanceFeet ? { distanceFeet: true } : {}), ...(constantLight ? { constantLight: true } : {}), ...(meterView ? { meterView: true } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(extras.length ? { extraSlots: extras } : {}), ...(pictures.length ? { shutdownPictures: pictures } : {}),
           ...(films ? { filmCount: films } : {}), ...(lookLayout ? { lookLayout } : {}) });
       if (!Object.values(built.checks).every((v) => v === true)) throw new EngineError('selfcheck-failed', 'self-check');
       file = built.file;

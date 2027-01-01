@@ -500,7 +500,7 @@ export function installShiftFn(patch: Patch, core: ShiftCode): void {
   if ((heldLength & 0xffffff00) >>> 0 !== 0xe2846000) fail('unexpected-layout', 'the held Movie button\'s function list length is not as expected');
   const held = [...patch.read(heldAt, heldLength & 0xff)];
   const official = patch.read(HELD_LIST, HELD_LIST_OFFICIAL.length);
-  if (!HELD_LIST_OFFICIAL.every((v, i) => official[i] === v && held[i] === v) || held.length > HELD_LIST_OFFICIAL.length + 1 || held.includes(FN_SHIFT)) fail('unexpected-layout', 'the held Movie button\'s function list is not as expected');
+  if (!HELD_LIST_OFFICIAL.every((v, i) => official[i] === v && held[i] === v) || held.length > HELD_LIST_OFFICIAL.length + 2 || held.includes(FN_SHIFT)) fail('unexpected-layout', 'the held Movie button\'s function list is not as expected');
   held.push(FN_SHIFT);
   const heldList = patch.append(Uint8Array.from(held), 16);
   patch.setWord(HELD_LIST_LOW, movWord(4, lo(heldList)), 'sensor shift: held Movie button function list, low half');

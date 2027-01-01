@@ -25,7 +25,7 @@ import { assembleWords, branchTarget, branchWord, movImmediate, movWord, wordsTo
 import { FACTORY, MAG_BITS } from './facts';
 import { playbackRectangles, planRatio, sourceRectangles } from './geometry';
 import type { RatioGeometry } from './geometry';
-import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon } from './icon';
+import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon, ratioLabel } from './icon';
 import { linkNative } from './native-link';
 import { installAdjSoftFocus } from './softfocus';
 import { installDirectFlash } from './directflash';
@@ -41,11 +41,13 @@ import { installShadowLearn } from './shadowml';
 import { installFilmGrain } from './grain';
 import { installFlashTtl } from './flttl';
 import { installVideoAf } from './videoaf';
+import { installAppleTouch } from './uiskin/apple-touch';
 import { installSubjectAf } from './subjectaf';
 import { installAwbLearn } from './awb2';
-import { handNightStillLine, installHandNight } from './handnight';
+import { HN_LAST_LAYOUT, handNightStillLine, installHandNight } from './handnight';
 import { OFFICIAL_ITEMS, WIDE_ITEMS_MAX } from './menuwide';
-import { CINEMA_STYLES, EXTRA_FIRST_STYLE, FACTORY_STYLES, MAX_EXTRA_SLOTS, installExtraSlots, installHalation } from './slots';
+import { CINEMA_STYLES, EXTRA_FIRST_STYLE, FACTORY_STYLES, MAX_EXTRA_SLOTS, installExtraSlots, installHalation, standardColour } from './slots';
+import { appleAddedTile } from './uiskin/apple-tiles';
 import { hlgSlotSpec, installHlgHook } from './hlg';
 import { HALATION_TEST, halationLight } from './halation';
 import type { HalationLook } from './halation';
@@ -66,10 +68,14 @@ import { installRatioShade } from './shade';
 import { GRID_SELECT, shadeSetting, installGridStyleMenu, installShadeList, installShadePalette, installTtlFlashNames, installViewAssets, shadeStillLine } from './viewmenu';
 import type { ShadeTone } from './shade';
 import { installExposurePreviewOff } from './lvpreview';
+import { installMeterLog } from './meterlog';
+import { installMeterView, installMeterViewModule, installMeterViewRam } from './meterview';
+import { installMeterAdj, installMeterFn, installMeterIcon, installMeterMenu, installMeterTexts, meterStillLine } from './metermenu';
 import { installMovieExposure } from './movieexp';
 import { installLockProtect } from './lockprotect';
 import { installAfDistance } from './afdist';
-import { MOVIE_4K_BIT, MOVIE4K_LATCH, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
+import { MOVIE_3K_BIT, MOVIE_4K_BIT, MOVIE4K_LATCH, MOVIE_SENSOR_SR_BIT, installMovie4k } from './movie4k';
+import { installMovie3k } from './movie3k';
 import { VIDEOAF_FRESH, installMovie4kAf } from './movie4kaf';
 import { installMovieSr, installMovieSrAssets } from './moviesr';
 import { installDistanceFeet } from './units';
@@ -217,10 +223,18 @@ export interface ExtensionFeatures {
   movieExposure?: boolean;
   /** The front lamp kept lit, switched in the still menu, on the ADJ lever and by an Fn function (`lamp.ts`); 1.20 and 1.21. */
   constantLight?: boolean;
+  /**
+   * The zone metering display (GR IV 1.20 / 1.21): at a half-press the live view shows, zone by zone, how far the scene is
+   * from the exposure set, and can draw the same into the picture; a line of the still menu with its settings, an ADJ lever
+   * function and an Fn function (`meterview.ts`, `metermenu.ts`). Not with an interface theme.
+   */
+  meterView?: boolean;
   /** The picture moved and turned by hand with the shake reduction unit (`shift.ts`); 1.20 and 1.21. Off unless asked for. */
   sensorShift?: boolean;
   /** 4K movies: Frame Rate / Resolution in the movie menu (`movie4k.ts`); 1.20 and 1.21. Off unless asked for. */
   movie4k?: boolean;
+  /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (`movie3k.ts`); 1.20 and 1.21. With `movie4k` the Resolution list has FHD, 3K and 4K. */
+  movie3k?: boolean;
   /** Movie SR with Off / Sensor Shift / Electronic (`moviesr.ts`); 1.20 and 1.21. Off unless asked for. */
   movieSr?: boolean;
   /** Snap Focus Distance and the manual focus scale in feet and inches (`units.ts`); 1.20 and 1.21. Metres unless asked for. */
@@ -245,6 +259,12 @@ export interface ExtensionFeatures {
   afDistance?: boolean;
   /** Handheld Night (`handnight.ts`): a line of the still menu; in the dark one press takes 4 frames, merged in the camera; 1.20 and 1.21. Off unless asked for. */
   handheldNight?: boolean;
+  /**
+   * iOS Style (`uiskin/apple-live.ts`, `uiskin/apple-touch.ts`): instead of the Modern theme, never with it. The live view in the
+   * style of the iPhone camera app, with touch on its right side, its white balance / Image Control panels and filter pages, the
+   * theme's ADJ, direct pages and playback; the MENU stays the camera's (`uiskin/stockmenu.ts`). Off unless asked for.
+   */
+  iosStyle?: boolean;
   /** BT.2100 HLG Photo dedicated added Image Control slot (`hlg.ts`; GR IV 1.11, 1.20, 1.21). */
   hlgPhoto?: boolean;
 }
@@ -274,6 +294,10 @@ export interface TestOptions {
   afDistance?: boolean;
   /** Flash TTL: the module writes its record of each shot to the card (the camera's file service; see `flttl.ts`). */
   flashTtlFiles?: boolean;
+  /** The live view's block statistics written to the card at a half-press (`meterlog.ts`); not with flash TTL (the same call). */
+  meterLog?: boolean;
+  /** The zone metering display writes its state to the card at each release of a half-press (`meterview.ts`). */
+  meterViewDump?: boolean;
 }
 
 /** Test builds only: the halation module's status (the 44 bytes before the heap; Direct Flash diagnostics' word otherwise). */
@@ -1179,7 +1203,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   const shutdown = features.shutdown && features.shutdown.pictures.length > 0 ? features.shutdown : undefined;
   const cinema = (['CY', 'CG'] as const).filter((id) => features.cinemaHalation?.[id] === true);
   const adjSlots = features.adjSlots && features.adjSlots > 5 ? features.adjSlots : 0;
-  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.afDistance || !!features.handheldNight;
+  const extra = !!features.brightAuto || !!features.exposurePreview || !!features.adjSoftFocus || !!features.dateStamp || !!features.monoUnlock || slots.length > 0 || !!shutdown || !!features.guard || cinema.length > 0 || !!features.directFlash || adjSlots > 0 || !!features.hdrGainMap || !!features.batteryPercent || !!features.customGrid || !!features.framing || !!features.ratioShade || !!features.shadowLearn || !!features.filmGrain || !!features.flashTtl || !!features.videoAf || !!features.awbLearn || !!features.movieExposure || !!features.sensorShift || !!features.movie4k || !!features.movie3k || !!features.movieSr || !!features.constantLight || !!features.distanceFeet || !!features.subjectAf || !!features.lockProtect || !!features.modernTheme || !!features.iosStyle || !!features.afDistance || !!features.handheldNight;
   if (features.customGrid && (!validCustomGrid(features.customGrid) || isCameraGrid(features.customGrid))) fail('internal', 'a custom grid must differ from the camera’s');
   if (features.framing && features.customGrid) fail('internal', 'custom grid lines and framing guides together');
   if (features.framing) {
@@ -1200,7 +1224,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
   if (features.modernTheme !== undefined && typeof features.modernTheme !== 'boolean') fail('bad-edit', 'modernTheme must be boolean');
   // The theme draws the ADJ lever's strip for the camera's five slots and binds its views at the call that adjslots.ts also takes.
-  if (features.modernTheme && adjSlots > 0) fail('bad-edit', 'the Modern theme cannot be combined with more than five ADJ slots yet');
+  if (features.iosStyle && adjSlots > 0) fail('bad-edit', 'iOS 27 Camera Style cannot be combined with more than five ADJ slots yet');
   if (features.shadowLearn !== undefined && typeof features.shadowLearn !== 'boolean') fail('bad-edit', 'shadowLearn must be boolean');
   // Its two RAM words are those of the diagnostics of Direct Flash and halation and the HDR gain map's counters (test builds).
   if (features.shadowLearn && (test.directFlashDiag || test.hdrDiag || test.halationDiag)) fail('internal', 'the learned shadow correction cannot be built with diagnostics');
@@ -1210,7 +1234,8 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (features.awbLearn !== undefined && typeof features.awbLearn !== 'boolean') fail('bad-edit', 'awbLearn must be boolean');
   if (features.movieExposure !== undefined && typeof features.movieExposure !== 'boolean') fail('bad-edit', 'movieExposure must be boolean');
   if (features.constantLight !== undefined && typeof features.constantLight !== 'boolean') fail('bad-edit', 'constantLight must be boolean');
-  for (const name of ['sensorShift', 'movie4k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
+  if (features.meterView !== undefined && typeof features.meterView !== 'boolean') fail('bad-edit', 'meterView must be boolean');
+  for (const name of ['sensorShift', 'movie4k', 'movie3k', 'movieSr', 'distanceFeet', 'subjectAf', 'lockProtect', 'afDistance', 'handheldNight', 'iosStyle'] as const) if (features[name] !== undefined && typeof features[name] !== 'boolean') fail('bad-edit', `${name} must be boolean`);
   if (features.wbPerLook !== undefined && typeof features.wbPerLook !== 'boolean') fail('bad-edit', 'wbPerLook must be boolean');
   if (features.wbPerLook && slots.length === 0) fail('bad-edit', 'white balance per look needs at least one added Image Control slot');
   if (features.halationAll !== undefined && typeof features.halationAll !== 'boolean') fail('bad-edit', 'halationAll must be boolean');
@@ -1229,8 +1254,9 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     installDevelop(p, scale, ratios);
     // Test 084: how dark is chosen in the camera menu (`viewmenu.ts`); the tone of 1.11 does not apply.
     if (features.ratioShade) {
-      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme));
-      installShadePalette(patch, !!features.modernTheme);
+      // Both themes answer the palette numbers 232.. with their own colours (uiskin/runtime.ts installUiSkinPalette).
+      installRatioShade(p, get, scale, shadeSetting(!!features.modernTheme || !!features.iosStyle));
+      installShadePalette(patch, !!features.modernTheme || !!features.iosStyle);
     }
     installRaw(patch, ratios);
     installState(patch, ratios, menu.activeBitmap);
@@ -1244,7 +1270,7 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   const ep = features.exposurePreview ? lineOpts : null;
   if (ep && test.exposurePreviewOff) fail('internal', 'exposure preview: the setting or always off, not both');
   // The last ADJ lever function: the camera's 0x14, then exposure preview's, Constant Light's and Sensor Shift's.
-  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0);
+  const lastAdj = 0x14 + (ep ? 1 : 0) + (features.constantLight ? 1 : 0) + (features.sensorShift ? 1 : 0) + (features.meterView ? 1 : 0);
   if (features.adjSoftFocus) icons = installAdjSoftFocus(patch, icons, lastAdj);
   // Test 084: the custom grids as values of the Grid Style list (its record in place, before any
   // addition copies the list table), their texts and icons, and the shade's.
@@ -1262,6 +1288,12 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     stillLines.push(...exposurePreviewStillLines(patch, lineOpts));
   }
   if (features.ratioShade) stillLines.push(shadeStillLine(patch));
+  // The zone metering display (test builds): its texts and its line, last of the Exposure Settings page.
+  if (features.meterView) {
+    installMeterTexts(patch);
+    icons = installMeterIcon(patch, icons);
+    stillLines.push(meterStillLine(patch));
+  }
   // Constant Light: the lamp's code, then its line (after AF Assist Light), name and icon.
   const lamp = features.constantLight ? installLampCore(patch) : null;
   if (lamp) {
@@ -1290,7 +1322,9 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     if (!fixed) icons = installDateStampMenu(patch, icons, stillLines);
     if (look && slots.length === 0) installLookStash(patch);
   }
-  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : 'handheld night');
+  // The zone metering display's module and its place at the JPEG step: after the date imprint, before halation and the HDR gain map.
+  const meter = features.meterView ? installMeterViewModule(patch, { dump: !!test.meterViewDump }) : null;
+  if (stillLines.length && (!features.dateStamp || test.dateStampFixed)) installStillLines(patch, stillLines, lineOpts ? 'exposure preview and soft focus' : hdrDraw ? 'HDR gain map' : features.ratioShade ? 'live-view shade' : lamp ? 'constant light' : features.meterView ? 'zone metering' : 'handheld night');
   // Halation: added slots that have it, Cinema slots with a preset that are asked to; with halationAll
   // (halation-all.ts) every look, the factory ones and the added ones.
   const halation: HalationLook[] = [];
@@ -1336,25 +1370,30 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   if (lineOpts) installExposurePreviewLists(patch, lineOpts);
   if (features.ratioShade) installShadeList(patch);
   if (lamp) installLampList(patch, lamp);
+  if (features.meterView) installMeterMenu(patch);
   // Exposure preview on the ADJ lever: the function table copied with a 22nd function (after soft
   // focus and Direct Flash, which change its records in place; before the ADJ slots' module, which reads it).
   const epTable = ep ? installExposurePreviewAdj(patch, ep) : 0;
   // Constant Light on the ADJ lever (one more function, after exposure preview's) and as an Fn function.
   const lampTable = lamp ? installLampAdj(patch, lamp, lampAdjFunction(!!ep)) : epTable;
   if (lamp) installLampFn(patch, lamp);
+  if (features.meterView) installMeterFn(patch);
   // Sensor Shift on the ADJ lever (one more function, the last) and as an Fn function (after Constant Light's, which copies the lists first).
-  const adjTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
+  const shiftTable = shift ? installShiftAdj(patch, shift, shiftAdjFunction(!!ep, !!lamp)) : lampTable;
+  // The zone metering display on the ADJ lever (the last function, after Sensor Shift's).
+  const adjTable = features.meterView ? installMeterAdj(patch, lastAdj) : shiftTable;
   if (shift) installShiftFn(patch, shift);
   // The movie menu: Movie SR's three values; Frame Rate / Resolution (a submenu and a list more, after the others).
   // With the movie AF as well, Movie SR is Off or Sensor Shift (FHD and 4K): Electronic's margin would cut the AF's phase data.
-  if (features.movieSr) installMovieSr(patch, shift, { electronic: !features.videoAf });
-  if (features.movie4k) installMovie4k(patch, { phaseAf: !!features.videoAf });
+  const movieSr = features.movieSr ? installMovieSr(patch, shift, { electronic: !features.videoAf }) : null;
+  const movieRes = features.movie3k ? installMovie3k(patch, { uhd: !!features.movie4k, phaseAf: !!features.videoAf })
+    : features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
   // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
-  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
+  if (adjSlots > 0) installAdjSlots(patch, adjSlots, { themed: !!features.modernTheme || !!features.iosStyle, ...(adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {}) });
   if (ep) installExposurePreviewLive(patch, ep);
   else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
   // Last: wraps every other settings save/load and user-mode recall hook.
-  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) } : {}) });
+  if (features.guard) installSettingsGuard(patch, { slots: slots.length, ratios: ratios.length > 0, adjSoftFocus: !!features.adjSoftFocus, ...(features.lookLayout ? { hiddenLooks: features.lookLayout.hidden } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.hdrGainMap ? { hdr: true } : {}), ...(ep ? { exposurePreview: true } : {}), ...(lamp || shift || features.meterView ? { lastAdjFunction: lastAdj } : {}), ...(features.movieSr || features.movie4k || features.movie3k ? { movieBits: (features.movieSr ? MOVIE_SENSOR_SR_BIT : 0) | (features.movie4k ? MOVIE_4K_BIT : 0) | (features.movie3k ? MOVIE_3K_BIT : 0) } : {}) });
   if (features.brightAuto) installBrightAuto(patch, features.brightAuto === 'balanced' ? 'balanced' : 'bright');
   if (features.batteryPercent) icons = installBatteryPercent(patch, icons, !!test.batteryDiag);
   // After the ratios: the diagonals take the point setter the grid view's layout calls then.
@@ -1371,15 +1410,29 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
     installFlashTtl(patch, { subject: !!features.subjectAf, files: !!test.flashTtlFiles });
     installTtlFlashNames(patch);
   }
+  if (test.meterLog) {
+    if (features.flashTtl) fail('bad-edit', 'the meter log cannot be built together with flash TTL (the same call)');
+    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter log cannot be built together with the HDR diagnostics (same RAM word)');
+    if (features.sensorShift) fail('bad-edit', 'the meter log cannot be built together with sensor shift (the same two hooks of the keys)');
+    installMeterLog(patch);
+  }
+  if (features.meterView) {
+    if (test.meterLog) fail('bad-edit', 'the meter view cannot be built together with the meter log (the same hooks)');
+    if (features.hdrGainMap && test.hdrDiag) fail('bad-edit', 'the meter view cannot be built together with the HDR diagnostics');
+    // Not with an interface theme (uiskin/): the theme's own controls sit where the zones are drawn; the owner's decision, 2026-12-31.
+    if (features.modernTheme || features.iosStyle) fail('bad-edit', 'the zone metering display cannot be combined with an interface theme');
+    installMeterView(patch, meter!);
+  }
   // Movie AF: after flash TTL, so that everything appended before it stays where it is in builds without it.
   // (with 4K movies: the 4K latch tells it a 4K live view, and the byte of `movie4kaf.ts` whether this frame's phase data is new there)
-  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : {});
+  // (with 3K movies: the latch alone, 1 in a 3K live view, which has no phase data: the module leaves the lens to the camera there)
+  if (features.videoAf) installVideoAf(patch, features.movie4k ? { latch: MOVIE4K_LATCH, zafFlag: VIDEOAF_FRESH } : features.movie3k ? { latch: MOVIE4K_LATCH } : {});
   // The learned auto white balance: last of the additions (its tables are large), so that everything appended
   // before it stays where it is in builds without it.
   if (features.awbLearn) installAwbLearn(patch);
   // Very last: the zero fill over the sbrk arena; the additions above expect it at 0x55839040 or its official end.
   // (Movie AF and the learned white balance keep their state pointers in the arena: they need the zero fill there too.)
-  if (features.batteryPercent || features.videoAf || features.awbLearn || features.constantLight || features.sensorShift || features.movieSr || features.movie4k) extendBatteryZeroFill(patch);
+  if (features.batteryPercent || features.videoAf || features.awbLearn || features.constantLight || features.sensorShift || features.movieSr || features.movie4k || features.movie3k) extendBatteryZeroFill(patch);
   // Exposure modes for movies: after everything, so that a build with it differs from the one without only by its
   // own words (and the record of the additions).
   if (features.movieExposure) installMovieExposure(patch);
@@ -1396,17 +1449,36 @@ function installExtensionsInner(rtos: Uint8Array, iconbin: Uint8Array, ratios: r
   // menu line and what is appended after everything else. It moves the heap start and the end of the start-up zero fill.
   // With the Modern theme the theme comes first, then Handheld Night with the theme's compile of its module and its processing
   // screen on the theme's live view (uiskin/handnight.ts).
-  if (features.handheldNight && features.modernTheme) {
-    icons = installUiSkin(patch, icons, { handheldNight: true });
+  // Interface theme: Modern or iOS Style, one or the other (iOS Style: the theme's shooting screens with the iOS Style live view
+  // and the camera's own MENU; uiskin/install.ts, uiskin/stockmenu.ts).
+  if (features.iosStyle && features.modernTheme) fail('bad-edit', 'the Modern theme and iOS 27 Camera Style are one choice: one or the other');
+  const iosStyle = !!features.iosStyle, themed = !!features.modernTheme || iosStyle;
+  // iOS 27 Camera Style: each added look's style tile, drawn from the look's own parameters (uiskin/apple-tiles.ts), relative to
+  // Standard as it is in this image (the added slots' matrices are; read after installExtraSlots grew the tables)
+  const addedTiles = iosStyle && slots.length > 0 ? (() => {
+    const std = standardColour(patch);
+    return slots.map((x) => appleAddedTile(x, std.matrixQ13, x.hueQ10 ? std.hueQ10 : undefined));
+  })() : [];
+  // The Modern theme's icons follow the camera's language (uiskin/captions.ts) and the added ratios get its own; iOS 27 Camera Style is without.
+  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : { ratios: ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) })), ...(adjSlots > 0 ? { adjSlots } : {}) };
+  if (features.handheldNight && themed) {
+    icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
     installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
   } else {
     if (features.handheldNight) installHandNight(patch);
     // The Modern theme last: it redraws what the camera and the additions above show, and a build without it is unchanged.
-    if (features.modernTheme) icons = installUiSkin(patch, icons);
+    if (themed) icons = installUiSkin(patch, icons, skin);
   }
+  // The zone metering display's state word: after the additions that move the heap's start from where the camera has it,
+  // before the one that takes what follows wherever it starts.
+  if (features.meterView) installMeterViewRam(patch);
   // Phase data for the movie AF in 4K (with both options): very last, as it moves the heap start after every other addition's RAM.
   if (features.movie4k && features.videoAf) installMovie4kAf(patch, MOVIE4K_LATCH);
+  // The iOS Style live view's touch on its right side (uiskin/apple-touch.ts): after everything, the movie AF's 4K part included, as it moves the heap start after
+  // every other addition's RAM; the theme's live view and all it appends stay where they are. The grid's ratio cell reads the
+  // build's ratios, its Handheld Night cell is there only with Handheld Night, the movie cells read 4K and Movie SR when built.
+  if (iosStyle) installAppleTouch(patch, { ratios: ratios.map((r) => ({ id: r.id, ratio: r.ratio })), hn: features.handheldNight ? ((h) => ({ listSet: h.listSet, switchByte: h.switchByte }))(HN_LAST_LAYOUT ?? fail('internal', 'handheld night has no layout')) : null, latch: movieRes ? MOVIE4K_LATCH : 0, slotNames: slots.map((x) => x.name), movie: { resSet: movieRes?.resSet ?? 0, res3k: !!features.movie3k, res4k: !!features.movie4k, srSet: movieSr?.srSet ?? 0, srCurrent: movieSr?.srCurrent ?? 0, srElectronic: !features.videoAf } });
   if (patch.length % 4 !== 0) fail('internal', 'image length is not a multiple of 4');
   if (BASE + patch.length >= APPEND_LIMIT) fail('too-many-ratios', 'the appended area would reach the RAM area');
-  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
+  return { revision, rtos: patch.bytes(), iconbin: icons, ratios: [...ratios], words: patch.words, features: { ...(features.brightAuto ? { brightAuto: features.brightAuto === 'balanced' ? 'balanced' as const : 'bright' as const } : {}), adjSoftFocus: !!features.adjSoftFocus, ...(features.dateStamp ? { dateStamp: true } : {}), ...(features.monoUnlock ? { monoUnlock: true } : {}), ...(userSlots.length > 0 ? { extraSlots: [...userSlots] } : {}), ...(hlg ? { hlgPhoto: true } : {}), ...(shutdown ? { shutdown } : {}), ...(features.guard ? { guard: true } : {}), ...(cinema.length > 0 ? { cinemaHalation: Object.fromEntries(cinema.map((id) => [id, true])) } : {}), ...(features.lookLayout ? { lookLayout: features.lookLayout } : {}), ...(features.directFlash ? { directFlash: true } : {}), ...(features.hdrGainMap ? { hdrGainMap: true } : {}), ...(adjSlots > 0 ? { adjSlots } : {}), ...(features.exposurePreview ? { exposurePreview: true } : {}), ...(features.softFocusMenu ? { softFocusMenu: true } : {}), ...(features.batteryPercent ? { batteryPercent: true } : {}), ...(features.customGrid ? { customGrid: features.customGrid } : {}), ...(features.framing ? { framing: features.framing } : {}), ...(features.ratioShade ? { ratioShade: true } : {}), ...(features.shadowLearn ? { shadowLearn: true } : {}), ...(features.filmGrain ? { filmGrain: true } : {}), ...(features.flashTtl ? { flashTtl: true } : {}), ...(features.videoAf ? { videoAf: true } : {}), ...(features.awbLearn ? { awbLearn: true } : {}), ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}), ...(features.constantLight ? { constantLight: true } : {}), ...(features.meterView ? { meterView: true } : {}), ...(features.distanceFeet ? { distanceFeet: true } : {}) , ...(features.wbPerLook ? { wbPerLook: true } : {}), ...(features.halationAll ? { halationAll: true } : {}), ...(features.subjectAf ? { subjectAf: true } : {}), ...(features.lockProtect ? { lockProtect: true } : {}), ...(features.modernTheme ? { modernTheme: true } : {}), ...(iosStyle ? { iosStyle: true } : {}), ...(features.afDistance ? { afDistance: true } : {}), ...(features.handheldNight ? { handheldNight: true } : {}) } };
 }

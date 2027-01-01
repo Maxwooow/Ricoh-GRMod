@@ -47,4 +47,23 @@ public class FirmwareInfoTest {
         assertNotNull(i.error);
         f.delete();
     }
+
+    @Test public void refusesCorruptedChecksum() throws Exception {
+        File f = File.createTempFile("bad-sum", ".bin");
+        byte[] raw = new byte[FirmwareInfo.HDR + 4 + FirmwareInfo.RECORD + FirmwareInfo.FOOTER];
+        System.arraycopy("RICOH".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0, raw, 0, 5);
+        int proj = 0x1234;
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        bb.putInt(0x30, proj);
+        int foot = raw.length - FirmwareInfo.FOOTER;
+        bb.putInt(foot, proj | (proj << 16));
+        bb.putInt(foot + 4, (int) FirmwareInfo.MAGIC);
+        bb.putInt(foot + 12, 4); // streamLen
+        // Deliberately leave sum32 non-zero.
+        try (FileOutputStream o = new FileOutputStream(f)) { o.write(raw); }
+        FirmwareInfo i = FirmwareInfo.read(f);
+        assertFalse(i.container);
+        assertNotNull(i.error);
+        f.delete();
+    }
 }

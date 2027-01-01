@@ -161,12 +161,18 @@ describe('the dialog renders', () => {
 describe('the features 0.9.2 reports all show', () => {
   it('featureRows has a row for every feature flag of the summary, under the build summary\'s names', () => {
     const flags = { adjSoftFocus: true, dateStamp: true, monoUnlock: true, brightAuto: 'bright', directFlash: true, hdrGainMap: true, exposurePreview: true, batteryPercent: true,
-      customGrid: { g3: [], g4: [] }, shadowLearn: true, filmGrain: true, flashTtl: true, videoAf: true, awbLearn: true, movieExposure: true, constantLight: true, sensorShift: true,
-      movie4k: true, movieSr: true, distanceFeet: true, adjSlots: 8, ratioShade: true, ratioShadeTone: 'light' };
+      customGrid: { g3: [], g4: [] }, shadowLearn: true, filmGrain: true, flashTtl: true, videoAf: true, awbLearn: true, movieExposure: true, constantLight: true, sensorShift: true, meterView: true,
+      movie4k: true, movie3k: true, movieSr: true, distanceFeet: true, adjSlots: 8, ratioShade: true, ratioShadeTone: 'light',
+      hlgPhoto: true, subjectAf: true, lockProtect: true, afDistance: true, handheldNight: true, theme: 'ios', wbPerLook: true, halationAll: true };
     const rows = compare.featureRows(sum(flags), 'gr4');
     expect(rows.filter((r) => !r.on).map((r) => r.label)).toEqual([]);
-    expect(rows.map((r) => r.label)).toEqual(['navSoft', 'navDate', 'navMono', 'navBrightAuto', 'navFlash', 'navHdr', 'navPreview', 'navBattery', 'navGrid', 'navShadow', 'navGrain', 'navFlashTtl', 'navVideoPlus', 'navAwb', 'navMovieExp', 'navLamp', 'navShift', 'navUnits', 'navAdjSlots', 'ratioLive'].map((k) => i18n.t(k)));
+    expect(rows.map((r) => r.label)).toEqual(['navSoft', 'navDate', 'navMono', 'navBrightAuto', 'navFlash', 'navHdr', 'navHlg', 'navPreview', 'navBattery', 'navGrid', 'navShadow', 'navGrain', 'navFlashTtl', 'navSubjectAf', 'navLockProtect', 'navAfDistance', 'navNight', 'navTheme', 'navVideoPlus', 'navMovie3k', 'navAwb', 'navMovieExp', 'navLamp', 'navShift', 'navMeter', 'navUnits', 'navWbLook', 'haloLabel', 'navAdjSlots', 'ratioLive'].map((k) => i18n.t(k)));
     expect(rows.find((r) => r.label === i18n.t('navAdjSlots')).detail).toBe('8');
+    // the interface theme is named
+    expect(rows.find((r) => r.label === i18n.t('navTheme')).detail).toBe(i18n.t('themeIos'));
+    expect(compare.featureRows(sum({ theme: 'modern' }), 'gr4').find((r) => r.on)).toMatchObject({ label: i18n.t('navTheme'), detail: i18n.t('themeModern') });
+    // what only the GR III / IIIx have is listed for them
+    expect(compare.featureRows(sum({ dimLightAf: true, customsBeforeFilms: true, lookMenu: true }), 'gr3x').filter((r) => r.on).map((r) => r.label)).toEqual(['navDimAf', 'navCustomsFirst', 'navLookMenu'].map((k) => i18n.t(k)));
     // the three video additions are one row: no detail when all are there, the parts named when a firmware of an earlier version has some
     expect(rows.find((r) => r.label === i18n.t('navVideoPlus')).detail).toBeUndefined();
     const part = compare.featureRows(sum({ movie4k: true, videoAf: true }), 'gr4').find((r) => r.label === i18n.t('navVideoPlus'));
@@ -185,13 +191,19 @@ describe.skipIf(!path121 || !existsSync(path121))('the real engine\'s summary of
   it('a build with every addition on is read back by inspect, and every feature shows in the dialog rows', async () => {
     const eng = await Engine.open(new Uint8Array(readFileSync(path121)));
     const all = { adjSoftFocus: true, dateStamp: true, monoUnlock: true, directFlash: true, hdrGainMap: true, adjSlots: 8, exposurePreview: true, ratioShade: true, batteryPercent: true,
-      videoAf: true, awbLearn: true, constantLight: true, movieExposure: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, shadowLearn: true, filmGrain: true, flashTtl: true, brightAuto: 'balanced',
+      videoAf: true, awbLearn: true, constantLight: true, movieExposure: true, sensorShift: true, meterView: true, movie4k: true, movie3k: true, movieSr: true, distanceFeet: true, shadowLearn: true, filmGrain: true, flashTtl: true, brightAuto: 'balanced',
+      hlgPhoto: true, subjectAf: true, lockProtect: true, afDistance: true, handheldNight: true, wbPerLook: true, halationAll: true,
       customGrid: { g3: CAMERA_GRID.g3.map((b, i) => (i === 0 ? !b : b)), g4: [...CAMERA_GRID.g4] } };
     const built = await eng.buildFirmware([], testRatios(eng), [], all);
     const s = await eng.inspect(built.file);
     expect(s).toMatchObject({ kind: 'modified', verified: true });
     const rows = compare.featureRows(s, eng.info.family);
-    expect(rows.filter((r) => !r.on).map((r) => r.label), 'a build with all on shows every feature').toEqual([]);
+    // (an interface theme does not go with the zone metering display: read back from a build of its own)
+    expect(rows.filter((r) => !r.on).map((r) => r.label), 'a build with all on shows every feature').toEqual([i18n.t('navTheme')]);
+    for (const [theme, name] of [['modern', 'themeModern'], ['ios', 'themeIos']]) {
+      const themed = await eng.inspect((await eng.buildFirmware([], [], [], { theme })).file);
+      expect(compare.featureRows(themed, eng.info.family).filter((r) => r.on)).toEqual([{ label: i18n.t('navTheme'), on: true, detail: i18n.t(name) }]);
+    }
     const official = await eng.inspect(new Uint8Array(readFileSync(path121)));
     expect(compare.featureRows(official, eng.info.family).every((r) => !r.on)).toBe(true);
     const diff = compare.compareRows(official, s, 'en', eng.info.family);

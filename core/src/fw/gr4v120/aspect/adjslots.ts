@@ -62,6 +62,7 @@
  * at the N-slot places otherwise (View::SetX 0x535ABF2C, the function the selection frame is moved
  * with), and the selection frame's x is the official one in the fixed layout. (Before test 097 the
  * five stood at their N-slot places with the room of slots 6..N empty to their right.)
+ * In the free layout a slot that shows no function takes no room (`closedUpLayout`).
  */
 import { FirmwareError } from '../../types';
 import { assembleWords, branchTarget, branchWord, movWord } from './arm';
@@ -468,15 +469,71 @@ function installMenu(patch: Patch, n: number): void {
 }
 
 /**
+ * More than five slots: a slot that shows no function takes no room. After the strip is drawn (this = r0): in the free layout the
+ * slots with a picture stand 52 apart up to the last one's place (x 665), in their order, and the others, whose frames are
+ * hidden and pictures none, take the places left over at the left, so that no two slots share one (a touch finds the right
+ * one); then the selection frame, on the current slot. "Shows no function" is what the drawing just decided (the icon view's
+ * picture number at +0xEA: 0 for None and for a function that is off in this mode). The fixed layout (movies) is as before:
+ * slots 1..5 at `fixedX` + `fixedPitch` k. View +0x20 is its x.
+ */
+function closedUpLayout(n: number, fixedX: number, fixedPitch: number): string {
+  return `push {r4, r5, r6, r7, r8, r9, r10, lr}
+     mov r4, r0
+     bl #${IS_FIXED}
+     cmp r0, #1
+     beq fixed
+     movw r6, #${LAST_FRAME_X}; movw r7, #${adjFrameX(n, 0)}
+     mov r5, #${n - 1}
+     free: add r8, r4, r5, lsl #2
+     ldr r10, [r8, #${ADJ_ICONS}]
+     ldrh r0, [r10, #0xea]
+     cmp r0, #0
+     movne r9, r6; subne r6, r6, #${ADJ_PITCH}
+     moveq r9, r7; addeq r7, r7, #${ADJ_PITCH}
+     ldr r0, [r8, #${ADJ_FRAMES}]; mov r1, r9; bl #${VIEW_SET_X}
+     mov r0, r10; add r1, r9, #5; bl #${VIEW_SET_X}
+     subs r5, r5, #1; bpl free
+     ldrb r5, [r4, #0x1fc]
+     cmp r5, #${n}; bhs end
+     add r8, r4, r5, lsl #2
+     ldr r0, [r8, #${ADJ_FRAMES}]; ldr r1, [r0, #0x20]
+     ldr r0, [r4, #0x180]; bl #${VIEW_SET_X}
+     b end
+     fixed: movw r6, #${fixedX}
+     mov r5, #0
+     next: add r8, r4, r5, lsl #2
+     ldr r0, [r8, #${ADJ_FRAMES}]; mov r1, r6; bl #${VIEW_SET_X}
+     ldr r0, [r8, #${ADJ_ICONS}]; add r1, r6, #5; bl #${VIEW_SET_X}
+     add r6, r6, #${fixedPitch}
+     add r5, r5, #1
+     cmp r5, #5; blo next
+     end: pop {r4, r5, r6, r7, r8, r9, r10, pc}`;
+}
+/** The selection frame's x (instead of the call of View::SetX: this = r4, the view r0, the slot r2): that slot's frame's. */
+function closedUpSelection(fixedX: number, fixedPitch: number): string {
+  return `push {r0, r1, r2, lr}
+     mov r0, r4; bl #${IS_FIXED}
+     cmp r0, #1
+     pop {r0, r1, r2, lr}
+     addne r1, r4, r2, lsl #2; ldrne r1, [r1, #${ADJ_FRAMES}]; ldrne r1, [r1, #0x20]
+     bne #${VIEW_SET_X}
+     mov r1, #${fixedPitch}; mul r1, r1, r2
+     movw r3, #${fixedX}; add r1, r1, r3
+     b #${VIEW_SET_X}`;
+}
+
+/**
  * Install N ADJ slots (6..8; 5 only for the emulator checks, the official layout through the new
  * code). Returns nothing; the ICONBIN data does not change.
  */
-export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean; functionTable?: number; lastFunction?: number } = {}): void {
+export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean; functionTable?: number; lastFunction?: number; themed?: boolean } = {}): void {
+  // A slot that shows no function takes no room. The Modern theme lays its strip out itself, in the same way (uiskin/wheel.ts).
+  const closeUp = n > 5 && !options.themed;
   // Test 080: the function table copied with function 0x15 (exposure preview, `exposure.ts`).
   const functionTable = options.functionTable ?? 0;
   // Constant Light (`lamp.ts`) and Sensor Shift (`shift.ts`) add one more each: `lastFunction`.
   MAX_FUNCTION = functionTable ? options.lastFunction ?? 0x15 : 0x14;
-  if (!(MAX_FUNCTION >= 0x14 && MAX_FUNCTION <= 0x17)) fail('internal', 'ADJ slots: the last ADJ function');
+  if (!(MAX_FUNCTION >= 0x14 && MAX_FUNCTION <= 0x18)) fail('internal', 'ADJ slots: the last ADJ function'); // (5 bits a slot; 0x18 with the zone metering display's)
   if (!(Number.isInteger(n) && n >= ADJ_SLOTS_MIN && n <= ADJ_SLOTS_MAX)) fail('internal', 'ADJ slots: 5 to 8');
   for (const [at, word] of OFFICIAL) expectWord(patch, at, word);
   const officialTable = patch.readMapped(VIEW_TABLE, OFFICIAL_VIEWS * VIEW_ENTRY);
@@ -526,7 +583,7 @@ export function installAdjSlots(patch: Patch, n: number, options: { menu?: boole
   expectWord(patch, VIEW_SET_X, MOV_IP_SP);
   expectWord(patch, SELECTION_SET_X - 0x14, 0xe5d421fc); // ldrb r2, [r4, #0x1fc]
   expectWord(patch, SELECTION_SET_X, branchWord(SELECTION_SET_X, VIEW_SET_X, 14, true));
-  const layout = stub(
+  const layout = stub(closeUp ? closedUpLayout(n, 425, 60) :
     `push {r4, r5, r6, r7, r8, lr}
      mov r4, r0
      bl #${IS_FIXED}
@@ -541,7 +598,7 @@ export function installAdjSlots(patch: Patch, n: number, options: { menu?: boole
      add r5, r5, #1
      cmp r5, #5; blo next
      pop {r4, r5, r6, r7, r8, pc}`);
-  const selection = stub(
+  const selection = stub(closeUp ? closedUpSelection(425, 60) :
     `push {r0, r1, r2, lr}
      mov r0, r4; bl #${IS_FIXED}
      cmp r0, #1
@@ -550,7 +607,7 @@ export function installAdjSlots(patch: Patch, n: number, options: { menu?: boole
      mov r1, #60; mul r1, r1, r2
      movw r3, #425; add r1, r1, r3
      b #${VIEW_SET_X}`);
-  patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, selection, 14, true), 'ADJ slots: the selection frame in the fixed layout');
+  patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, selection, 14, true), 'ADJ slots: the selection frame');
   after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}; mov r0, r4; bl #${layout}`, 'ADJ slots: the strip, slots 6..N; the places of slots 1..5');
   after(TOUCHABLE, `mov r1, #${n}; bl #${module + E.touchable_more}`, 'ADJ slots: icons that can be touched, slots 6..N');
   const taps = Array.from({ length: n - 5 }, (_, j) => stub(`ldrb r3, [r0, #0x1fc]; cmp r3, #${5 + j}; bxeq lr; mov r1, #${5 + j}; b #${TAP_SELECT}`));

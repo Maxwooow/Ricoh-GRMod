@@ -51,21 +51,23 @@ Use only firmware intended for your camera model and a base version listed above
 - **Flash enhancements:** Direct Flash (guide-number-based flash exposure) and, on GR IV 1.20 / 1.21, pre-flash (TTL) metering for a GF-2 in the two red-eye flash modes (named "Flash On TTL" and "Slow-speed Sync TTL" in the camera).
 - **HDR gain maps:** create JPEGs with brighter highlights on compatible HDR displays.
 - **HLG photo (experimental):** an added Image Control look named HLG writes BT.2100 HLG JPEGs (Rec.2020 and the HLG curve, with its ICC profile) for HDR displays, on the GR IV (firmware 1.11, 1.20 and 1.21); it takes one added slot, and the picture looks flat on the camera's screen. Contributed by cqkking, with ZephrFish's port.
-- **More ADJ options:** add ADJ lever slots on supported GR IV firmware.
+- **More ADJ options:** 6 to 8 items on the ADJ lever instead of 5, on supported GR IV firmware; with more than 5, an item without a function takes no room. Goes with the Modern UI, not with iOS 27 Camera Style.
 - **Battery percentage:** show the charge as a number in steps of 10 % instead of bars, on the GR IV (firmware 1.11, 1.20 and 1.21).
 - **Exposure preview and display options:** access additional preview and automatic screen-brightness settings on supported GR IV firmware.
 - **Shadow Correction, learned Auto:** Auto lifts the shadows by an amount estimated from the scene, on the GR IV (firmware 1.11, 1.20 and 1.21).
 - **Film grain:** an optimized film grain in place of the camera's Grain Effect, on GR IV 1.20 / 1.21.
-- **Video Recording Enhancements:** one switch for three additions, on GR IV 1.20 / 1.21. 4K recording: the movie menu's Framerate becomes Framerate / Resolution, with 4K (3840×2160) at 30p and 24p. Phase-detect AF: while recording, the sensor's phase data drives the lens, in FHD and in 4K, with less focus hunting. Sensor-shift shake reduction: Movie SR offers Off and Mechanical (sensor shift), and the whole picture is recorded, without the electronic shake reduction's crop.
+- **Video Recording Enhancements:** one switch for three additions, on GR IV 1.20 / 1.21. 3K and 4K recording: the movie menu's Framerate becomes Framerate / Resolution, with 3K (3072×1728, the full width of the sensor, as wide as FHD; contributed by cqkking) and 4K (3840×2160, a crop of about 1.35x), both at 30p and 24p; 60p stays FHD. 3K clips do not play in the camera on the official firmware or on a GR Mod build without 3K. Phase-detect AF: while recording, the sensor's phase data drives the lens, in FHD and in 4K, with less focus hunting (3K uses the camera's contrast AF). Sensor-shift shake reduction: Movie SR offers Off and Mechanical (sensor shift), and the whole picture is recorded, without the electronic shake reduction's crop.
 - **Exposure Control in Video Mode:** movies are recorded in the mode dial's exposure mode (P / Av / Tv / M) instead of always in P, with aperture, shutter speed and ISO shown and adjustable, on GR IV 1.20 / 1.21.
 - **Learned auto white balance:** Auto, Warmth Priority and White Priority estimate the light with a learned model, on GR IV 1.20 / 1.21.
 - **Subject Recognition:** at a half-press a small neural network finds people or pets in the frame and puts the AF area on the subject, on GR IV 1.20 / 1.21.
 - **Focus Distance Display:** while autofocusing, the distance scale and the focus distance (for example 1.8M or INF) appear under the focus frame, on GR IV 1.20 / 1.21.
 - **Handheld Night:** a switch in the shooting menu; in the dark one press takes 4 frames that the camera aligns and merges into one DNG and JPEG with less noise, on GR IV 1.20 / 1.21.
 - **Protect Shortcut:** in single-picture playback the lock button in the middle of the mode dial protects or unprotects the picture shown, on GR IV 1.20 / 1.21.
-- **Modern UI (experimental):** remakes part of the camera's interface (live view, playback, ADJ, the direct-setting pages and the menus) in a modern style, on GR IV 1.20 / 1.21; icons or layout may show problems on some pages, and it cannot be combined with more ADJ lever items yet. Contributed by orbitsail.
+- **Modern UI (experimental):** remakes part of the camera's interface (live view, playback, ADJ, the direct-setting pages and the menus) in a modern style, on GR IV 1.20 / 1.21; icons or layout may show problems on some pages. Contributed by orbitsail.
+- **iOS 27 Camera Style:** the other interface theme (one or the other with the Modern UI) that redraws the shooting screens in the style of the iPhone camera app: the live view, with touch on its right side (exposure, white balance, Image Control, focus, flash, ISO, the quick grid, focal lengths, photo / video), the white balance and Image Control screens as side panels, and the filter pages; the MENU (the camera's settings menus, with their left column of tabs, and every page opened from them) and the Image Control panel's CUSTOMIZE page stay as the camera has them, playback, ADJ and the direct-setting pages are drawn as in the Modern UI, and the setting pages that the Fn button opens keep the theme's look. Not together with more than five ADJ lever items. GR IV 1.20 / 1.21; tested on a GR IV HDF, on GR IV and GR IV Monochrome only in the emulator (the ND / HDF cell follows the body). With every other addition the file can be too large; leave out the power-off pictures then. The look is modelled on the iPhone camera screen; GR Mod is not affiliated with or endorsed by Apple, and iOS and iPhone are trademarks of Apple Inc. Contributed by orbitsail.
 - **Constant Light:** keeps the AF assist lamp lit, switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21.
 - **Sensor Shift:** shift and turn the sensor by hand with the shake reduction unit to fine-tune the framing, from ADJ mode, the Fn button or the held Movie button, on GR IV 1.20 / 1.21.
+- **Zone Metering Display:** at a half-press the live view shows, zone by zone, how many stops brighter or darker each part is than the exposure set, like the rear display of the Minolta α-7 (hexagons 14 / 33 / 67 or squares 15 / 35 / 77); the values follow the dials and exposure compensation, and can be imprinted on the JPEG. Switched in the shooting menu, in ADJ mode or by an Fn button, on GR IV 1.20 / 1.21; not together with an interface theme.
 - **Distance unit:** Snap Focus Distance and the manual focus scale in feet (and inches) instead of metres, on GR IV 1.20 / 1.21.
 - **White balance per look:** each Image Control look, the camera's own and the added ones, remembers its own still white balance and gets it back when chosen again, on GR IV 1.20 / 1.21 with added slots, and on GR III 2.10 / GR IIIx 1.60 with at least one film (there Custom 1 and Custom 2 keep their own too).
 - **Custom 1 / 2 first:** Custom 1 and Custom 2 come before the added films in every Image Control list (menu, ADJ lever, RAW development) instead of at the bottom, on GR III 2.10 / GR IIIx 1.60 with at least one film.
@@ -100,7 +102,7 @@ Use only firmware intended for your camera model and a base version listed above
 | Auto screen brightness | ✓ | ✓ |  |  |
 | Shadow Correction, learned Auto | ✓ | ✓ |  |  |
 | Film grain | 1.20, 1.21 | ✓ |  |  |
-| Video Recording Enhancements (4K, phase-detect AF, sensor-shift SR) | 1.20, 1.21 | ✓ |  |  |
+| Video Recording Enhancements (3K and 4K, phase-detect AF, sensor-shift SR) | 1.20, 1.21 | ✓ |  |  |
 | Exposure Control in Video Mode | 1.20, 1.21 | ✓ |  |  |
 | Learned auto white balance | 1.20, 1.21 | ✓ |  |  |
 | Subject Recognition | 1.20, 1.21 | ✓ |  |  |
@@ -108,8 +110,10 @@ Use only firmware intended for your camera model and a base version listed above
 | Handheld Night | 1.20, 1.21 | ✓ |  |  |
 | Protect Shortcut | 1.20, 1.21 | ✓ |  |  |
 | Modern UI (experimental) | 1.20, 1.21 | ✓ |  |  |
+| iOS 27 Camera Style | 1.20, 1.21 | ✓ |  |  |
 | Constant Light | 1.20, 1.21 | ✓ |  |  |
 | Sensor Shift | 1.20, 1.21 | ✓ |  |  |
+| Zone Metering Display | 1.20, 1.21 | ✓ |  |  |
 | Distance unit (feet) | 1.20, 1.21 | ✓ |  |  |
 | White balance per look | 1.20, 1.21 |  | 2.10 | 1.60 |
 | Custom 1 / 2 first |  |  | 2.10 | 1.60 |
@@ -121,9 +125,9 @@ Use only firmware intended for your camera model and a base version listed above
 
 ### In the app
 
-- **Preset library:** keep your own `.xmp` / `.cube` looks outside the project, then search, rename and put them on any slot; import several presets at once, duplicate an added slot, or export a slot's look as a 33-point `.cube` for Lightroom, Resolve or Photoshop.
+- **Preset library:** keep your own `.xmp` / `.cube` looks outside the project, each with its slot label and icon, then search, edit and put them on any slot; import several presets at once, duplicate an added slot, or export a slot's look as a 33-point `.cube` for Lightroom, Resolve or Photoshop.
 - **Preview:** see a look on a sample or your own photo, and compare two slots side by side.
-- **Safety checks:** a summary of what a build contains before it goes to a card, the camera, a phone or a folder, plain-language hints when something fails, a check that the card has room before anything is moved, undo for deleted slots, ratios and power-off pictures, and inspecting a firmware file or comparing two.
+- **Safety checks:** a summary of what a build contains before it goes to a card, the camera, a phone or a folder, plain-language hints when something fails, a check that the card has room before anything is moved, files read back and checked before they replace what is on the card, undo for deleted slots, ratios and power-off pictures, and inspecting a firmware file or comparing two.
 - **Languages and appearance:** English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, German and French; light, dark or following the system.
 
 ## Quick start

@@ -119,8 +119,8 @@ export interface State {
   lockProtect: boolean;
   /** GR IV 1.20 / 1.21: the focus distance while autofocusing, as the distance scale and a number under the focus frame (off by default). */
   afDistance: boolean;
-  /** GR IV 1.20 / 1.21: the interface theme, Original (the camera's) or Modern. */
-  theme: 'original' | 'modern';
+  /** GR IV 1.20 / 1.21: the interface theme, Original (the camera's), Modern, or iOS Style (Modern with the iOS Style live view). */
+  theme: 'original' | 'modern' | 'ios';
   /** GR IV 1.20 / 1.21: movie AF driven by the phase data (off by default). */
   videoAf: boolean;
   /** GR IIIx 1.60: the dim-light AF (off by default). */
@@ -135,8 +135,12 @@ export interface State {
   constantLight: boolean;
   /** Sensor Shift (GR IV 1.20 / 1.21): the picture moved and turned by hand with the shake reduction unit, from ADJ mode or a button. */
   sensorShift: boolean;
+  /** Zone Metering Display (GR IV 1.20 / 1.21): the difference from the exposure set, zone by zone, on the live view while the shutter button is half-pressed. Not with an interface theme: choosing one undoes the other. */
+  meterView: boolean;
   /** 4K movies (GR IV 1.20 / 1.21): the movie menu's Frame Rate becomes Frame Rate / Resolution. */
   movie4k: boolean;
+  /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21); the same switch as 4K. */
+  movie3k: boolean;
   /** Shake reduction for movies by sensor shift (GR IV 1.20 / 1.21): Movie SR offers Off / Sensor Shift / Electronic. */
   movieSr: boolean;
   /** Distances in feet (GR IV 1.20 / 1.21): Snap Focus Distance and the manual focus scale; metres by default. */
@@ -192,7 +196,7 @@ export const emptySlot = (): SlotState => ({ names: {}, icon: { mode: 'keep', te
 export const emptySlots = (): Record<SlotId, SlotState> => Object.fromEntries(SLOT_IDS.map(id => [id, emptySlot()])) as Record<SlotId, SlotState>;
 export let state: State = {
   ready: false, page: 'ic', extrasView: 'list', fwBusy: false, model: 'HDF', lang: cameraLang(), langAuto: uiLangPref() === '',
-  slots: emptySlots(), extras: [], lookOrder: [], lookHidden: [], lookOrder3: [], lookHidden3: [], wall: [], ratios: [], ratioBackdrop: 'photo', brightAuto: false, soft: false, dateStamp: false, monoUnlock: false, directFlash: false, hdr: false, hlgPhoto: false, photoFit: false, exposurePreview: false, filmGrain: false, shadowLearn: false, ratioShade: false, ratioShadeTone: 'dark', shadePreview: '75', battery: false, customGrid: false, gridLines: cameraGrid(), framing: defaultFramingGuides(), flashTtl: false, subjectAf: false, lockProtect: false, theme: 'original', afDistance: false, videoAf: false, dimLightAf: false, handheldNight: false, awbLearn: false, movieExposure: false, sensorShift: false, movie4k: false, movieSr: false, distanceFeet: false, wbPerLook: false, customsFirst: false, lookMenu: false, halationAll: false, haloPreview: 0, haloColour: 'red', constantLight: false, adjSlots: 5, filmCount: 0, previewMode: 'photo', photoRev: 0, activeSlot: 'CY', compareWith: 'orig', library: [], volumes: [],
+  slots: emptySlots(), extras: [], lookOrder: [], lookHidden: [], lookOrder3: [], lookHidden3: [], wall: [], ratios: [], ratioBackdrop: 'photo', brightAuto: false, soft: false, dateStamp: false, monoUnlock: false, directFlash: false, hdr: false, hlgPhoto: false, photoFit: false, exposurePreview: false, filmGrain: false, shadowLearn: false, ratioShade: false, ratioShadeTone: 'dark', shadePreview: '75', battery: false, customGrid: false, gridLines: cameraGrid(), framing: defaultFramingGuides(), flashTtl: false, subjectAf: false, lockProtect: false, theme: 'original', afDistance: false, videoAf: false, dimLightAf: false, handheldNight: false, awbLearn: false, movieExposure: false, sensorShift: false, movie4k: false, movie3k: false, movieSr: false, distanceFeet: false, wbPerLook: false, customsFirst: false, lookMenu: false, halationAll: false, haloPreview: 0, haloColour: 'red', constantLight: false, meterView: false, adjSlots: 5, filmCount: 0, previewMode: 'photo', photoRev: 0, activeSlot: 'CY', compareWith: 'orig', library: [], volumes: [],
   copySource: 'card', parked: [], backups: [], copySel: [], copyInfo: {}, builds: [], showAll: false, toasts: [], onlineOpen: false, toursSeen: [],
 };
 const listeners = new Set<() => void>();
@@ -270,7 +274,7 @@ const FIRMWARE_CODES = ['unsupported-firmware', 'too-short', 'unexpected-layout'
 const ERROR_HINTS: Record<string, Key> = {
   ...Object.fromEntries(FIRMWARE_CODES.map((c) => [c, 'hintFirmware' as Key])),
   'gr3x-unsupported': 'hintUnsupportedHere', 'no-space': 'hintFwFull',
-  'too-many-ratios': 'hintTooMany', 'too-many-pictures': 'hintTooMany',
+  'too-many-ratios': 'hintTooMany', 'too-many-pictures': 'hintTooMany', 'ui-skin-size-limit': 'hintSkinSize',
   'not-found': 'hintNotFound', forbidden: 'hintDenied', 'too-large': 'errTooBig', network: 'fwNetError', checksum: 'fwChecksum',
   offline: 'hintOffline', 'no-host': 'hintOffline',
 };

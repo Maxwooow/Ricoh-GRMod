@@ -289,7 +289,7 @@ async function buildWithRatios(officialRaw: Uint8Array, fw: Firmware, DEC: Uint8
     decoded: grown.decoded,
     decodedSha256: await sha256Hex(grown.decoded),
     changedFrames: built.reencoded,
-    changedBytes: countChangedBytes(DEC, img) + hookBytes + grown.rtosGrowth + grown.iconGrowth + 8,
+    changedBytes: countChangedBytes(DEC, img) + hookBytes + grown.rtosGrowth + grown.iconGrowth + grown.resGrowth + 8,
     ranges: all,
     checks,
     ratios: plan.map((r) => ({ id: r.id, name: r.name, ratio: r.ratio, actual: ratioText(r.geometry.actual.n, r.geometry.actual.d), sizes: gr4Sizes(r.geometry) })),

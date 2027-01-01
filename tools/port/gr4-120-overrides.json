@@ -1026,5 +1026,9 @@
  "0x53aab340": {
   "new": "0x53ad3684",
   "reason": "movw r3,#0x9080 of the heap set-up (1.11 movw r3,#0x7340); same code"
+ },
+ "0x531bf3f8": {
+  "new": "0x531c0930",
+  "reason": "bl View::SetX(selection frame) in the function at 0x531bf3c8 (1.20 0x531c0900): same code, 8 bytes after 0x531bf3f0 (0x531c0928)"
  }
 }

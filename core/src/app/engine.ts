@@ -115,10 +115,14 @@ export interface FirmwareInfo {
     movieExposure?: boolean;
     /** Constant Light can be added: the front lamp kept lit, switched in the still menu, on the ADJ lever and by an Fn function (GR IV 1.20 / 1.21, `BuildOptions.constantLight`). */
     constantLight?: boolean;
+    /** The zone metering display can be added (GR IV 1.20 / 1.21, `BuildOptions.meterView`). */
+    meterView?: boolean;
     /** Sensor Shift can be added: the picture moved and turned by hand with the shake reduction unit (GR IV 1.20 / 1.21; see `gr4v120/aspect/shift.ts`). */
     sensorShift?: boolean;
     /** 4K movies can be added: Frame Rate / Resolution in the movie menu (GR IV 1.20 / 1.21; see `gr4v120/aspect/movie4k.ts`). */
     movie4k?: boolean;
+    /** Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 / 1.21; see `gr4v120/aspect/movie3k.ts`), alone or with `movie4k`. */
+    movie3k?: boolean;
     /** Sensor-shift shake reduction for movies can be added: Movie SR with Off / Sensor Shift / Electronic (GR IV 1.20 / 1.21; see `gr4v120/aspect/moviesr.ts`). */
     movieSr?: boolean;
     /** Distances can be shown in feet: Snap Focus Distance and the manual focus scale (GR IV 1.20 / 1.21; see `gr4v120/aspect/units.ts`). */
@@ -288,10 +292,14 @@ export interface FirmwareSummary {
   movieExposure?: boolean;
   /** True when the file has Constant Light (the front lamp kept lit). */
   constantLight?: boolean;
+  /** True when the file has the zone metering display. */
+  meterView?: boolean;
   /** True when the file has Sensor Shift. */
   sensorShift?: boolean;
   /** True when the file records 4K movies (Frame Rate / Resolution in the movie menu). */
   movie4k?: boolean;
+  /** True when the file records zero-crop 3K movies (Frame Rate / Resolution in the movie menu). */
+  movie3k?: boolean;
   /** True when the file has the sensor-shift shake reduction for movies. */
   movieSr?: boolean;
   /** True when the file shows distances in feet. */
@@ -314,8 +322,8 @@ export interface FirmwareSummary {
   afDistance?: boolean;
   /** True when the file has Handheld Night. */
   handheldNight?: boolean;
-  /** 'modern' when the file has the Modern interface theme. */
-  theme?: 'modern';
+  /** 'modern' when the file has the Modern interface theme; 'ios' when it has iOS Style (the iOS Style shooting screens with the camera's own MENU, never with Modern). */
+  theme?: 'modern' | 'ios';
   /** True when the file adds the dedicated BT.2100 HLG Photo Image Control slot. */
   hlgPhoto?: boolean;
   /** ADJ lever slots (6..8) when the file has more than the camera's five. */
@@ -374,6 +382,17 @@ export interface BuildOptions {
   exposurePreviewOff?: boolean;
   /** Test builds only (GR IV 1.20 / 1.21, with flashTtl): the flash TTL module writes its record of each shot to the card. */
   flashTtlFiles?: boolean;
+  /** Test builds only (GR IV 1.20 / 1.21, not with flashTtl): the live view's block statistics written to the card at a half-press. */
+  meterLog?: boolean;
+  /**
+   * The zone metering display (GR IV 1.20 and 1.21, `features.meterView`): while the release is half pressed the live view
+   * shows, zone by zone, how many EV the scene is from the exposure set (hexagons or squares, three numbers of zones each),
+   * and can draw the same into the JPEG; set in the still menu, switched by an ADJ lever function and an Fn function
+   * (`gr4v120/aspect/meterview.ts`, `metermenu.ts`). Not with an interface theme (`theme`).
+   */
+  meterView?: boolean;
+  /** Test builds only: the zone metering display writes its state to the card at each release of a half-press. */
+  meterViewDump?: boolean;
   /**
    * GR IV 1.11 / 1.20 / 1.21 (`features.batteryPercent`): the battery icon shows the charge in steps of 10 % (a
    * number inside the battery) instead of the bars (see `aspect/battery.ts`).
@@ -479,6 +498,10 @@ export interface BuildOptions {
    */
   movie4k?: boolean;
   /**
+   * Zero-crop 3K (3072x1728, 28mm 2x2) movies (GR IV 1.20 and 1.21, `features.movie3k`), at 30p and 24p; with `movie4k` the Resolution list has FHD, 3K and 4K.
+   */
+  movie3k?: boolean;
+  /**
    * Shake reduction for movies by sensor shift (GR IV 1.20 and 1.21, `features.movieSr`): Movie SR offers Off, Sensor Shift
    * (the shake reduction unit, the whole picture) and Electronic (the camera's own, cropped); Off no longer crops
    * (`gr4v120/aspect/moviesr.ts`). With `videoAf` in the build: Off and Sensor Shift only.
@@ -545,9 +568,13 @@ export interface BuildOptions {
   /**
    * Interface theme (GR IV 1.20 and 1.21, `features.modernTheme`): 'original' (default) keeps the camera's interface;
    * 'modern' redraws live view, playback, ADJ, the direct-setting pages and the menus (`gr4v120/aspect/uiskin/`), drawing only:
-   * what every page does and where it is touched stay the camera's. Not with more than five ADJ lever slots yet.
+   * what every page does and where it is touched stay the camera's. 'ios' (iOS Style) instead of 'modern': the live view in the
+   * style of the iPhone camera app with touch on its right side (`uiskin/apple-live.ts`, `uiskin/apple-touch.ts`), its white
+   * balance / Image Control side panels and filter pages, the theme's ADJ, direct pages and playback, and the camera's own MENU
+   * (`uiskin/stockmenu.ts`). One or the other, never both. 'ios' not with more than five ADJ
+   * lever slots yet.
    */
-  theme?: 'original' | 'modern';
+  theme?: 'original' | 'modern' | 'ios';
   /**
    * BT.2100 HLG Photo (experimental, GR IV 1.11, 1.20 and 1.21, `features.hlgPhoto`): adds a
    * dedicated `'HLG'` Image Control slot (`aspect/hlg.ts`, counts toward the 20 added slots) while
@@ -790,7 +817,7 @@ export class Engine {
       family: 'gr4', filename: 'fwdc248b.bin', models: ['STANDARD', 'HDF', 'MONO'],
       factoryRatios: ['3:2', '4:3', '16:9', '1:1'],
       capabilities: { build: true, presets: true, wallpaper: true, factoryEntry: true, menuPictures: true, lookLayout: true },
-      features: { softFocus: 'adj', dateStamp: true, monoUnlock: true, brightAuto: true, directFlash: true, maxAdjSlots: 8, hdrGainMap: true, batteryPercent: true, customGrid: true, ratioShade: true, hlgPhoto: true, ...(g4 !== Gr4Program111 ? { exposurePreview: true } : {}), ...(g4 !== Gr4Program111 ? { filmGrain: true } : {}), shadowLearn: true, ...(g4 !== Gr4Program111 ? { flashTtl: true, framing: true, shadeMenu: true, gridMenu: true } : {}), ...(g4 !== Gr4Program111 ? { videoAf: true } : {}), ...(g4 !== Gr4Program111 ? { awbLearn: true } : {}), ...(g4 !== Gr4Program111 ? { movieExposure: true } : {}), ...(g4 !== Gr4Program111 ? { constantLight: true, sensorShift: true, movie4k: true, movieSr: true, distanceFeet: true, wbPerLook: true, halationAll: true, subjectAf: true, lockProtect: true, modernTheme: true, afDistance: true, handheldNight: true } : {}) },
+      features: { softFocus: 'adj', dateStamp: true, monoUnlock: true, brightAuto: true, directFlash: true, maxAdjSlots: 8, hdrGainMap: true, batteryPercent: true, customGrid: true, ratioShade: true, hlgPhoto: true, ...(g4 !== Gr4Program111 ? { exposurePreview: true } : {}), ...(g4 !== Gr4Program111 ? { filmGrain: true } : {}), shadowLearn: true, ...(g4 !== Gr4Program111 ? { flashTtl: true, framing: true, shadeMenu: true, gridMenu: true } : {}), ...(g4 !== Gr4Program111 ? { videoAf: true } : {}), ...(g4 !== Gr4Program111 ? { awbLearn: true } : {}), ...(g4 !== Gr4Program111 ? { movieExposure: true } : {}), ...(g4 !== Gr4Program111 ? { constantLight: true, meterView: true, sensorShift: true, movie4k: true, movie3k: true, movieSr: true, distanceFeet: true, wbPerLook: true, halationAll: true, subjectAf: true, lockProtect: true, modernTheme: true, afDistance: true, handheldNight: true } : {}) },
       version: g4.FIRMWARE_VERSION,
       looks: { factory: [...g4.aspect.FACTORY_LOOK_IDS], extraFirst: g4.aspect.EXTRA_FIRST_STYLE, monoOnly: g4.aspect.FACTORY_LOOK_IDS.filter((n) => n >= 25) },
       sha256: await sha256Hex(input),
@@ -1019,8 +1046,9 @@ export class Engine {
       ...(features.flashTtl ? { flashTtl: true } : {}),
       ...(features.videoAf ? { videoAf: true } : {}),
       ...(features.awbLearn ? { awbLearn: true } : {}),
-      ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}),
+      ...(features.movieExposure ? { movieExposure: true } : {}), ...(features.sensorShift ? { sensorShift: true } : {}), ...(features.movie4k ? { movie4k: true } : {}), ...(features.movie3k ? { movie3k: true } : {}), ...(features.movieSr ? { movieSr: true } : {}),
       ...(features.constantLight ? { constantLight: true } : {}),
+      ...(features.meterView ? { meterView: true } : {}),
       ...(features.distanceFeet ? { distanceFeet: true } : {}),
       ...(features.wbPerLook ? { wbPerLook: true } : {}),
       ...(features.halationAll ? { halationAll: true } : {}),
@@ -1028,7 +1056,7 @@ export class Engine {
       ...(features.lockProtect ? { lockProtect: true } : {}),
       ...(features.afDistance ? { afDistance: true } : {}),
       ...(features.handheldNight ? { handheldNight: true } : {}),
-      ...(features.modernTheme ? { theme: 'modern' as const } : {}),
+      ...(features.modernTheme ? { theme: 'modern' as const } : features.iosStyle ? { theme: 'ios' as const } : {}),
       ...(features.hlgPhoto ? { hlgPhoto: true } : {}),
     });
     if (!specs) return modified(false, [], aligned);
@@ -1387,6 +1415,14 @@ export class Engine {
     if (options && options.flashTtl !== undefined && typeof options.flashTtl !== 'boolean') throw new FirmwareError('bad-edit', 'flashTtl must be boolean');
     const flashTtl = !!(options && options.flashTtl);
     if (flashTtl && !this.info.features.flashTtl) throw new FirmwareError('bad-edit', 'flash TTL needs GR IV firmware 1.20 or 1.21');
+    if (options && options.meterLog && (!this.info.features.flashTtl || flashTtl)) throw new FirmwareError('bad-edit', 'the meter log (test builds) needs GR IV firmware 1.20 or 1.21, without flash TTL');
+    if (options && options.meterView !== undefined && typeof options.meterView !== 'boolean') throw new FirmwareError('bad-edit', 'meterView must be boolean');
+    const meterView = !!(options && options.meterView);
+    if (meterView && !this.info.features.meterView) throw new FirmwareError('bad-edit', 'the zone metering display needs GR IV firmware 1.20 or 1.21');
+    if (meterView && options!.meterLog) throw new FirmwareError('bad-edit', 'the zone metering display cannot be combined with the meter log (test builds)');
+    // The zone metering display is not made for the interface themes (their own controls sit where the zones are drawn; the owner's
+    // decision, 2026-12-31): one or the other. The app undoes one when the other is chosen; this is the build's own refusal.
+    if (options && options.meterView && options.theme !== undefined && options.theme !== 'original') throw new FirmwareError('bad-edit', 'the zone metering display cannot be combined with an interface theme (Modern, iOS Style)');
     if (flashTtl && clarity.length > 0) throw new FirmwareError('bad-clarity', 'flash TTL cannot be combined with the clarity-table soft focus of 0.4.x');
     if (options && options.videoAf !== undefined && typeof options.videoAf !== 'boolean') throw new FirmwareError('bad-edit', 'videoAf must be boolean');
     const videoAf = !!(options && options.videoAf);
@@ -1404,7 +1440,7 @@ export class Engine {
     const constantLight = !!(options && options.constantLight);
     if (constantLight && !this.info.features.constantLight) throw new FirmwareError('bad-edit', 'Constant Light needs GR IV firmware 1.20 or 1.21');
     if (constantLight && clarity.length > 0) throw new FirmwareError('bad-clarity', 'Constant Light cannot be combined with the clarity-table soft focus of 0.4.x');
-    const added = (name: 'sensorShift' | 'movie4k' | 'movieSr' | 'distanceFeet' | 'subjectAf' | 'lockProtect' | 'afDistance' | 'handheldNight', what: string): boolean => {
+    const added = (name: 'sensorShift' | 'movie4k' | 'movie3k' | 'movieSr' | 'distanceFeet' | 'subjectAf' | 'lockProtect' | 'afDistance' | 'handheldNight', what: string): boolean => {
       if (options && options[name] !== undefined && typeof options[name] !== 'boolean') throw new FirmwareError('bad-edit', `${name} must be boolean`);
       const on = !!(options && options[name]);
       if (on && !this.info.features[name]) throw new FirmwareError('bad-edit', `${what} needs GR IV firmware 1.20 or 1.21`);
@@ -1413,6 +1449,7 @@ export class Engine {
     };
     const sensorShift = added('sensorShift', 'Sensor Shift');
     const movie4k = added('movie4k', '4K movie recording');
+    const movie3k = added('movie3k', '3K zero-crop movie recording');
     const movieSr = added('movieSr', 'the sensor-shift shake reduction for movies');
     const distanceFeet = added('distanceFeet', 'distances in feet');
     if (options && options.hlgPhoto !== undefined && typeof options.hlgPhoto !== 'boolean') throw new FirmwareError('bad-edit', 'hlgPhoto must be boolean');
@@ -1433,26 +1470,32 @@ export class Engine {
     const lockProtect = added('lockProtect', 'the lock button\'s Protect');
     const afDistance = added('afDistance', 'the focus distance display');
     const handheldNight = added('handheldNight', 'Handheld Night');
-    if (options.theme !== undefined && options.theme !== 'original' && options.theme !== 'modern') throw new FirmwareError('bad-edit', 'theme must be original or modern');
+    if (options.theme !== undefined && options.theme !== 'original' && options.theme !== 'modern' && options.theme !== 'ios') throw new FirmwareError('bad-edit', 'theme must be original, modern or ios');
+    // One theme: Modern, or iOS Style (the live view in the style of the iPhone camera app, `gr4v120/aspect/uiskin/apple-live.ts`,
+    // with the camera's own MENU), never both. `themed`: either.
+    const iosStyle = options.theme === 'ios';
     const modernTheme = options.theme === 'modern';
-    if (modernTheme && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme needs GR IV firmware 1.20 or 1.21');
-    if (modernTheme && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme cannot be combined with the clarity-table soft focus of 0.4.x');
-    if (modernTheme && adjSlots > 5) throw new FirmwareError('bad-edit', 'the Modern theme cannot be combined with more than five ADJ lever slots yet');
+    const themed = modernTheme || iosStyle;
+    if (themed && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme (and iOS 27 Camera Style) needs GR IV firmware 1.20 or 1.21');
+    if (themed && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme (and iOS 27 Camera Style) cannot be combined with the clarity-table soft focus of 0.4.x');
+    if (iosStyle && adjSlots > 5) throw new FirmwareError('bad-edit', 'iOS 27 Camera Style cannot be combined with more than five ADJ lever slots yet');
     if (hdrGainMap && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the HDR gain map cannot be combined with the clarity-table soft focus of 0.4.x');
     if (directFlash && clarity.length > 0) throw new FirmwareError('bad-clarity', 'Direct Flash cannot be combined with the clarity-table soft focus of 0.4.x');
     if (pictures.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'power-off pictures cannot be combined with the clarity-table soft focus of 0.4.x');
     if (adjSoftFocus && clarity.length > 0) throw new FirmwareError('bad-clarity', 'soft focus on the ADJ lever and on the clarity table cannot be combined');
     if (dateStamp && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the date imprint cannot be combined with the clarity-table soft focus of 0.4.x');
     if (extraSlots.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'added slots cannot be combined with the clarity-table soft focus of 0.4.x');
-    if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && !hlgPhoto && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !modernTheme && !afDistance && !handheldNight) throw new FirmwareError('bad-edit', 'nothing to change');
+    if (edits.length === 0 && ratios.length === 0 && clarity.length === 0 && !adjSoftFocus && !dateStamp && !monoUnlock && extraSlots.length === 0 && !hlgPhoto && pictures.length === 0 && !lookLayout && !directFlash && adjSlots === 5 && !hdrGainMap && !exposurePreview && !filmGrain && !shadowLearn && !flashTtl && !videoAf && !awbLearn && !constantLight && !options.brightAuto && !batteryPercent && !customGrid && !framing && !movieExposure && !sensorShift && !movie4k && !movie3k && !movieSr && !distanceFeet && !subjectAf && !lockProtect && !themed && !afDistance && !handheldNight && !options.meterLog && !meterView) throw new FirmwareError('bad-edit', 'nothing to change');
     if (Object.keys(cinemaHalation).length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'halation cannot be combined with the clarity-table soft focus of 0.4.x');
-    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
+    const features = { ...(options.brightAuto ? { brightAuto: options.brightAuto } : {}), adjSoftFocus, guard: clarity.length === 0 && options.guard !== false, ...(Object.keys(cinemaHalation).length > 0 ? { cinemaHalation } : {}), ...(dateStamp ? { dateStamp } : {}), ...(monoUnlock ? { monoUnlock } : {}), ...(extraSlots.length > 0 ? { extraSlots } : {}), ...(hlgPhoto ? { hlgPhoto } : {}), ...(pictures.length > 0 ? { shutdown: { pictures, factory: this.g4.aspect.factoryShutdownJpegs(this.decoded) } } : {}), ...(lookLayout ? { lookLayout } : {}), ...(directFlash ? { directFlash } : {}), ...(adjSlots > 5 ? { adjSlots } : {}), ...(hdrGainMap ? { hdrGainMap } : {}), ...(exposurePreview ? { exposurePreview } : {}), ...(softFocusMenu ? { softFocusMenu } : {}), ...(batteryPercent ? { batteryPercent } : {}), ...(customGrid ? { customGrid } : {}), ...(framing ? { framing } : {}), ...(ratioShade ? { ratioShade } : {}), ...(ratioShadeTone ? { ratioShadeTone } : {}), ...(shadowLearn ? { shadowLearn } : {}), ...(filmGrain ? { filmGrain } : {}), ...(flashTtl ? { flashTtl } : {}), ...(videoAf ? { videoAf } : {}), ...(awbLearn ? { awbLearn } : {}), ...(movieExposure ? { movieExposure } : {}), ...(constantLight ? { constantLight } : {}), ...(meterView ? { meterView } : {}), ...(sensorShift ? { sensorShift } : {}), ...(movie4k ? { movie4k } : {}), ...(movie3k ? { movie3k } : {}), ...(movieSr ? { movieSr } : {}), ...(distanceFeet ? { distanceFeet } : {}) , ...(wbPerLook ? { wbPerLook } : {}), ...(halationAll ? { halationAll } : {}), ...(subjectAf ? { subjectAf } : {}), ...(lockProtect ? { lockProtect } : {}), ...(modernTheme ? { modernTheme } : {}), ...(iosStyle ? { iosStyle } : {}), ...(afDistance ? { afDistance } : {}), ...(handheldNight ? { handheldNight } : {}) };
     const test = {
       ...(options && options.dateStampFixed ? { dateStampFixed: options.dateStampFixed, dateStampDiag: !!options.dateStampDiag } : {}),
       ...(options && options.halationDiag ? { halationDiag: true } : {}),
       ...(options && options.hdrDiag ? { hdrDiag: true } : {}),
       ...(options && options.exposurePreviewOff ? { exposurePreviewOff: true } : {}),
       ...(flashTtl && options.flashTtlFiles ? { flashTtlFiles: true } : {}),
+      ...(options && options.meterLog ? { meterLog: true } : {}),
+      ...(options && options.meterViewDump ? { meterViewDump: true } : {}),
       ...(batteryPercent && options.batteryDiag ? { batteryDiag: true } : {}),
     };
     const { decoded: _decoded, ...rest } = await this.g4.buildFirmware(this.raw, edits, ratios, clarity, features, test);

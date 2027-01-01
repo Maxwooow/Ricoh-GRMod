@@ -80,9 +80,34 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
     ['HLG photo', () => [[], [], [], { hlgPhoto: true }]],
     ['HLG photo with HDR gain map and added slot', () => [[], [], [], { hlgPhoto: true, hdrGainMap: true, extraSlots: [slot('A1')] }]],
     ...(eng.info.features.modernTheme ? themeRecipes() : []),
+    ...(eng.info.features.movie3k ? movie3kRecipes() : []),
+    ...(eng.info.features.meterView ? meterRecipes() : []),
   ];
 
-  /** The Modern theme (1.20 / 1.21): alone, and with every addition that can go with it (all but ADJ slots 6-8). */
+  /** The zone metering display (1.20 / 1.21), never with a theme: alone, with the additions it goes through (flash TTL, Sensor Shift, the live-view
+   *  shade) and the date imprint, and with every addition and eight ADJ slots (the themes' recipe, the theme taken away). */
+  function meterRecipes(): [string, () => Args][] {
+    const every = themeRecipes().find(([name]) => name.startsWith('Modern theme with every addition'))![1];
+    return [
+      ['zone metering display', () => [[], [], [], { meterView: true }]],
+      ['zone metering display, flash TTL, Sensor Shift, live-view shade, date imprint', () => [[], testRatios(eng), [], { meterView: true, flashTtl: true, sensorShift: true, ratioShade: true, dateStamp: true }]],
+      ['zone metering display with every addition, ADJ slots 8, 3K movies', () => { const a = every(); const { theme: _theme, ...rest } = a[3] as BuildOptions; return [a[0], a[1], a[2], { ...rest, meterView: true, adjSlots: 8, ...(eng.info.features.movie3k ? { movie3k: true } : {}) }]; }],
+      ['zone metering display with a theme', () => [[], [], [], { meterView: true, theme: 'ios' }]],
+    ];
+  }
+
+  /** 3K movies (1.20 / 1.21) as the app builds them, with 4K, the movie AF and Movie SR: alone, and in the themes' recipes with every addition. */
+  function movie3kRecipes(): [string, () => Args][] {
+    const with3k = (args: Args): Args => [args[0], args[1], args[2], { ...args[3], movie3k: true }];
+    return [
+      ['3K and 4K movies, movie AF, Movie SR', () => [[], [], [], { movie3k: true, movie4k: true, videoAf: true, movieSr: true }]],
+      ['iOS Style, 3K and 4K movies, movie AF, Movie SR', () => [[], [], [], { theme: 'ios', movie3k: true, movie4k: true, videoAf: true, movieSr: true }]],
+      ...themeRecipes().filter(([name]) => name.includes('every addition')).map(([name, args]): [string, () => Args] => [name + ', 3K movies', () => with3k(args())]),
+    ];
+  }
+
+  /** The Modern theme and iOS Style (1.20 / 1.21): each alone, and with every addition that can go with it (the Modern theme with and
+   *  without ADJ slots 6-8; iOS Style without them, and without the shutdown pictures, which take it over the size limit). */
   function themeRecipes(): [string, () => Args][] {
     const f = eng.info.features;
     const additions: BuildOptions = { dateStamp: true, adjSoftFocus: true, monoUnlock: true, directFlash: true, hdrGainMap: true, ...preview, brightAuto: 'balanced',
@@ -93,6 +118,13 @@ function gr4Recipes(eng: Engine): [string, () => Args][] {
       ['Modern theme', () => [[], [], [], { theme: 'modern' }]],
       ['Modern theme with every addition but ADJ slots 6-8', () => [testPresetRequests(eng), testRatios(eng), [],
         { ...additions, theme: 'modern', extraSlots: [slot('A1'), slot('Halo', true)], shutdownPictures: pictures(), lookLayout: { order, hidden: [looks.factory[9]] } }]],
+      ['Modern theme, ADJ slots 8', () => [[], [], [], { theme: 'modern', adjSlots: 8 }]],
+      ['Modern theme with every addition including ADJ slots 6-8', () => [testPresetRequests(eng), testRatios(eng), [],
+        { ...additions, theme: 'modern', adjSlots: 8, extraSlots: [slot('A1'), slot('Halo', true)], shutdownPictures: pictures(), lookLayout: { order, hidden: [looks.factory[9]] } }]],
+      ['iOS Style', () => [[], [], [], { theme: 'ios' }]],
+      // with the shutdown pictures as well, the file is over the theme's size limit (budget.ts) and refused
+      ['iOS Style with every addition but ADJ slots 6-8 and shutdown pictures', () => [testPresetRequests(eng), testRatios(eng), [],
+        { ...additions, theme: 'ios', extraSlots: [slot('A1'), slot('Halo', true)], lookLayout: { order, hidden: [looks.factory[9]] } }]],
     ];
   }
 }
@@ -143,6 +175,8 @@ describe('golden builds', () => {
           got[name + ' / inspect'] = sha(JSON.stringify(seen, (_, v) => (ArrayBuffer.isView(v) ? sha(new Uint8Array((v as Uint8Array).buffer, (v as Uint8Array).byteOffset, (v as Uint8Array).byteLength)) : v)));
         } catch (e) {
           got[name] = 'refused: ' + String((e as Error).message).slice(0, 160);
+          // a recipe that no longer fits is a fault, not a new hash to record
+          expect(got[name], `${release}: ${name}`).not.toContain('ui-skin-size-limit');
         }
       }
       if (record) {

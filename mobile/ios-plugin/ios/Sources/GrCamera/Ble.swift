@@ -5,6 +5,8 @@ struct BleError: Error, CustomStringConvertible {
     let message: String
     /// CoreBluetooth's own error, when there is one (e.g. CBError.peerRemovedPairingInformation).
     var underlying: NSError? = nil
+    /// True when the operation was submitted to CoreBluetooth but the camera's answer did not come (timed out, link dropped).
+    var uncertain: Bool = false
     var description: String { message }
 }
 
@@ -210,9 +212,14 @@ final class Ble: NSObject, CBPeripheralDelegate {
             opChar = nil
             return (opValue, opError, connectedFlag)
         }
-        if w == .timedOut { throw BleError(message: what + L.s(" 超时", " timed out")) }
-        if let e = error { throw BleError(message: what + L.s(" 失败（", " failed (") + e.localizedDescription + L.s("）", ")"), underlying: e as NSError) }
-        if !alive { throw BleError(message: what + L.s(" 操作时 Bluetooth® 断开", ": Bluetooth dropped")) }
+        if w == .timedOut { throw BleError(message: what + L.s(" 超时", " timed out"), uncertain: true) }
+        if let e = error {
+            // Only an ATT error on a live link is the camera's own refusal. A link that drops ends the operation with a
+            // system error too (didDisconnect): the camera may have taken a write by then, as in Ble.java (`!connected`).
+            let refused = alive && (e as NSError).domain == CBATTErrorDomain
+            throw BleError(message: what + L.s(" 失败（", " failed (") + e.localizedDescription + L.s("）", ")"), underlying: e as NSError, uncertain: !refused)
+        }
+        if !alive { throw BleError(message: what + L.s(" 操作时 Bluetooth® 断开", ": Bluetooth dropped"), uncertain: true) }
         return value
     }
 

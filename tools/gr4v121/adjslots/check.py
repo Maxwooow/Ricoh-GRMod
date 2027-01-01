@@ -14,6 +14,8 @@ function records' handlers replaced by stubs that record what they are given:
     every slot), "can ADJ be used", which icons can be touched, next and previous slot (wrap,
     skipping), the first slot on entry and the slot last used kept (0x91E only 0..4, slots 6..8 in the
     padding byte), a tap on every slot, the per-slot state functions.
+    A slot that shows no function takes no room: the places of all frames and icons, and the selection frame
+    on the current slot after every entry, step and tap; the fixed layout as before.
  3. With five slots the new code (n5) does exactly what the official firmware does: the same calls with
     the same arguments, the same results, the same state (the official +0x200 area at the new place).
  4. No function reads or writes the official state area (+0x200..+0x277) any more, nor anything past
@@ -68,7 +70,8 @@ def use_table(path):
     img = dm.Image(path)
     TABLE = img.movw_movt(TABLE_MOVW, TABLE_MOVT)
     FUNCTIONS = (img.u32(TABLE_END) - TABLE) // REC
-    assert FUNCTIONS in (0x15, 0x16) and img.u32(TABLE_END) == TABLE + FUNCTIONS * REC, 'ADJ function table'
+    # (one more each: exposure preview, Constant Light, Sensor Shift, the zone metering display)
+    assert 0x15 <= FUNCTIONS <= 0x19 and img.u32(TABLE_END) == TABLE + FUNCTIONS * REC, 'ADJ function table'
     return TABLE, FUNCTIONS
 FIXED_FUNCTIONS = [0x0f, 0x01, 0x07, 0x12, 0x11]
 OFFICIAL_SIZE, NEW_SIZE = 0x294, 0x3a0
@@ -89,6 +92,11 @@ def check(cond, what):
 
 def frame_x(n, k):
     return 425 + 60 * k if n <= 5 else 665 - PITCH * (n - 1 - k)
+
+
+def FIXED_X(n, k):
+    """The five slots of the fixed layout (movies): where the camera has them."""
+    return 425 + 60 * k
 
 
 def pitch(n):
@@ -201,12 +209,17 @@ class Cam:
                 uc.mem_write(ret, struct.pack('<I', 0x70f00000))
                 self.views[ret] = len(self.entries)
                 self.entries.append(struct.unpack('<6I', uc.mem_read(r0, 24)))
+                uc.mem_write(ret + 0x20, bytes(uc.mem_read(r0 + 4, 16)))   # its rectangle
             elif addr == 0x535ac19c:
                 h = struct.unpack('<4I', uc.mem_read(r1, 16))
                 fn = struct.unpack('<3I', uc.mem_read(h[0], 12))
                 self.taps.append((self.name(r0), fn, h[2], h[3]))
             if addr in NAMED:
                 self.log.append((NAMED[addr], self.name(r0), r1))
+                if r0 in self.views and NAMED[addr] == 'icon':   # what the view functions keep and the layout reads
+                    uc.mem_write(r0 + 0xea, struct.pack('<H', r1 & 0xffff))
+                elif r0 in self.views and NAMED[addr] == 'x':
+                    uc.mem_write(r0 + 0x20, struct.pack('<I', r1))
             uc.reg_write(UC_ARM_REG_R0, ret)
             uc.reg_write(UC_ARM_REG_PC, lr)
 
@@ -289,6 +302,18 @@ class Model:
             f = self.fn[k]
             icon = ICON_BASE + f if self.usable(k) else 0
             out.append((icon, 1 if icon else 0))
+        return out
+
+    def places(self):
+        """x of every slot's frame. With more than five slots, in the free layout: the slots that show a function close up
+        to the right end, in their order; the others have the places left over at the left."""
+        n = self.n
+        if self.fixed or n <= 5:
+            return [FIXED_X(n, k) if self.fixed else frame_x(n, k) for k in range(5)]
+        free = [frame_x(n, k) for k in range(n)]
+        out = [0] * n
+        for k in reversed(range(n)):
+            out[k] = free.pop() if self.usable(k) else free.pop(0)
         return out
 
     def can_open(self):
@@ -429,12 +454,21 @@ def run_scenario(path, n, official, sc, softfocus=False):
         # strip
         cam.run(0x531c157c)
         r['strip'] = strip_of(cam)
-        # where the strip's drawing leaves the frames and icons of slots 1..5 (test 097)
+        # where the strip's drawing leaves the frames and icons (test 097; every slot in the free layout)
         places = {}
         for v in cam.log:
             if v[0] == 'x' and isinstance(v[1], tuple) and v[1][0] in ('frame', 'icon'):
                 places[v[1]] = v[2]
         r['places'] = places
+        # the selection frame after an entry, a step or a tap: (its x as last set, the slot)
+        selected = r['selected'] = []
+
+        def moved():
+            at = cam.byte(cam.this + 0x1fc)
+            xs = [v[2] for v in cam.log if v[0] == 'x' and v[1] == ('sel',)]
+            if xs:
+                selected.append((xs[-1], at))
+            return at
         # can ADJ be used
         fn = cam.img.u32(VTABLE_9)
         r['open'] = cam.run(fn) & 0xff
@@ -444,18 +478,18 @@ def run_scenario(path, n, official, sc, softfocus=False):
         # entry
         cam.mu.mem_write(cam.this + 0x1fc, bytes([0x7f]))
         cam.run(0x531c08a4)
-        r['enter'] = (cam.byte(cam.this + 0x1fc), position_of(cam))
+        r['enter'] = (moved(), position_of(cam))
         # next / previous from every slot
         nxt, prv = [], []
         for start in range(n):
             cam.set_slots(slots, ext, fixed, p_off, posx if not official else 0)
             cam.mu.mem_write(cam.this + 0x1fc, bytes([start]))
             cam.run(0x531c11fc)
-            nxt.append((cam.byte(cam.this + 0x1fc), position_of(cam)))
+            nxt.append((moved(), position_of(cam)))
             cam.set_slots(slots, ext, fixed, p_off, posx if not official else 0)
             cam.mu.mem_write(cam.this + 0x1fc, bytes([start]))
             cam.run(0x531c12b8)
-            prv.append((cam.byte(cam.this + 0x1fc), position_of(cam)))
+            prv.append((moved(), position_of(cam)))
         r['next'], r['prev'] = nxt, prv
         r['x'] = [v[2] for v in cam.log if v[0] == 'x' and v[1] == ('sel',)]
         # taps
@@ -464,7 +498,7 @@ def run_scenario(path, n, official, sc, softfocus=False):
             cam.set_slots(slots, ext, fixed, p_off, posx if not official else 0)
             cam.mu.mem_write(cam.this + 0x1fc, bytes([(k + 1) % n]))
             cam.run(t[1][0])
-            taps.append(cam.byte(cam.this + 0x1fc))
+            taps.append(moved())
         r['taps'] = taps
         r['state'] = bytes(cam.mu.mem_read(cam.this + (0x200 if official else STATE), 24 * n))
         results.append(r)
@@ -508,11 +542,12 @@ def check_model(n, sc, results, m):
             src = (k + 1) % n
             want = src if m.disabled(m.fn[k]) else k   # (an empty slot's icon cannot be touched)
             check(got == want, f'{what}: tap {k} (from {src}): {got} want {want}')
-        # the fixed layout (movies): the five slots and the selection where the camera has them
-        x0, step, slots_shown = (425, 60, 5) if fixed else (frame_x(n, 0), pitch(n), n)
-        check(all((x - x0) % step == 0 and 0 <= (x - x0) // step < slots_shown for x in r['x']), f'{what}: selection x {r["x"]}')
-        want = {(kind, k): x0 + step * k + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k in range(5)}
-        check(r['places'] == want, f'{what}: places of slots 1..5 {r["places"]} want {want}')
+        # the places: closed up in the free layout, the camera's five in the fixed one; the selection on its slot
+        # (the taps of slots 6..N are called in the fixed layout too, where their icons cannot be touched: its row, continued)
+        at = m.places()
+        want = {(kind, k): x + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k, x in enumerate(at)}
+        check(r['places'] == want, f'{what}: places {r["places"]} want {want}')
+        check(len(r['selected']) > 0 and all(x == (at[k] if k < len(at) else FIXED_X(n, k)) for x, k in r['selected']), f'{what}: selection (x, slot) {r["selected"]} places {at}')
 
 
 def compare_official(d):
@@ -813,11 +848,19 @@ def check_guard(d, name, n, softfocus):
     save = 0x533f3f9c
     w = new.u32(save)
     stub = save + 8 + (((w & 0xffffff) ^ 0x800000) - 0x800000) * 4
-    bls = []
-    for k in range(12):
-        x = new.u32(stub + 4 * k)
-        if (x >> 24) == 0xeb:
-            bls.append(stub + 4 * k + 8 + (((x & 0xffffff) ^ 0x800000) - 0x800000) * 4)
+    target = lambda at, x: at + 8 + (((x & 0xffffff) ^ 0x800000) - 0x800000) * 4
+    # (an addition installed after the guard, Handheld Night, is entered first and goes on to the guard's stub)
+    for _ in range(3):
+        bls = []
+        for k in range(16):
+            x = new.u32(stub + 4 * k)
+            if (x >> 24) == 0xeb:
+                bls.append(target(stub + 4 * k, x))
+            if (x >> 24) == 0xea:
+                break
+        if len(bls) >= 2:
+            break
+        stub = target(stub + 4 * k, x)
     fix = bls[1]
     import random
     rnd = random.Random(8)
@@ -866,7 +909,7 @@ def check_calls(d, name):
         # test 080: the module with the copied table (adjslots.ts, moduleWithTable)
         member = TABLE + 0x3c
         mw = lambda r, v, t: (0xe3400000 if t else 0xe3000000) | ((v & 0xf000) << 4) | (r << 12) | (v & 0xfff)
-        struct.pack_into('<I', code, 68, 0xe3540015)
+        struct.pack_into('<I', code, 68, 0xe3540000 | (FUNCTIONS - 1))
         for at in (172, 416):
             struct.pack_into('<2I', code, at, mw(1, member & 0xffff, False), mw(1, member >> 16, True))
     code = bytes(code)

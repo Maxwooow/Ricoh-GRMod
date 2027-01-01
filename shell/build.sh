@@ -186,7 +186,7 @@ write_info_plist() {
 	<key>NSHumanReadableCopyright</key>
 	<string>GR Mod · GPL-2.0-only</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>GR Mod 需要读写存储卡，才能写入固件和关机画面。GR Mod reads and writes the memory card to install firmware and power-off images.</string>
+	<string>GR Mod 需要读写存储卡，才能写入固件和结束画面图片。GR Mod reads and writes the memory card to install firmware and power-off images.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>GR Mod 会把文件导出到你选择的文件夹。GR Mod exports files to the folder you choose.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

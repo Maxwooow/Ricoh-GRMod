@@ -8,11 +8,13 @@
  *   node tools/version.mjs mobile 0.9.1       the Android and iOS app only; Android's versionCode goes up by one
  *   node tools/version.mjs --check            fail when the places of one number disagree
  *
- * Desktop: package.json (shell/build.sh and the UI read it) and package-lock.json.
+ * Desktop: package.json (shell/build.sh and the UI read it), package-lock.json and shell/rsrc_windows_amd64.syso (the
+ * version in the .exe's file properties; made anew with go-winres, so setting the desktop number needs Go).
  * Mobile: mobile/package.json, mobile/package-lock.json, mobile/android/app/build.gradle (versionName,
  * versionCode) and mobile/ios/App/App.xcodeproj/project.pbxproj (MARKETING_VERSION, both configurations;
  * the iOS build number is the workflow's run number).
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +41,34 @@ const lock = (file) => ({
   },
 });
 
-const DESKTOP = [place('package.json', /("version"\s*:\s*")([^"]+)(")/, 'version'), lock('package-lock.json')];
+// The Windows resource that `go build` links into the .exe (shell/build.sh, make_resources): the numeric file and product
+// versions (VS_FIXEDFILEINFO, after its signature 0xFEEF04BD; the fourth part is 0) and the two strings Explorer shows.
+const GO_WINRES = 'github.com/tc-hib/go-winres@v0.3.3';
+const resource = (file) => ({
+  file, what: 'version',
+  getAll() {
+    const b = readFileSync(join(ROOT, file)), fixed = b.indexOf(Buffer.from([0xbd, 0x04, 0xef, 0xfe]));
+    if (fixed < 0) throw new Error(`${file}: version resource not found`);
+    const number = (at) => [b.readUInt16LE(at + 2), b.readUInt16LE(at), b.readUInt16LE(at + 6)].join('.');
+    const text = (key) => {
+      const k = Buffer.from(key + '\0', 'utf16le'), i = b.indexOf(k);
+      if (i < 0) throw new Error(`${file}: ${key} not found`);
+      let at = i + k.length, s = '';
+      while (b.readUInt16LE(at) === 0) at += 2; // padding
+      for (let c; (c = b.readUInt16LE(at)) !== 0; at += 2) s += String.fromCharCode(c);
+      return s;
+    };
+    return [number(fixed + 8), number(fixed + 16), text('FileVersion'), text('ProductVersion')];
+  },
+  get() { return this.getAll()[0]; },
+  set(v) {
+    execFileSync('go', ['run', GO_WINRES, 'make', '--in', 'winres/winres.json', '--arch', 'amd64', '--out', 'rsrc', '--product-version', v, '--file-version', v],
+      { cwd: join(ROOT, 'shell'), stdio: 'inherit' });
+  },
+});
+
+// The resource first: without Go nothing is changed.
+const DESKTOP = [resource('shell/rsrc_windows_amd64.syso'), place('package.json', /("version"\s*:\s*")([^"]+)(")/, 'version'), lock('package-lock.json')];
 const MOBILE = [
   place('mobile/package.json', /("version"\s*:\s*")([^"]+)(")/, 'version'), lock('mobile/package-lock.json'),
   place('mobile/android/app/build.gradle', /(versionName ")([^"]+)(")/, 'versionName'),
@@ -56,7 +85,7 @@ const [cmd, value] = process.argv.slice(2);
 if (cmd === '--check') {
   const bad = [...disagreements(DESKTOP), ...disagreements(MOBILE)];
   if (bad.length) { console.error('version numbers disagree:\n  ' + bad.join('\n  ')); process.exit(1); }
-  console.log(`versions agree: desktop ${DESKTOP[0].get()}, mobile ${MOBILE[0].get()} (Android versionCode ${CODE.get()})`);
+  console.log(`versions agree: desktop ${DESKTOP[1].get()}, mobile ${MOBILE[0].get()} (Android versionCode ${CODE.get()})`);
 } else if (cmd === 'desktop' || cmd === 'mobile' || cmd === 'all') {
   if (!/^\d+\.\d+\.\d+$/.test(value ?? '')) { console.error(`usage: node tools/version.mjs ${cmd} X.Y.Z`); process.exit(2); }
   if (cmd !== 'mobile') for (const p of DESKTOP) p.set(value);
@@ -64,7 +93,7 @@ if (cmd === '--check') {
   if (cmd !== 'mobile') console.log(`desktop ${value}`);
   if (cmd !== 'desktop') console.log(`mobile ${value} (Android versionCode ${CODE.get()})`);
 } else if (!cmd) {
-  console.log(`desktop ${DESKTOP[0].get()}\nmobile  ${MOBILE[0].get()} (Android versionCode ${CODE.get()})`);
+  console.log(`desktop ${DESKTOP[1].get()}\nmobile  ${MOBILE[0].get()} (Android versionCode ${CODE.get()})`);
 } else {
   console.error('usage: node tools/version.mjs [all X.Y.Z | desktop X.Y.Z | mobile X.Y.Z | --check]'); process.exit(2);
 }

@@ -24,7 +24,7 @@ A small desktop shell for the GR Mod web UI, written in pure Go (no cgo).
 - The version is `$VERSION`, else the `version` of `../package.json`, else `0.0.0`. It is compiled in with `-X main.version=…`.
 - If `../ui/dist/index.html` exists, `web/` is first replaced by a copy of `../ui/dist/`. Otherwise the current `web/` is kept; if there is none, the placeholder page from `placeholder/` is used.
 - `web/` must contain an `index.html` for the package to compile (`//go:embed all:web`). The repository ignores `shell/web`, so in a fresh checkout run `./build.sh dev` once before `go build` or `go test`.
-- Icon, manifest (per-monitor-v2 DPI awareness, `asInvoker`, common controls 6, long paths) and version information come from `rsrc_windows_amd64.syso`, which `go build` links automatically. `build.sh` regenerates it from `winres/` when [go-winres](https://github.com/tc-hib/go-winres) is installed (`go install github.com/tc-hib/go-winres@v0.3.3`) and otherwise uses the file that is checked in.
+- Icon, manifest (per-monitor-v2 DPI awareness, `asInvoker`, common controls 6, long paths) and version information come from `rsrc_windows_amd64.syso`, which `go build` links automatically. `build.sh` regenerates it from `winres/` when [go-winres](https://github.com/tc-hib/go-winres) is installed (`go install github.com/tc-hib/go-winres@v0.3.3`) and otherwise uses the file that is checked in, which `node tools/version.mjs` makes anew with each version number (and `--check` compares).
 - The icon PNGs in `winres/` are drawn by `go run ./tools/genicon -out winres`.
 
 ## Test

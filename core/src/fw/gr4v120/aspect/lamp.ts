@@ -398,7 +398,21 @@ function entryTail(patch: Patch, at: number): string {
  * or copies it: soft focus, Direct Flash, exposure preview). `fn` is its number, `lampAdjFunction`.
  * Returns the table's new address.
  */
-export function installLampAdj(patch: Patch, code: LampCode, fn: number): number {
+export interface AdjOnOff {
+  /** The function's name and icon. */
+  text: number; icon: number;
+  /** Assembly of the two handlers (value index in r1): "is this value the current one" (-> r0), and "set this value" (0 or 1). */
+  current: string; set: string;
+  /** The last function number it may get. */
+  most: number;
+  what: string;
+}
+
+/**
+ * An ADJ lever function with the values Off / On, one more record of the function table (the table copied, every
+ * reference moved), with its name, its icon and its place in ADJ Mode Setting's list. Returns the table's new address.
+ */
+export function installAdjOnOff(patch: Patch, fn: number, o: AdjOnOff): number {
   const at = ADJ_TABLE_SITES.map(([low, high, r]) => {
     const a = patch.word(low), b = patch.word(high);
     if (a !== movWord(r, movImmediate(a)) || b !== movWord(r, movImmediate(b), true)) fail('unexpected-layout', 'ADJ function table site is not a MOVW/MOVT pair');
@@ -407,7 +421,7 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
   const old = at[0];
   if (at.some((t) => t !== old)) fail('unexpected-layout', 'ADJ function table is not where it was expected');
   const functions = (patch.word(ADJ_TABLE_END) - old) / ADJ_RECORD;
-  if (functions !== fn || (fn !== ADJ_OFFICIAL_FUNCTIONS && fn !== ADJ_OFFICIAL_FUNCTIONS + 1) || (old === ADJ_TABLE) !== (fn === ADJ_OFFICIAL_FUNCTIONS)) fail('unexpected-layout', 'ADJ function table does not have the functions expected');
+  if (functions !== fn || fn < ADJ_OFFICIAL_FUNCTIONS || fn > o.most || (old === ADJ_TABLE) !== (fn === ADJ_OFFICIAL_FUNCTIONS)) fail('unexpected-layout', 'ADJ function table does not have the functions expected');
   const crop = patch.read(old + CROP * ADJ_RECORD, ADJ_RECORD);
   const cv = new DataView(crop.buffer);
   if (cv.getUint32(0x10, true) !== adr(0x531bb654) || cv.getUint32(0x38, true) !== 0 || cv.getUint32(0x3c, true) !== adr(0x531bdf1c) || cv.getUint32(0x40, true) !== 0) fail('unexpected-layout', 'Crop record of the ADJ table is not as expected');
@@ -421,13 +435,8 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
      cmp r4, #1; movweq r6, #${TEXT_ON}
      ldr r0, [r5, #0x1f8]; uxtb r1, r4; bl #${LIST_ITEM}
      mov r1, r6; pop {r4, r5, r6, lr}; b #${ITEM_SET_TEXT}`, a), 16);
-  const current = patch.append((a) => assembleWords(
-    `${LOAD}
-     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`, a), 16);
-  const set = patch.append((a) => assembleWords(
-    `cmp r1, #1; bxhi lr
-     mov r0, r1
-     b #${code.set}`, a), 16);
+  const current = patch.append((a) => assembleWords(o.current, a), 16);
+  const set = patch.append((a) => assembleWords(o.set, a), 16);
   const count = patch.append((a) => assembleWords('mov r0, #2; bx lr', a), 16);
   const record = crop.slice();
   const rv = new DataView(record.buffer);
@@ -440,23 +449,23 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
   // --- The table, copied with the record; every reference moved.
   const table = patch.append(concat([patch.read(old, fn * ADJ_RECORD), record]), 16);
   for (const [low, high, r] of ADJ_TABLE_SITES) {
-    patch.setWord(low, movWord(r, lo(table)), 'constant light: ADJ function table, low half');
-    patch.setWord(high, movWord(r, hi(table), true), 'constant light: ADJ function table, high half');
+    patch.setWord(low, movWord(r, lo(table)), `${o.what}: ADJ function table, low half`);
+    patch.setWord(high, movWord(r, hi(table), true), `${o.what}: ADJ function table, high half`);
   }
-  patch.setWord(ADJ_TABLE_END, table + (fn + 1) * ADJ_RECORD, 'constant light: end of the ADJ function table');
+  patch.setWord(ADJ_TABLE_END, table + (fn + 1) * ADJ_RECORD, `${o.what}: end of the ADJ function table`);
 
   // --- Name and icon (before the camera's own cases, or an earlier addition's).
   const nameTail = entryTail(patch, ADJ_NAME_OF);
   const name = patch.append((a) => assembleWords(
-    `cmp r1, #${fn}; movweq r0, #${LAMP_TEXT_ID}; bxeq lr
+    `cmp r1, #${fn}; movweq r0, #${o.text}; bxeq lr
      ${nameTail}`, a), 16);
-  patch.setWord(ADJ_NAME_OF, branchWord(ADJ_NAME_OF, name), 'constant light: ADJ function name');
+  patch.setWord(ADJ_NAME_OF, branchWord(ADJ_NAME_OF, name), `${o.what}: ADJ function name`);
   const iconTail = entryTail(patch, ADJ_ICON_OF);
   const icon = patch.append((a) => assembleWords(
     `cmp r1, #${fn}; bne other
-     cmp r2, #0; movne r0, #0; movweq r0, #${LAMP_ICON_ID}; bx lr
+     cmp r2, #0; movne r0, #0; movweq r0, #${o.icon}; bx lr
      other: ${iconTail}`, a), 16);
-  patch.setWord(ADJ_ICON_OF, branchWord(ADJ_ICON_OF, icon), 'constant light: ADJ function icon');
+  patch.setWord(ADJ_ICON_OF, branchWord(ADJ_ICON_OF, icon), `${o.what}: ADJ function icon`);
 
   // --- ADJ Mode Setting: the functions offered, the new one last.
   const listAt = (movImmediate(patch.word(ADJ_LIST_LOW)) | (movImmediate(patch.word(ADJ_LIST_HIGH)) << 16)) >>> 0;
@@ -468,13 +477,141 @@ export function installLampAdj(patch: Patch, code: LampCode, fn: number): number
   if (list.includes(fn) || list.some((f) => f >= fn)) fail('unexpected-layout', 'ADJ function list is not as expected');
   list.push(fn);
   const newList = patch.append(Uint8Array.from(list), 16);
-  patch.setWord(ADJ_LIST_LOW, movWord(4, lo(newList)), 'constant light: ADJ function list, low half');
-  patch.setWord(ADJ_LIST_HIGH, movWord(4, hi(newList), true), 'constant light: ADJ function list, high half');
-  patch.setWord(ADJ_LIST_LENGTH, 0xe2846000 | list.length, 'constant light: ADJ function list length');
+  patch.setWord(ADJ_LIST_LOW, movWord(4, lo(newList)), `${o.what}: ADJ function list, low half`);
+  patch.setWord(ADJ_LIST_HIGH, movWord(4, hi(newList), true), `${o.what}: ADJ function list, high half`);
+  patch.setWord(ADJ_LIST_LENGTH, 0xe2846000 | list.length, `${o.what}: ADJ function list length`);
   return table;
 }
 
+/** Constant Light's ADJ lever function. */
+export function installLampAdj(patch: Patch, code: LampCode, fn: number): number {
+  return installAdjOnOff(patch, fn, {
+    text: LAMP_TEXT_ID, icon: LAMP_ICON_ID, most: ADJ_OFFICIAL_FUNCTIONS + 1, what: 'constant light',
+    current: `${LOAD}
+     cmp r3, r1; moveq r0, #1; movne r0, #0; bx lr`,
+    set: `cmp r1, #1; bxhi lr
+     mov r0, r1
+     b #${code.set}`,
+  });
+}
+
 /** The Fn function 0x29: the four buttons that share the first function list, and the Movie button (pressed, held). */
+/**
+ * One more Fn function that switches something over at a press, as Constant Light's does: offered for the Fn
+ * buttons, the pressed Movie button and the held one (a number at the end of each list, wherever the list is by
+ * now: the official one or a copy with Constant Light's), its name and icon before the lookups' own cases (or an
+ * earlier addition's), and a case before the bounds check of each of the three function switches (the camera's
+ * compare, or an earlier addition's case, follows it). `fn` is above the switches' bound 0x2D (as sensor shift's
+ * 0x2E): such a number is "offered on this model" and has no case anywhere.
+ * In the buttons' switch the case acts as Constant Light's: on a press that will be carried out (the press wrapper
+ * returns into a function that posts the answer), not on the questions of the key guide and the idle timers.
+ * Before sensor shift's Fn function, which expects one addition at most in the held Movie button's list.
+ */
+export function installFnToggle(patch: Patch, fn: number, text: number, icon: number, toggle: number, what: string): void {
+  if (fn <= 0x2d || fn > 0x7f) fail('internal', `${what}: Fn function number`);
+  // "Offered on this model": cases for 0x19..0x2d only; a higher number is offered.
+  expectWord(patch, FN_AVAILABLE, 0xe2400019); // sub r0, r0, #0x19
+  expectWord(patch, FN_AVAILABLE + 0x10, 0xe3500014); // cmp r0, #0x14
+  expectWord(patch, FN_AVAILABLE + 0x14, 0x979ff100); // ldrls pc, [pc, r0, lsl #2]
+  expectWord(patch, FN_AVAILABLE + 0x18, branchWord(FN_AVAILABLE + 0x18, FN_AVAILABLE + 0xd0)); // b: mov r0, #1
+  expectWord(patch, FN_AVAILABLE + 0xd0, 0xe3a00001);
+  // The frames from the buttons' switch up, and who asks (as installLampFn checks them).
+  expectWord(patch, FN_SWITCH + 0x1c, 0xe1a05001); // mov r5, r1
+  expectWord(patch, FN_SWITCH + 0x24, 0xe1a06003); // mov r6, r3
+  expectWord(patch, FN_SWITCH_END, 0xe3560000); // cmp r6, #0
+  expectWord(patch, FN_SWITCH + 4, 0xe92ddbf0); // push {r4-r9, fp, ip, lr, pc}
+  expectWord(patch, FN_SWITCH + 0x10, 0xe24cb004); // sub fp, ip, #4
+  for (const handler of FN_HANDLERS) {
+    expectWord(patch, handler, 0xe1a0c00d);
+    expectWord(patch, handler + 4, 0xe92ddff0); // push {r4-r10, fp, ip, lr, pc}
+    expectWord(patch, handler + 0x10, 0xe24cb004);
+  }
+  if (!FN_HANDLERS.every((h) => [0xa0, 0x110, 0x110, 0x110].some((o) => patch.word(h + o) === branchWord(h + o, FN_SWITCH, 14, true)))) fail('unexpected-layout', 'the buttons\' handlers do not call the function switch');
+  expectWord(patch, GET_EVENT_SWITCH, 0xe1a0c00d);
+  expectWord(patch, GET_EVENT_SWITCH + 4, 0xe92ddff0);
+  expectWord(patch, GET_EVENT_SWITCH + 0x14, 0xe24cb004);
+  expectWord(patch, GET_EVENT_PRESS, 0xe1a0c00d);
+  expectWord(patch, GET_EVENT_PRESS + 4, 0xe92dd818); // push {r3, r4, fp, ip, lr, pc}
+  expectWord(patch, GET_EVENT_PRESS + 8, 0xe24cb004);
+  expectWord(patch, GET_EVENT_PRESS + 0x14, 0xe593c01c); // ldr ip, [r3, #0x1c]: GetEventSwitch
+  expectWord(patch, GET_EVENT_PRESS + 0x18, 0xe3a03000); // mov r3, #0: a press
+  expectWord(patch, GET_EVENT_PRESS + 0x1c, 0xe12fff3c); // blx ip
+  for (const [start, end] of FN_POSTERS) {
+    expectWord(patch, start, 0xe1a0c00d);
+    if (end <= start || end - start > 0xffff) fail('unexpected-layout', 'the functions that post a button\'s events are not where expected');
+  }
+  expectWord(patch, FN_PRESS_SITE, 0xe3a0201b); // mov r2, #0x1b
+  expectWord(patch, FN_PRESS_SITE + 4, 0xe5933008); // ldr r3, [r3, #8]
+  expectWord(patch, FN_PRESS_SITE + 0xc, 0xe12fff33); // blx r3
+  const posts = (at: number): boolean => FN_POSTERS.some(([start, end]) => at >= start && at < end);
+  if (!posts(FN_PRESS_SITE + 0x10) || posts(FN_ASKED_BY_GUIDE + 0x18) || posts(FN_ASKED_BY_TIMERS + 0xc)) fail('unexpected-layout', 'the functions that post a button\'s events are not where expected');
+
+  // Name and icon.
+  const nameTail = entryTail(patch, FN_NAME_OF);
+  const name = patch.append((a) => assembleWords(
+    `cmp r1, #${fn}; movweq r0, #${text}; bxeq lr
+     ${nameTail}`, a), 16);
+  patch.setWord(FN_NAME_OF, branchWord(FN_NAME_OF, name), `${what}: Fn function name`);
+  const iconTail = entryTail(patch, FN_ICON_OF);
+  const iconOf = patch.append((a) => assembleWords(
+    `cmp r1, #${fn}; bne other
+     cmp r2, #0; movne r0, #0; movweq r0, #${icon}; bx lr
+     other: ${iconTail}`, a), 16);
+  patch.setWord(FN_ICON_OF, branchWord(FN_ICON_OF, iconOf), `${what}: Fn function icon`);
+
+  // The three lists, as they are now, with the function last.
+  for (const [official, bytes, low, high, length, listName] of FN_LISTS) {
+    const at = (movImmediate(patch.word(low)) | (movImmediate(patch.word(high)) << 16)) >>> 0;
+    expectWord(patch, low, movWord(4, lo(at)));
+    expectWord(patch, high, movWord(4, hi(at), true));
+    const lengthWord = patch.word(length);
+    if ((lengthWord & 0xffffff00) >>> 0 !== 0xe2846000) fail('unexpected-layout', `${what}: ${listName} function list length`);
+    const now = [...patch.read(at, lengthWord & 0xff)];
+    const first = patch.read(official, bytes.length);
+    if (!bytes.every((v, i) => first[i] === v && now[i] === v) || now.length > bytes.length + 1 || now.includes(fn)) fail('unexpected-layout', `${what}: ${listName} function list is not as expected`);
+    const list = patch.append(Uint8Array.from([...now, fn]), 16);
+    patch.setWord(low, movWord(4, lo(list)), `${what}: ${listName} function list, low half`);
+    patch.setWord(high, movWord(4, hi(list), true), `${what}: ${listName} function list, high half`);
+    patch.setWord(length, 0xe2846000 | (now.length + 1), `${what}: ${listName} function list length`);
+  }
+
+  // The three switches: a case before the bounds check (the camera's, or an earlier addition's case in its place).
+  const tailOf = (bound: number, register: string, end: number): string => {
+    if ((patch.word(bound + 4) & 0xfffffff0) >>> 0 !== 0x979ff100) fail('unexpected-layout', `${what}: a function switch is not as expected`); // ldrls pc, [pc, rX, lsl #2]
+    expectWord(patch, bound + 12, end); // function 0 (none): the end
+    const first = patch.word(bound);
+    return (first & 0xfff0ffff) >>> 0 === 0xe350002d ? `cmp ${register}, #0x2d; b #${bound + 4}` : first >>> 24 === 0xea ? `b #${branchTarget(bound, first)}` : fail('unexpected-layout', `${what}: a function switch does not start as expected`);
+  };
+  const buttonsTail = tailOf(FN_SWITCH_BOUND, 'r2', FN_SWITCH_END);
+  const press = patch.append((a) => assembleWords(
+    `cmp r2, #${fn}; bne native
+     cmp r6, #0; bne #${FN_SWITCH_END}
+     ldr r0, [fp, #-0xc]
+     ldr r0, [r0, #-0xc]
+     ldr r0, [r0, #-0xc]
+     ldr r0, [r0, #-4]
+     ${FN_POSTERS.map(([start, end]) => `movw r1, #${lo(start)}; movt r1, #${hi(start)}; sub r1, r0, r1
+     movw r3, #${end - start}; cmp r1, r3; blo act`).join('\n     ')}
+     b #${FN_SWITCH_END}
+     act: bl #${toggle}
+     b #${FN_SWITCH_END}
+     native: ${buttonsTail}`, a), 16);
+  patch.setWord(FN_SWITCH_BOUND, branchWord(FN_SWITCH_BOUND, press), `${what}: Fn function`);
+  expectWord(patch, MOVIE_SWITCH_END, 0xe51b2030); // ldr r2, [fp, #-0x30]
+  const movieTail = tailOf(MOVIE_SWITCH_BOUND, 'sl', MOVIE_SWITCH_END);
+  const movie = patch.append((a) => assembleWords(
+    `cmp sl, #${fn}; bne native
+     bl #${toggle}
+     b #${MOVIE_SWITCH_END}
+     native: ${movieTail}`, a), 16);
+  patch.setWord(MOVIE_SWITCH_BOUND, branchWord(MOVIE_SWITCH_BOUND, movie), `${what}: the Movie button`);
+  const heldTail = tailOf(MOVIE_HELD_BOUND, 'r0', MOVIE_SWITCH_END);
+  const held = patch.append((a) => assembleWords(
+    `cmp r0, #${fn}; beq #${MOVIE_SWITCH_END}
+     ${heldTail}`, a), 16);
+  patch.setWord(MOVIE_HELD_BOUND, branchWord(MOVIE_HELD_BOUND, held), `${what}: the held Movie button, event 4`);
+}
+
 export function installLampFn(patch: Patch, code: LampCode): void {
   expectWord(patch, FN_NAME_OF, 0xe3510000); // cmp r1, #0
   expectWord(patch, FN_NAME_OF + 4, 0x1a000001); // bne 0x5338FBBC

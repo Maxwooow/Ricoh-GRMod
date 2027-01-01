@@ -16,7 +16,7 @@ export interface UiSkinBottomReport {
   regions: {name:string;address:number;length:number;purpose:string}[];
   fallbacks: string[];
 }
-export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,options:{yellowPalette:number;catalogAddress:number;catalogCapacity:number;inkTableAddress:number}):UiSkinBottomReport {
+export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,options:{yellowPalette:number;catalogAddress:number;catalogCapacity:number;inkTableAddress:number;placeLevel?:boolean}):UiSkinBottomReport {
   const symbols:Record<string,number>={bottom_ink_table:options.inkTableAddress,bottom_ink_count:options.catalogCapacity},regions:UiSkinBottomReport['regions']=[];
   const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
   const emit=(name:string,src:string):number=>{const at=patch.append(a=>assembleWords(src,a),16);symbols[name]=at;regions.push({name,address:at,length:assembleWords(src,at).length*4,purpose:'LiveView-only bottom drawing/layout'});return at;};
@@ -159,6 +159,16 @@ export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,
     invisible: mov r0,#0; mov r1,#0
     done: add sp,sp,#64; pop {r4,r5,r6,r7,r8,r9,r10,pc}
   `);
+  // The camera's own electronic level (view 36: with the tilt, or the camera upside down; the roll alone is the theme's arc, liveview.ts)
+  // is at y 390..430 held level, made for the camera's line at 440: the theme's strip begins at backdropY. It goes nativeGap above
+  // the strip, or above the small icons over the mode letter while they show (at the side of a wide strip, over the middle of a
+  // narrow one). Held upright it is at the screen's sides (y 120), and with the reference lines in the middle (y 220): as they are.
+  // The camera's list of what the buttons do (view 46, for three seconds after the mode dial is turned) ends at y 430 and goes above
+  // the strip in the same way. The two lines of focus hints (views 41 and 38, at y 340 and 390) keep the camera's distance from each
+  // other, guideStep from top to top: at guideY, or at guideAuxY while the small icons show. On an external display all of them are
+  // where the camera has them: the list's place is set by its own callback at each update, line 41 gets its y from the camera's table.
+  // placeLevel (the level, the list and the hints): not for iOS Style, which has a live view of its own (apple-live.ts) and keeps this code as it was.
+  const LEVEL_LOW=300;
   const prepare=emit('bottom_prepare',`
     push {r4,r5,r6,r7,r8,r9,r10,lr}; sub sp,sp,#128; mov r4,r0; ldrb r5,[r4,#0x2d4]
     ldr r0,[r4,#0x1f0]; ${addr('r1',hist)}; str r1,[r0]
@@ -195,7 +205,14 @@ export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,
     ldr r0,[r4,#0x1d0]; sub r1,r6,#${D.viewfinder.bottom.auxSecondOffset}; cmp r1,#0; movlt r1,#0; bl #${adrHex(0x535abf2c)}
     ldr r0,[r4,#0x1d0]; movw r1,#${D.viewfinder.bottom.auxSecondY}; bl #${adrHex(0x535abfa8)}; b guide
     movie_aux: ${[28,29].map(n=>`ldr r0,[r4,#${0x15c+n*4}]; mov r1,#0; bl #${adrHex(0x535abf2c)}; ldr r0,[r4,#${0x15c+n*4}]; mov r1,#0; bl #${adrHex(0x535abfa8)}`).join(';')}
-    guide: ldr r0,[r4,#0x1f4]; movw r1,#${D.viewfinder.bottom.guideY}; bl #${adrHex(0x535abfa8)}; b done
+    ${options.placeLevel===false?`guide: ldr r0,[r4,#0x1f4]; movw r1,#${D.viewfinder.bottom.guideY}; bl #${adrHex(0x535abfa8)}; b done`:`guide: movw r6,#${D.viewfinder.bottom.backdropY}; movw r7,#${D.viewfinder.bottom.guideY}; cmp r5,#0; bne clear
+    ldr r1,[r4,#0x1cc]; ldrb r1,[r1,#0x9e]; cmp r1,#0; movwne r6,#${D.viewfinder.bottom.auxFirstY}; movwne r7,#${D.viewfinder.bottom.guideAuxY}
+    ldr r1,[r4,#0x1d0]; ldrb r1,[r1,#0x9e]; cmp r1,#0; movwne r6,#${D.viewfinder.bottom.auxSecondY}; movwne r7,#${D.viewfinder.bottom.guideAuxY}
+    clear: ldr r0,[r4,#0x1f4]; mov r1,r7; bl #${adrHex(0x535abfa8)}
+    ldr r0,[r4,#0x200]; sub r1,r7,#${D.viewfinder.bottom.guideStep}; bl #${adrHex(0x535abfa8)}
+    ldr r0,[r4,#0x214]; ldr r1,[r0,#0x2c]; sub r1,r6,r1; sub r1,r1,#${D.viewfinder.level.nativeGap}; bl #${adrHex(0x535abfa8)}
+    ldr r0,[r4,#0x1ec]; ldr r1,[r0,#0x24]; cmp r1,#${LEVEL_LOW}; blt done
+    ldr r1,[r0,#0x2c]; sub r1,r6,r1; sub r1,r1,#${D.viewfinder.level.nativeGap}; bl #${adrHex(0x535abfa8)}; b done`}
     external:
     cmp r5,#3; bhi done
     ldr r0,[r4,#0x1c8]; ${addr('r1',adr(0x53ecec40))}; str r1,[r0]
@@ -206,6 +223,7 @@ export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,
       ldr r0,[r3]; str r0,[sp,#84]; ldr r0,[r3,#4]; str r0,[sp,#88]; movw r0,#${w}; str r0,[sp,#92]; mov r0,#${n===28||n===29?20:40}; str r0,[sp,#96]
       mov r0,r8; add r1,sp,#84; bl #${setRect}
     `).join(';')}
+    ${options.placeLevel===false?'':`add r2,r5,r5,lsl #1; mov r2,r2,lsl #7; ${addr('r3',adr(0x53dbf9bc)+41*8+4)}; ldr r1,[r3,r2]; ldr r0,[r4,#0x200]; bl #${adrHex(0x535abfa8)}`}
     ${[[49,0,40],[50,40,120],[51,0,40],[52,40,80],[53,0,40],[54,40,40],[55,80,100],[56,0,40],[57,40,110],[58,0,40],[59,40,110]].map(([n,x,w])=>`
       ldr r8,[r4,#${0x15c+n*4}]; mov r0,#${x}; str r0,[sp,#84]; mov r0,#0; str r0,[sp,#88]; mov r0,#${w}; str r0,[sp,#92]; mov r0,#40; str r0,[sp,#96]
       mov r0,r8; add r1,sp,#84; bl #${setRect}
