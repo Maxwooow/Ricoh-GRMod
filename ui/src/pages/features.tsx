@@ -4,7 +4,7 @@ import { DropZone, Ico, Segmented, Switch } from '../components';
 import { FirmwareHero } from '../firmware';
 import { t } from '../i18n';
 import {
-  useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
+  useStore, loadFirmwareFile, gridOffered, hlgPhotoOffered, hlgPhotoOn, setSoft, setDateStamp, setMonoUnlock, setFlashPlus, flashPlusOn, setKeepGf2On, keepGf2On, setAdjSlots, adjSlotsOf, setHdr, setHlgPhoto, setExposurePreview, setFilmGrain,
   setShadowLearn, setBattery, setHandheldNight, setSubjectAf, setLockProtect, setTheme, setAfDistance, setVideoPlus, videoPlusOk, videoPlusOn, setDimLightAf, setMovieExposure, setAwbLearn, setWbPerLook, setCustomsFirst, setLookMenu, setConstantLight, setSensorShift, setMeterView, setDistanceFeet, setBrightAuto, setCustomGrid,
 } from '../store';
 import { isFirmware } from './files';
@@ -72,6 +72,8 @@ function ExtrasList() {
   const gr3x = useStore((s) => s.info?.family === 'gr3x');
   const dateOk = useStore((s) => !!s.info?.features.dateStamp);
   const flash = useStore((s) => flashPlusOn(s));
+  const keepFlash = useStore(keepGf2On);
+  const keepFlashOk = useStore((s) => !!s.info?.features.keepGf2On);
   const flashOk = useStore((s) => !!s.info?.features.directFlash || !!s.info?.features.flashTtl);
   const adjMax = useStore((s) => s.info?.features.maxAdjSlots ?? 5);
   const adj = useStore((s) => adjSlotsOf(s));
@@ -132,7 +134,18 @@ function ExtrasList() {
       <FeatureCapsule icon={Ico.soft} title={t('navSoft')} sub={t(gr3x ? 'gr3xSoftSub' : 'softAdjSub')} on={soft} onChange={setSoft} tour="ex-f-soft" />
       {(!gr3x || dateOk) && <FeatureCapsule icon={Ico.date} title={t('navDate')} sub={t('dateSub')} on={date} onChange={setDateStamp} tour="ex-f-date" />}
       {!mono && !gr3x && <FeatureCapsule icon={Ico.mono} title={t('navMono')} sub={t('monoSub')} on={looks} onChange={setMonoUnlock} tour="ex-f-mono" />}
-      {flashOk && <FeatureCapsule icon={Ico.flash} title={t('navFlash')} sub={t(ttlOk ? 'flashPlusSub' : 'flashSub')} on={flash} onChange={setFlashPlus} tour="ex-f-flash" />}
+      {flashOk && (
+        <Capsule icon={Ico.flash} title={t('navFlash')} sub={t(ttlOk ? 'flashPlusSub' : 'flashSub')} on={flash || keepFlash} tour="ex-f-flash"
+          control={<Switch checked={flash} onChange={setFlashPlus} label={t('navFlash')} />}
+          foot={keepFlashOk && <>
+            <div className="capsule-top">
+              <b className="capsule-title">{t('keepGf2On')}</b>
+              <Switch checked={keepFlash} onChange={setKeepGf2On} label={t('keepGf2On')} />
+            </div>
+            <p className="capsule-sub muted small">{t('keepGf2OnSub')}</p>
+          </>}
+        />
+      )}
       {hdrOk && <FeatureCapsule icon={Ico.hdr} title={t('navHdr')} sub={t('hdrSub')} on={hdr} onChange={setHdr} tour="ex-f-hdr" />}
       {hlgOk && <FeatureCapsule icon={Ico.hdr} title={t('navHlg')} sub={t('hlgSub')} on={hlg} onChange={setHlgPhoto} tour="ex-f-hlg" />}
       {previewOk && <FeatureCapsule icon={Ico.preview} title={t('navPreview')} sub={t('previewSub')} on={preview} onChange={setExposurePreview} tour="ex-f-preview" />}

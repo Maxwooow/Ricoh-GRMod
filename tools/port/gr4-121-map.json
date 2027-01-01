@@ -15858,6 +15858,15 @@
     "tools/gr4v120/flash/ttl/evidence.py"
    ]
   },
+  "0x53a9b94c": {
+   "new": "0x53a9cf14",
+   "how": "override",
+   "ok": true,
+   "why": "FlashOutput case 0x12, BL for the two-byte A6 command",
+   "files": [
+    "core/src/fw/gr4v120/aspect/build.ts"
+   ]
+  },
   "0x53aa08d4": {
    "new": "0x53aa1e9c",
    "how": "aligned + refs 0x53aa1e9cx9981",

@@ -200,6 +200,7 @@ export const ja: Dict = {
   navHlg: 'HLG 写真（実験的）', hlgSub: 'Cinema の後に HLG イメージコントロールを追加し、BT.2100 HLG HDR JPEG を直接出力します（追加スロット 1 枠を使用）', hlgLine: 'HLG 写真  ·  HLG スタイルを追加し BT.2100 HLG JPEG を出力（追加スロット 1 枠を使用）', hlgNeedSlot: '追加スロットが上限（{n} 個）に達しています。HLG 写真を有効にするには 1 枠空けてください',
   navFlash: 'フラッシュ機能の強化', flashSub: 'ダイレクト発光：フラッシュを一定の出力で発光させ、カメラはピント位置の距離と入力したガイドナンバーから露出を決めます。',
   flashPlusSub: 'ダイレクト発光（一定の出力で発光し、ピント位置の距離とガイドナンバーから露出を決定）＋ フラッシュ TTL（GF-2 の「強制発光 TTL」「スローシンクロ TTL」でプリ発光を実測、顔を優先）。', flashLine: 'ダイレクト発光  ·  フラッシュモードの 5 番目（一定の出力、ピント位置の距離から露出）',
+  keepGf2On: 'GF-2 の電源を入れたままにする', keepGf2OnSub: 'カメラの電源を切っても、フラッシュ GF-2 の電源は切れません。',
   navMono: 'モノクロのプリセット', monoSub: 'GR IV Monochrome のイメージコントロールを使えるようにします', monoLine: 'モノクロのプリセット  ·  GR IV Monochrome のイメージコントロールを解放',
   extraTitle: '追加スロット', chkChanges: '{n} 件の変更', chkCount: '{n} 個', chkPictures: '{n} 枚', chkHidden: '{n} 個を非表示', chkRatios: '追加したアスペクト比', extraSub: 'Cinema の後にイメージコントロールのスロットを追加（最大 {n} 個）', extraAdd: 'スロットを追加', extraCountLabel: '{n} 個追加', extraNone: '追加しない',
   prevSlot: '前のスロット', nextSlot: '次のスロット',

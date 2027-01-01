@@ -200,6 +200,7 @@ export const zhTW: Dict = {
   navHlg: 'HLG 照片（實驗性）', hlgSub: '新增一個 HLG 影像控制風格，直出 BT.2100 HLG HDR JPEG（佔用 1 個新增槽位）', hlgLine: 'HLG 照片  ·  新增 HLG 風格直出 BT.2100 HLG JPEG（佔用 1 個新增槽位）', hlgNeedSlot: '新增槽位已達上限（{n} 個），開啟 HLG 照片需要至少空出 1 個新增槽位',
   navFlash: '閃光燈功能增強', flashSub: '直閃模式：閃光燈以固定功率閃光時，相機根據對焦距離和輸入的閃光燈 GN 值設定曝光。',
   flashPlusSub: '直閃模式（固定功率閃光，根據對焦距離和 GN 值設定曝光）＋ 閃光 TTL（GF-2 在[強制 TTL 閃光]和[低速同步 TTL 閃光]下實測預閃，優先按人臉出光）。', flashLine: '直閃模式  ·  閃光模式第 5 項（固定功率，按對焦距離曝光）',
+  keepGf2On: '保持 GF-2 開啟', keepGf2OnSub: '關閉相機時，GF-2 閃光燈仍保持開啟。',
   navMono: '黑白預設', monoSub: '解鎖 GR IV Monochrome 的影像控制風格', monoLine: '黑白預設  ·  解鎖 GR IV Monochrome 的影像控制風格',
   extraTitle: '新增槽位', chkChanges: '{n} 項更改', chkCount: '{n} 個', chkPictures: '{n} 張', chkHidden: '隱藏 {n} 個', chkRatios: '新增長寬比', extraSub: '在 Cinema 之後增加影像控制槽位，最多 {n} 個', extraAdd: '新增槽位', extraCountLabel: '新增 {n} 個', extraNone: '不新增',
   prevSlot: '上一個槽位', nextSlot: '下一個槽位',

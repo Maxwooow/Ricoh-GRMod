@@ -44,6 +44,7 @@ const gr4Info = (version = '1.21') => ({
     wbPerLook: version !== '1.11',
     halationAll: version !== '1.11',
     directFlash: true,
+    keepGf2On: true,
     ...(version !== '1.11' ? { flashTtl: true } : {}),
   },
   looks: {
@@ -136,6 +137,7 @@ describe('Flash enhancements', () => {
     const { asked, options } = await build();
     expect(options).toMatchObject({ directFlash: true, flashTtl: true });
     expect(asked).toContain(i18n.t('navFlashTtl'));
+    expect(options.keepGf2On).toBeUndefined();
     // switching it off clears whatever was saved
     store.setFlashPlus(false);
     expect(both()).toEqual([false, false]);
@@ -152,6 +154,40 @@ describe('Flash enhancements', () => {
     await adopt('1.20');
     expect(store.flashPlusOn()).toBe(true);
     expect((await build()).options).toMatchObject({ directFlash: true, flashTtl: true });
+  });
+
+  it('saves and builds Keep On without enabling the exposure modes', async () => {
+    expect(store.keepGf2On()).toBe(false);
+    store.setKeepGf2On(true);
+    await flush();
+    const saved = JSON.parse(new TextDecoder().decode(mocks.files.get('project.json')));
+    expect(saved.keepGf2On).toBe(true);
+    await reopen(saved, '1.11');
+    expect(store.keepGf2On()).toBe(true);
+    expect(store.extrasOn()).toBe(true);
+    expect(both()).toEqual([false, false]);
+    const { asked, options } = await build();
+    expect(asked).toContain(i18n.t('keepGf2On'));
+    expect(options.keepGf2On).toBe(true);
+    expect(options.directFlash).toBeUndefined();
+    expect(options.flashTtl).toBeUndefined();
+    await adopt('1.21');
+    store.setFlashPlus(true);
+    expect((await build()).options).toMatchObject({ keepGf2On: true, directFlash: true, flashTtl: true });
+    store.setKeepGf2On(false);
+    expect((await build()).options.keepGf2On).toBeUndefined();
+    expect(both()).toEqual([true, true]);
+  });
+
+  it('ignores a non-boolean project value and gates the switch on firmware support', async () => {
+    await reopen({ keepGf2On: 'true' }, '1.21');
+    expect(store.keepGf2On()).toBe(false);
+    const info = gr4Info();
+    delete info.features.keepGf2On;
+    mocks.engine.open.mockResolvedValue(info);
+    await store.adoptFirmware('fwdc248b.bin', '1.21', new Uint8Array([2]));
+    store.setKeepGf2On(true);
+    expect(store.getState().keepGf2On).toBe(false);
   });
 
   it('without the switch neither is built', async () => {
