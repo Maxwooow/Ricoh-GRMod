@@ -175,7 +175,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.theme === 'modern') lines.push(t('themeLine'));
   if (summary.theme === 'ios') lines.push(t('themeLineIos'));
   const videoPlus = !!summary.videoAf && !!summary.movie4k && !!summary.movieSr;   // Video Recording Enhancements; a firmware of an earlier version may hold some of the three
-  if (videoPlus) lines.push(t('videoPlusLine'));
+  if (videoPlus) lines.push(t(summary.movie3k ? 'videoPlusLine' : 'videoPlusLine4k'));   // a 0.9.10 file has no 3K
   else if (summary.videoAf) lines.push(t('videoAfLine'));
   if (summary.dimLightAf) lines.push(t('dimAfLine'));
   if (summary.awbLearn) lines.push(t('awbLine'));
@@ -184,7 +184,7 @@ export function describeCopy(summary: FirmwareSummary, s: State = state): string
   if (summary.sensorShift) lines.push(t('shiftLine'));
   if (summary.meterView) lines.push(t('meterLine'));
   if (summary.movie4k && !videoPlus) lines.push(t('movie4kLine'));
-  if (summary.movie3k) lines.push(t('movie3kLine'));
+  if (summary.movie3k && !videoPlus) lines.push(t('movie3kLine'));
   if (summary.movieSr && !videoPlus) lines.push(t('movieSrLine'));
   if (summary.distanceFeet) lines.push(t('unitsLine'));
   if (summary.wbPerLook) lines.push(t('wbLookLine'));

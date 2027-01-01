@@ -96,7 +96,7 @@ public final class FirmwareInfo {
         byte[] foot = new byte[FOOTER];
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             if (size < HDR + FOOTER + RECORD) return bad(size, sha, L.s("文件过小，不是固件", "Too small to be a firmware file"));
-            if ((size & 3L) != 0) return bad(size, sha, L.s("固件文件长度不是 4 字节对齐", "Firmware file length is not a multiple of 4 bytes"));
+            if ((size & 3L) != 0) return bad(size, sha, L.s("固件文件长度不是 4 字节的整数倍", "Firmware file length is not a multiple of 4 bytes"));
             r.readFully(head);
             if (!cstr(head, 0, 8).equals("RICOH")) return bad(size, sha, L.s("不是理光固件文件（文件开头不是 RICOH）", "Not a Ricoh firmware file (it does not start with RICOH)"));
             r.seek(size - FOOTER);
@@ -105,7 +105,7 @@ public final class FirmwareInfo {
             long proj2 = fb.getInt(0) & 0xffffffffL, magic = fb.getInt(4) & 0xffffffffL, streamLen = fb.getInt(12) & 0xffffffffL;
             long project = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(0x30) & 0xffffffffL;
             if (magic != MAGIC || proj2 != ((project | (project << 16)) & 0xffffffffL)) return bad(size, sha, L.s("文件结尾不正确（不是完整的固件文件）", "The end of the file is wrong (not a whole firmware file)"));
-            if (d.sum32 != 0) return bad(size, sha, L.s("固件文件校验和错误（文件可能已损坏）", "Firmware checksum mismatch (the file may be corrupted)"));
+            if (d.sum32 != 0) return bad(size, sha, L.s("固件文件校验失败，文件可能已损坏", "Firmware checksum mismatch (the file may be corrupted)"));
             long start = (HDR + streamLen + 3) & ~3L;
             long end = size - FOOTER;
             if (start > end || (end - start) % RECORD != 0 || end - start > 16 * RECORD) return bad(size, sha, L.s("机型记录区不正确", "The model records are wrong"));

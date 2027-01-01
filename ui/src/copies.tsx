@@ -70,7 +70,7 @@ function FirmwareLine({ info, builds, lang, name }: { info: CopyInfo | undefined
           {s.handheldNight && <span className="chip tiny" title={t('nightLine')}><b>{t('navNight')}</b></span>}
           {s.theme === 'modern' && <span className="chip tiny" title={t('themeLine')}><b>{t('themeModern')}</b></span>}
           {s.theme === 'ios' && <span className="chip tiny" title={t('themeLineIos')}><b>{t('themeIos')}</b></span>}
-          {s.videoAf && s.movie4k && s.movieSr && <span className="chip tiny" title={t('videoPlusLine')}><b>{t('navVideoPlus')}</b></span>}
+          {s.videoAf && s.movie4k && s.movieSr && <span className="chip tiny" title={t(s.movie3k ? 'videoPlusLine' : 'videoPlusLine4k')}><b>{t('navVideoPlus')}</b></span>}
           {s.videoAf && !(s.movie4k && s.movieSr) && <span className="chip tiny" title={t('videoAfLine')}><b>{t('navVideoAf')}</b></span>}
           {s.dimLightAf && <span className="chip tiny" title={t('dimAfLine')}><b>{t('navDimAf')}</b></span>}
           {s.awbLearn && <span className="chip tiny" title={t('awbLine')}><b>{t('navAwb')}</b></span>}

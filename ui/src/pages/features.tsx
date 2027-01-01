@@ -163,7 +163,7 @@ function ExtrasList() {
       {lookMenuOk && <FeatureCapsule icon={Ico.updown} title={t('navLookMenu')} sub={t('lookMenuSub')} on={lookMenu} onChange={setLookMenu} tour="ex-f-lookmenu" />}
       {lockOk && <FeatureCapsule icon={Ico.lock} title={t('navLockProtect')} sub={t('lockProtectSub')} on={lockP} onChange={setLockProtect} tour="ex-f-lock" />}
       {themeOk && (
-        <ChoiceCapsule icon={Ico.swatch} title={t('navTheme')} sub={t(theme === 'ios' ? 'themeSubIos' : 'themeSub')} on={theme !== 'original'} tour="ex-f-theme"
+        <ChoiceCapsule icon={Ico.swatch} title={t('navTheme')} sub={t(theme === 'ios' ? 'themeSubIos' : theme === 'modern' ? 'themeSub' : 'themeSubOriginal')} on={theme !== 'original'} tour="ex-f-theme"
           value={theme} onChange={setTheme}
           options={[{ value: 'original', label: t('themeOriginal') }, { value: 'modern', label: t('themeModern') }, { value: 'ios', label: t('themeIos') }]} />
       )}

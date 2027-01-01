@@ -78,7 +78,7 @@ struct FirmwareInfo {
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         let (sha, sum32) = try digest(url)
         if size < Int64(HDR + FOOTER + RECORD) { return bad(size, sha, L.s("文件过小，不是固件", "Too small to be a firmware file")) }
-        if (size & 3) != 0 { return bad(size, sha, L.s("固件文件长度不是 4 字节对齐", "Firmware file length is not a multiple of 4 bytes")) }
+        if (size & 3) != 0 { return bad(size, sha, L.s("固件文件长度不是 4 字节的整数倍", "Firmware file length is not a multiple of 4 bytes")) }
         let h = try FileHandle(forReadingFrom: url)
         defer { try? h.close() }
         func at(_ off: Int64, _ n: Int) throws -> [UInt8] {
@@ -93,7 +93,7 @@ struct FirmwareInfo {
         let proj2 = u32(foot, 0), magic = u32(foot, 4), streamLen = Int64(u32(foot, 12))
         let project = u32(head, 0x30)
         if magic != MAGIC || proj2 != (project | (project << 16)) { return bad(size, sha, L.s("文件结尾不正确（不是完整的固件文件）", "The end of the file is wrong (not a whole firmware file)")) }
-        if sum32 != 0 { return bad(size, sha, L.s("固件文件校验和错误（文件可能已损坏）", "Firmware checksum mismatch (the file may be corrupted)")) }
+        if sum32 != 0 { return bad(size, sha, L.s("固件文件校验失败，文件可能已损坏", "Firmware checksum mismatch (the file may be corrupted)")) }
         let start = (Int64(HDR) + streamLen + 3) & ~Int64(3)
         let end = size - Int64(FOOTER)
         if start > end || (end - start) % Int64(RECORD) != 0 || end - start > Int64(16 * RECORD) { return bad(size, sha, L.s("机型记录区不正确", "The model records are wrong")) }

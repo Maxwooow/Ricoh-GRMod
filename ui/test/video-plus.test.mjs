@@ -193,9 +193,13 @@ describe('Video Recording Enhancements', () => {
 
   it('a firmware on a card is described by one line when it holds the three, by its parts otherwise', () => {
     const sum = (more) => ({ sha256: 'abc', kind: 'modified', changedBytes: 1, verified: true, slots: [], ratios: [], softFocus: [], adjSoftFocus: false, dateStamp: false, monoUnlock: false, extraSlots: [], ...more });
-    const all = store.describeCopy(sum({ videoAf: true, movie4k: true, movieSr: true }));
+    const all = store.describeCopy(sum({ videoAf: true, movie4k: true, movieSr: true, movie3k: true }));
     expect(all).toContain(i18n.t('videoPlusLine'));
-    for (const k of ['videoAfLine', 'movie4kLine', 'movieSrLine']) expect(all).not.toContain(i18n.t(k));
+    for (const k of ['videoAfLine', 'movie4kLine', 'movieSrLine', 'movie3kLine']) expect(all).not.toContain(i18n.t(k));
+    // made with 0.9.10: the same three, without 3K
+    const before = store.describeCopy(sum({ videoAf: true, movie4k: true, movieSr: true }));
+    expect(before).toContain(i18n.t('videoPlusLine4k'));
+    expect(before.join()).not.toContain('3K');
     const old = store.describeCopy(sum({ movie4k: true, movieSr: true }));
     expect(old).not.toContain(i18n.t('videoPlusLine'));
     expect(old).toContain(i18n.t('movie4kLine'));

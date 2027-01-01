@@ -250,17 +250,17 @@ final class PushSession: BleListener {
             ev?.stage("prepare", L.s("正在准备上传…", "Preparing the upload…"))
             var r: CameraNet.Reply
             do { r = try net.post("/v1/configs/firmware/prepare", form: "filesize=\(fileSize)", timeout: 60) } catch let e as CameraNet.NetError {
-                throw Fail(code: "prepare", message: L.s("prepare 无回应：", "No answer to prepare: ") + e.message)
+                throw Fail(code: "prepare", message: L.s("照相机未回应更新准备请求：", "No answer to prepare: ") + e.message)
             }
-            log.add(L.s("prepare：", "prepare: ") + r.describe())
+            log.add(L.s("准备更新：", "prepare: ") + r.describe())
             if !r.ok { throw Fail(code: "prepare", message: L.s("照相机未接受：", "The camera did not accept it: ") + r.describe()) }
             prepared = true
             if mode == .PREPARE_TEST {
                 let cancelledOk = cancelUpdate(net)
                 prepared = false
-                if !cancelledOk { throw Fail(code: "cancel", message: L.s("prepare 已接受，但取消更新未得到照相机确认", "prepare accepted, but cancel was not confirmed by the camera")) }
+                if !cancelledOk { throw Fail(code: "cancel", message: L.s("照相机已接受更新准备请求，但未确认取消更新", "prepare accepted, but cancel was not confirmed by the camera")) }
                 result["ok"] = true
-                ev?.stage("done", L.s("prepare 已接受（已取消，未传输文件）", "prepare accepted (cancelled, no file sent)"))
+                ev?.stage("done", L.s("照相机已接受更新准备请求（已取消，未传输文件）", "prepare accepted (cancelled, no file sent)"))
                 return
             }
             try check()
@@ -344,7 +344,7 @@ final class PushSession: BleListener {
                         if e.uncertain {
                             startUncertain = true
                             result["started"] = true
-                            ev?.stage("updating", L.s("已尝试发送[开始更新]，正在等待照相机状态。请勿关闭电源或取出电池。", "\"Start update\" was submitted without confirmation; waiting for the camera. Do not switch it off or remove the battery"))
+                            ev?.stage("updating", L.s("已发送[开始更新]，但未收到确认。正在等待照相机状态。请勿关闭照相机电源或取出电池。", "\"Start update\" was submitted without confirmation; waiting for the camera. Do not switch it off or remove the battery"))
                         }
                         Thread.sleep(forTimeInterval: 3)
                         continue
@@ -416,10 +416,10 @@ final class PushSession: BleListener {
     private func cancelUpdate(_ net: CameraNet) -> Bool {
         do {
             let r = try net.post("/v1/configs/firmware/cancel", form: "", timeout: 30)
-            log.add(L.s("cancel：", "cancel: ") + r.describe())
+            log.add(L.s("取消更新：", "cancel: ") + r.describe())
             return r.ok
         } catch {
-            log.add(L.s("cancel 失败：", "cancel failed: ") + "\(error)")
+            log.add(L.s("取消更新失败：", "cancel failed: ") + "\(error)")
             return false
         }
     }
