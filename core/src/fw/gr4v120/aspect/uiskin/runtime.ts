@@ -3,12 +3,13 @@
 import {UI_SKIN_DESIGN as D,rgbaWord,designAsset} from './design';
 import {checkedUiVtable} from './vtable';
 import { Patch, expectWord, u32le } from '../build';
-import {branchWord} from '../arm';
+import {branchTarget,branchWord} from '../arm';
 import {assembleVisualWords as assembleWords} from './visual-arm';
 import { installUiSkinPrivateFrame } from './privateframe';
 import {installUiSkinDirect} from './direct';
 import { installUiSkinWheel } from './wheel';
 import type {UiSkinWheelOptions} from './wheel';
+import {captionedAssets,installRowsForLanguage} from './captions';
 import {adr,adrHex,byRelease} from '../../target';
 /** The two factory instructions the palette hooks displace and replay: their immediates are table addresses that moved in
  * 1.21 (factory palette 0x540781ec -> 0x540799dc, its first 52 words equal; factory glyph ramp 0x53de3aa4 -> 0x53de513c). */
@@ -73,8 +74,9 @@ export function installUiSkinPalette(patch: Patch): UiSkinRuntimeReport {
  * (the code is emitted all the same and only its call sites left as the camera's, so that the rest of the build is byte for byte as without;
  * stockmenu.ts then calls the SelectMenu / SubMenu bindings for the pages opened away from the MENU: Fn, ADJ, the live view).
  * Everything else (the direct pages, the wheels, ADJ, Image Control, playback) is the theme's, as without it. */
-export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean}={}): UiSkinRuntimeReport {
-  const stockMenu=!!scope.stockMenu;
+export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean;captions?:boolean;adjSlots?:number}={}): UiSkinRuntimeReport {
+  // captions: the icons follow the camera's language and their names are drawn as text (captions.ts); off for iOS Style, whose code stays as it was.
+  const stockMenu=!!scope.stockMenu,withCaptions=scope.captions??true;
   const report: UiSkinRuntimeReport = { hooks: [], symbols: {}, fallbacks: [
     'White focus outer glow uses the native root clip; surface edges still clip.',
     'X3: retain native title; additional subtitle omitted',
@@ -114,15 +116,20 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   const adjCell = clone('adj_cell_vtable',adr(0x53ecec40)), pageIcon = clone('page_icon_vtable',adr(0x53ecec40)), messageIcon = clone('select_message_icon_vtable',adr(0x53ecec40));
 
   // Exact native-ID pairs. Light IDs may alias their original catalog slot.
-  const variants=Object.entries(assets).flatMap(([name,a])=>{
+  const variantRows=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{
     const m=/^icon-(\d+)-dark$/.exec(name);if(!m)return[];const old=Number(m[1]);
     const light=assets[`icon-${old}-menu-light`]??assets[`icon-${old}-light`];
     return light?[[old,light.id,a.id]]:[];
   }).sort((a,b)=>a[0]-b[0]);
-  const variantTable=patch.append(u32le([...variants.flat(),0,0,0]),4);
+  // The captioned icons' rows first, then every row caption-free: a lookup starts by the camera's language (captions.ts).
+  const captioned=captionedAssets(assets),language=withCaptions?installRowsForLanguage(patch,emit):null;
+  const rowsFrom=(cn:number,all:number)=>language?`push {ip,lr}; ${addr('r2',cn)}; ${addr('r3',all)}; bl #${language.rowsForLanguage}; pop {ip,lr}`:addr('r2',all);
+  const variants=variantRows(assets),variantsCn=variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0]));
+  const variantTableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),0,0,0]),4),variantTable=variantTableCn+12*variantsCn.length;
   report.symbols.icon_variant_table=variantTable;report.symbols.icon_variant_count=variants.length;
+  report.symbols.icon_variant_cn_table=variantTableCn;report.symbols.icon_variant_cn_count=variantsCn.length;
   const variantLookup=emit('icon_variant_lookup',`
-    ${addr('r2',variantTable)}
+    ${rowsFrom(variantTableCn,variantTable)}
     loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#12; b loop
     found: cmp r1,#0; ldreq r0,[r2,#4]; ldrne r0,[r2,#8]; bx lr
   `);
@@ -137,10 +144,13 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   patch.setWord(darkIcon+0x4c,valueIconDraw('dark_value_icon_draw',true),'uiSkin: exact white-focus icon instance uses dark variant');
   // Value-column variants (icon-N-value: white 60 %, 21 px high; icon-N-value-dark: ink 65 % on the white focus block); an icon without
   // them keeps the menu-light / dark pair (variant table above).
-  const valueRows=Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-value$/.exec(name);if(!m)return[];const d=assets[`icon-${m[1]}-value-dark`];return d?[[Number(m[1]),a.id,d.id]]:[];}).sort((a,b)=>a[0]-b[0]);
-  const valueTable=patch.append(u32le([...valueRows.flat(),0,0,0]),4);report.symbols.value_icon_table=valueTable;report.symbols.value_icon_count=valueRows.length;
+  const valueRowsOf=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-value$/.exec(name);if(!m)return[];const d=assets[`icon-${m[1]}-value-dark`];return d?[[Number(m[1]),a.id,d.id]]:[];}).sort((a,b)=>a[0]-b[0]);
+  const valueRows=valueRowsOf(assets),valueRowsCn=valueRowsOf(captioned.assets).filter(r=>captioned.icons.has(r[0]));
+  const valueTableCn=patch.append(u32le([...valueRowsCn.flat(),...valueRows.flat(),0,0,0]),4),valueTable=valueTableCn+12*valueRowsCn.length;
+  report.symbols.value_icon_table=valueTable;report.symbols.value_icon_count=valueRows.length;
+  report.symbols.value_icon_cn_table=valueTableCn;report.symbols.value_icon_cn_count=valueRowsCn.length;
   const valueLookup=emit('value_icon_lookup',`
-    ${addr('r2',valueTable)}
+    ${rowsFrom(valueTableCn,valueTable)}
     loop: ldr r3,[r2]; cmp r3,#0; beq fallback; cmp r3,r0; beq found; add r2,r2,#12; b loop
     found: cmp r1,#0; ldreq r0,[r2,#4]; ldrne r0,[r2,#8]; bx lr
     fallback: b #${variantLookup}
@@ -414,16 +424,18 @@ export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAs
   `);
   hook(adr(0x53594e08),sep,branchWord(adr(0x53594e08),adr(0x5323e1c0),14,true),'native row separator extents, scoped color');
 
-  const wheel05=installUiSkinWheel(patch,assets,options);
+  const wheel05=installUiSkinWheel(patch,assets,{...options,...(language??{}),adjSlots:scope.adjSlots});
   report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
   const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
   // install=false (stockMenu): the code is still emitted, so that every other address of the build stays as without stockMenu.
-  const bind=(name:string,site:number,body:string,install=true):void=>{
-    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
-    if(install)hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
+  const bind=(name:string,site:number,body:string,install=true,native=adr(0x53184428)):void=>{
+    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${'0x'+native.toString(16)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
+    if(install)hook(site,f,branchWord(site,native,14,true),`${name}: tag exact bound instances`);
   };
   bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'),!stockMenu);
-  bind('bind_adj',adr(0x531c1a60),[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'));
+  // With more ADJ slots (adjslots.ts, installed before the theme) the controller's views are bound by that addition's code, which this one calls instead.
+  const adjBind=adr(0x531c1a60),adjNative=(scope.adjSlots??5)>5?branchTarget(adjBind,patch.word(adjBind)):adr(0x53184428);
+  bind('bind_adj',adjBind,[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'),true,adjNative);
   bind('bind_ic',adr(0x531c7384),tag(7,icList)+`; mov r0,r5; mov r1,r4; bl #${wheel05.bindIc}`);
   bind('bind_playback',adr(0x53191330),tag(109,transparentLine));
   report.fallbacks.push('Playback: remove only confirmed WLAN-status fill (#109), keep children; other bottom/top fill and unbound star/shadow consumers retain native behavior');

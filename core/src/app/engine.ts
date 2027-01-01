@@ -571,8 +571,8 @@ export interface BuildOptions {
    * what every page does and where it is touched stay the camera's. 'ios' (iOS Style) instead of 'modern': the live view in the
    * style of the iPhone camera app with touch on its right side (`uiskin/apple-live.ts`, `uiskin/apple-touch.ts`), its white
    * balance / Image Control side panels and filter pages, the theme's ADJ, direct pages and playback, and the camera's own MENU
-   * (`uiskin/stockmenu.ts`). One or the other, never both. Not with more than five ADJ lever
-   * slots yet.
+   * (`uiskin/stockmenu.ts`). One or the other, never both. 'ios' not with more than five ADJ
+   * lever slots yet.
    */
   theme?: 'original' | 'modern' | 'ios';
   /**
@@ -1478,7 +1478,7 @@ export class Engine {
     const themed = modernTheme || iosStyle;
     if (themed && !this.info.features.modernTheme) throw new FirmwareError('bad-edit', 'the Modern theme (and iOS 27 Camera Style) needs GR IV firmware 1.20 or 1.21');
     if (themed && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the Modern theme (and iOS 27 Camera Style) cannot be combined with the clarity-table soft focus of 0.4.x');
-    if (themed && adjSlots > 5) throw new FirmwareError('bad-edit', 'the Modern theme (and iOS 27 Camera Style) cannot be combined with more than five ADJ lever slots yet');
+    if (iosStyle && adjSlots > 5) throw new FirmwareError('bad-edit', 'iOS 27 Camera Style cannot be combined with more than five ADJ lever slots yet');
     if (hdrGainMap && clarity.length > 0) throw new FirmwareError('bad-clarity', 'the HDR gain map cannot be combined with the clarity-table soft focus of 0.4.x');
     if (directFlash && clarity.length > 0) throw new FirmwareError('bad-clarity', 'Direct Flash cannot be combined with the clarity-table soft focus of 0.4.x');
     if (pictures.length > 0 && clarity.length > 0) throw new FirmwareError('bad-clarity', 'power-off pictures cannot be combined with the clarity-table soft focus of 0.4.x');

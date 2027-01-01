@@ -35,16 +35,17 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
   *    6..N are kept in a record of their own (appended, never opened) and SubMenuController reads
   *    them there for ADJ Mode Setting (record 10): the line's text, value icon x and value draw in
   *    its list builder (0x531E3E70), the line's controller id on OK (0x531E3AF4). Its list (made once
-@@ -56,14 +57,18 @@
+@@ -56,14 +57,19 @@
   *    (the builder's own limit); with seven or eight lines the list scrolls with the cursor, as long
   *    lists do. Customize Settings is as the camera's.
   * In the fixed layout (movies) the extra slots are empty and their frames hidden: the five fixed
-- * functions are as before.
+- * functions are as before. In the free layout a slot that shows no function takes no room (`closedUpLayout`).
 + * functions are as before, and where the camera has them: each time the strip is drawn, the frames
 + * and icons of the five slots are put at the official places (425 + 60 k) in the fixed layout and
 + * at the N-slot places otherwise (View::SetX 0x535ABF2C, the function the selection frame is moved
 + * with), and the selection frame's x is the official one in the fixed layout. (Before test 097 the
 + * five stood at their N-slot places with the room of slots 6..N empty to their right.)
++ * In the free layout a slot that shows no function takes no room (`closedUpLayout`).
   */
  import { FirmwareError } from '../../types';
 -import { assembleWords, branchTarget, branchWord } from './arm';
@@ -57,7 +58,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  
  export const ADJ_SLOTS_MIN = 5;
  export const ADJ_SLOTS_MAX = 8;
-@@ -74,7 +79,7 @@
+@@ -74,7 +80,7 @@
  export const ADJ_MENU_ID = 0x020001c0;
  export const ADJ_LIST_ID = 0x020001c1;
  /** Texts: the lines of slots 6..8 are ADJ_TEXT_ID + 1.. (ADJ_TEXT_ID itself is not used). */
@@ -66,17 +67,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  /** The controller's new members and size. */
  export const ADJ_FRAMES = 0x294;
  export const ADJ_ICONS = 0x2b4;
-@@ -134,6 +139,9 @@
- /** SlotFunction's return: sub sp, fp, #0x18; ldm sp, {r4, r5, r6, fp, sp, pc}. */
- const SLOT_FUNCTION_RETURN = adr(0x531beba0);
- const DRAW = adr(0x531c0f74);
-+const IS_FIXED = adr(0x531be238); // (this) -> 1 in the fixed layout (movies)
-+const VIEW_SET_X = adr(0x535abf2c); // (view, x)
-+const SELECTION_SET_X = adr(0x531c0930); // bl View::SetX(selection frame, x0 + pitch * slot), slot in r2, this in r4
- const TOUCHABLE = adr(0x531bebf4);
- const TAPS = adr(0x531bd078);
- const TAP_SELECT = adr(0x531c0e84);
-@@ -146,19 +154,19 @@
+@@ -149,19 +155,19 @@
  
  /** Official words of every place changed, checked first. */
  const OFFICIAL: readonly (readonly [number, number])[] = [
@@ -100,7 +91,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
    [adr(0x531be238), MOV_IP_SP], [adr(0x531beab8), MOV_IP_SP], [adr(0x535ab874), MOV_IP_SP], [adr(0x539084bc), MOV_IP_SP],
  ];
  
-@@ -254,8 +262,8 @@
+@@ -257,8 +263,8 @@
    return text.slice(0, ascii) + String(digit) + text.slice(ascii + 1);
  }
  
@@ -111,7 +102,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  
  /** Texts of row l (every row of the catalog, as the program indexes languages). */
  function installTexts(patch: Patch, entries: readonly { id: number; make: (row: number) => string }[]): void {
-@@ -277,7 +285,7 @@
+@@ -280,7 +286,7 @@
  
  // --- Settings: ADJ Mode Setting's submenu record and lists, SubMenuController's list.
  const ADJ_SUBMENU = 10;
@@ -120,7 +111,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  const SELECT_TABLE = adr(0x53dcd470);
  const SELECT_RECORD = 0x4c;
  const ADJ1_COUNT = adr(0x531d0b7c);
-@@ -311,9 +319,31 @@
+@@ -314,9 +320,31 @@
    [adr(0x531e3b34), 0xe5925014],
  ];
  
@@ -154,7 +145,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
  
  function installMenu(patch: Patch, n: number): void {
    // --- Checks.
-@@ -340,7 +370,7 @@
+@@ -343,7 +371,7 @@
      const k = 5 + j;
      const set = patch.append((at) => assembleWords(
        `ldr r3, [r0, #0x1a8]; ldr ip, [r0, #0x1ac]; sub ip, ip, r3; cmp r1, ip; bxhs lr
@@ -163,12 +154,14 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
         movw r2, #${lo(ADJ_EXTRA_BYTE + j)}; movt r2, #${hi(ADJ_EXTRA_BYTE + j)}
         ldrb r3, [r2]; bic r3, r3, #0x1f; orr r3, r3, r1; strb r3, [r2]; bx lr`, at), 16);
      const current = patch.append((at) => assembleWords(
-@@ -441,7 +471,12 @@
+@@ -498,7 +526,14 @@
   * Install N ADJ slots (6..8; 5 only for the emulator checks, the official layout through the new
   * code). Returns nothing; the ICONBIN data does not change.
   */
 -export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean } = {}): void {
-+export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean; functionTable?: number; lastFunction?: number } = {}): void {
++export function installAdjSlots(patch: Patch, n: number, options: { menu?: boolean; functionTable?: number; lastFunction?: number; themed?: boolean } = {}): void {
++  // A slot that shows no function takes no room. The Modern theme lays its strip out itself, in the same way (uiskin/wheel.ts).
++  const closeUp = n > 5 && !options.themed;
 +  // Test 080: the function table copied with function 0x15 (exposure preview, `exposure.ts`).
 +  const functionTable = options.functionTable ?? 0;
 +  // Constant Light (`lamp.ts`) and Sensor Shift (`shift.ts`) add one more each: `lastFunction`.
@@ -177,7 +170,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
    if (!(Number.isInteger(n) && n >= ADJ_SLOTS_MIN && n <= ADJ_SLOTS_MAX)) fail('internal', 'ADJ slots: 5 to 8');
    for (const [at, word] of OFFICIAL) expectWord(patch, at, word);
    const officialTable = patch.readMapped(VIEW_TABLE, OFFICIAL_VIEWS * VIEW_ENTRY);
-@@ -456,7 +491,9 @@
+@@ -513,7 +548,9 @@
    }
  
    // --- The module and the view table.
@@ -188,16 +181,21 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
    const E = ADJSLOTS_ENTRY;
    const table = patch.append(adjViewTable(officialTable, n), 16);
    const stub = (body: string): number => patch.append((at) => assembleWords(body, at), 16);
-@@ -485,7 +522,36 @@
+@@ -542,15 +579,36 @@
      const wrap = stub(`push {r4, lr}; mov r4, r0; bl #${tramp}; mov r0, r4; ${call}; pop {r4, pc}`);
      patch.setWord(fn, branchWord(fn, wrap), what);
    };
--  after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}`, 'ADJ slots: the strip, slots 6..N');
+-  // A slot that shows no function takes no room (more than five slots). In the fixed layout (movies) all are at the N-slot places.
 +  // The five slots' places: the official ones in the fixed layout (movies), the N-slot ones otherwise.
-+  expectWord(patch, VIEW_SET_X, MOV_IP_SP);
-+  expectWord(patch, SELECTION_SET_X - 0x14, 0xe5d421fc); // ldrb r2, [r4, #0x1fc]
-+  expectWord(patch, SELECTION_SET_X, branchWord(SELECTION_SET_X, VIEW_SET_X, 14, true));
-+  const layout = stub(
+   expectWord(patch, VIEW_SET_X, MOV_IP_SP);
+-  expectWord(patch, IS_FIXED, MOV_IP_SP);
+   expectWord(patch, SELECTION_SET_X - 0x14, 0xe5d421fc); // ldrb r2, [r4, #0x1fc]
+   expectWord(patch, SELECTION_SET_X, branchWord(SELECTION_SET_X, VIEW_SET_X, 14, true));
+-  const closeUp = n > 5;
+-  const places = closeUp ? `; mov r0, r4; bl #${stub(closedUpLayout(n, adjFrameX(n, 0), ADJ_PITCH))}` : '';
+-  if (closeUp) patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, stub(closedUpSelection(adjFrameX(n, 0), ADJ_PITCH)), 14, true), 'ADJ slots: the selection frame');
+-  after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}${places}`, 'ADJ slots: the strip, slots 6..N, and the places');
++  const layout = stub(closeUp ? closedUpLayout(n, 425, 60) :
 +    `push {r4, r5, r6, r7, r8, lr}
 +     mov r4, r0
 +     bl #${IS_FIXED}
@@ -212,7 +210,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
 +     add r5, r5, #1
 +     cmp r5, #5; blo next
 +     pop {r4, r5, r6, r7, r8, pc}`);
-+  const selection = stub(
++  const selection = stub(closeUp ? closedUpSelection(425, 60) :
 +    `push {r0, r1, r2, lr}
 +     mov r0, r4; bl #${IS_FIXED}
 +     cmp r0, #1
@@ -221,7 +219,7 @@ diff --git a/core/src/fw/gr4v120/aspect/adjslots.ts b/core/src/fw/gr4v120/aspect
 +     mov r1, #60; mul r1, r1, r2
 +     movw r3, #425; add r1, r1, r3
 +     b #${VIEW_SET_X}`);
-+  patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, selection, 14, true), 'ADJ slots: the selection frame in the fixed layout');
++  patch.setWord(SELECTION_SET_X, branchWord(SELECTION_SET_X, selection, 14, true), 'ADJ slots: the selection frame');
 +  after(DRAW, `mov r1, #${n}; bl #${module + E.draw_more}; mov r0, r4; bl #${layout}`, 'ADJ slots: the strip, slots 6..N; the places of slots 1..5');
    after(TOUCHABLE, `mov r1, #${n}; bl #${module + E.touchable_more}`, 'ADJ slots: icons that can be touched, slots 6..N');
    const taps = Array.from({ length: n - 5 }, (_, j) => stub(`ldrb r3, [r0, #0x1fc]; cmp r3, #${5 + j}; bxeq lr; mov r1, #${5 + j}; b #${TAP_SELECT}`));
@@ -673,7 +671,15 @@ diff --git a/core/src/fw/gr4v120/aspect/brightauto.ts b/core/src/fw/gr4v120/aspe
 diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/build.ts
 --- a/core/src/fw/gr4v120/aspect/build.ts
 +++ b/core/src/fw/gr4v120/aspect/build.ts
-@@ -32,13 +32,24 @@
+@@ -25,20 +25,31 @@
+ import { FACTORY, MAG_BITS } from './facts';
+ import { playbackRectangles, planRatio, sourceRectangles } from './geometry';
+ import type { RatioGeometry } from './geometry';
+-import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon } from './icon';
++import { RATIO_ICON_BYTES, RATIO_ICON_H, RATIO_ICON_W, drawRatioIcon, ratioLabel } from './icon';
+ import { linkNative } from './native-link';
+ import { installAdjSoftFocus } from './softfocus';
+ import { installDirectFlash } from './directflash';
  import { installDirectFlashMenu } from './directflash-menu';
  import { DATESTAMP_BYTE, installDateStamp, installExposureOrientation, lookNames } from './datestamp';
  import { HDR_SWITCH_BYTE, installHdrGainMap } from './hdrgain';
@@ -1056,7 +1062,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    if (features.brightAuto !== undefined && ![true, false, 'bright', 'balanced'].includes(features.brightAuto)) fail('bad-edit', 'brightAuto must be boolean, bright or balanced');
 +  if (features.modernTheme !== undefined && typeof features.modernTheme !== 'boolean') fail('bad-edit', 'modernTheme must be boolean');
 +  // The theme draws the ADJ lever's strip for the camera's five slots and binds its views at the call that adjslots.ts also takes.
-+  if ((features.modernTheme || features.iosStyle) && adjSlots > 0) fail('bad-edit', 'the Modern theme and iOS 27 Camera Style cannot be combined with more than five ADJ slots yet');
++  if (features.iosStyle && adjSlots > 0) fail('bad-edit', 'iOS 27 Camera Style cannot be combined with more than five ADJ slots yet');
    if (features.shadowLearn !== undefined && typeof features.shadowLearn !== 'boolean') fail('bad-edit', 'shadowLearn must be boolean');
 -  // Its two RAM words are those of the diagnostics of Direct Flash and the HDR gain map's counters (test builds).
 -  if (features.shadowLearn && (test.directFlashDiag || test.hdrDiag)) fail('internal', 'the learned shadow correction cannot be built with diagnostics');
@@ -1199,7 +1205,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
    // HLG without date imprint / halation still needs FRAME_LOOK filled at exposure start when HDR gain map skips HLG frames.
    if (features.hdrGainMap && hlg) installExposureOrientation(patch);
    // After halation and the date imprint: wraps the JPEG step they hook at its entry.
-@@ -1190,19 +1367,117 @@
+@@ -1190,19 +1367,118 @@
    if (features.directFlash) icons = installDirectFlashMenu(patch, icons);
    // The HDR line's list: after the additions that copy the list table first.
    if (features.hdrGainMap) installHdrMenu(patch, HDR_SWITCH_BYTE);
@@ -1226,7 +1232,7 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    : features.movie4k ? installMovie4k(patch, { phaseAf: !!features.videoAf }) : null;
    // ADJ lever slots: after the other additions that copy the submenu or list table (it adds records the same way).
 -  if (adjSlots > 0) installAdjSlots(patch, adjSlots);
-+  if (adjSlots > 0) installAdjSlots(patch, adjSlots, adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {});
++  if (adjSlots > 0) installAdjSlots(patch, adjSlots, { themed: !!features.modernTheme || !!features.iosStyle, ...(adjTable ? { functionTable: adjTable, lastFunction: lastAdj } : {}) });
 +  if (ep) installExposurePreviewLive(patch, ep);
 +  else if (test.exposurePreviewOff) installExposurePreviewOff(patch);
    // Last: wraps every other settings save/load and user-mode recall hook.
@@ -1299,7 +1305,8 @@ diff --git a/core/src/fw/gr4v120/aspect/build.ts b/core/src/fw/gr4v120/aspect/bu
 +    const std = standardColour(patch);
 +    return slots.map((x) => appleAddedTile(x, std.matrixQ13, x.hueQ10 ? std.hueQ10 : undefined));
 +  })() : [];
-+  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : {};
++  // The Modern theme's icons follow the camera's language (uiskin/captions.ts) and the added ratios get its own; iOS 27 Camera Style is without.
++  const skin = iosStyle ? { appleLive: true, appleAddedTiles: addedTiles, movie3k: !!features.movie3k } : { ratios: ratios.map((r) => ({ icon: iconId(r.id), label: ratioLabel(r.ratio) })), ...(adjSlots > 0 ? { adjSlots } : {}) };
 +  if (features.handheldNight && themed) {
 +    icons = installUiSkin(patch, icons, { handheldNight: true, ...skin });
 +    installUiSkinHandNight(patch, installHandNight(patch, UI_SKIN_HANDNIGHT_MODULE), UI_SKIN_LAST_ASSETS);
@@ -11481,7 +11488,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/bottom.ts b/core/src/fw/gr4v120/a
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/bottom.ts
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,319 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** GR IV 1.20 bottom strip; all state belongs to existing LiveView instances. */
 +import {UI_SKIN_DESIGN as D,designAsset} from './design';
@@ -11500,7 +11507,7 @@ new file mode 100644
 +  regions: {name:string;address:number;length:number;purpose:string}[];
 +  fallbacks: string[];
 +}
-+export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,options:{yellowPalette:number;catalogAddress:number;catalogCapacity:number;inkTableAddress:number}):UiSkinBottomReport {
++export function installUiSkinBottom(patch:Patch,assets:Record<string,SkinAsset>,options:{yellowPalette:number;catalogAddress:number;catalogCapacity:number;inkTableAddress:number;placeLevel?:boolean}):UiSkinBottomReport {
 +  const symbols:Record<string,number>={bottom_ink_table:options.inkTableAddress,bottom_ink_count:options.catalogCapacity},regions:UiSkinBottomReport['regions']=[];
 +  const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
 +  const emit=(name:string,src:string):number=>{const at=patch.append(a=>assembleWords(src,a),16);symbols[name]=at;regions.push({name,address:at,length:assembleWords(src,at).length*4,purpose:'LiveView-only bottom drawing/layout'});return at;};
@@ -11643,6 +11650,16 @@ new file mode 100644
 +    invisible: mov r0,#0; mov r1,#0
 +    done: add sp,sp,#64; pop {r4,r5,r6,r7,r8,r9,r10,pc}
 +  `);
++  // The camera's own electronic level (view 36: with the tilt, or the camera upside down; the roll alone is the theme's arc, liveview.ts)
++  // is at y 390..430 held level, made for the camera's line at 440: the theme's strip begins at backdropY. It goes nativeGap above
++  // the strip, or above the small icons over the mode letter while they show (at the side of a wide strip, over the middle of a
++  // narrow one). Held upright it is at the screen's sides (y 120), and with the reference lines in the middle (y 220): as they are.
++  // The camera's list of what the buttons do (view 46, for three seconds after the mode dial is turned) ends at y 430 and goes above
++  // the strip in the same way. The two lines of focus hints (views 41 and 38, at y 340 and 390) keep the camera's distance from each
++  // other, guideStep from top to top: at guideY, or at guideAuxY while the small icons show. On an external display all of them are
++  // where the camera has them: the list's place is set by its own callback at each update, line 41 gets its y from the camera's table.
++  // placeLevel (the level, the list and the hints): not for iOS Style, which has a live view of its own (apple-live.ts) and keeps this code as it was.
++  const LEVEL_LOW=300;
 +  const prepare=emit('bottom_prepare',`
 +    push {r4,r5,r6,r7,r8,r9,r10,lr}; sub sp,sp,#128; mov r4,r0; ldrb r5,[r4,#0x2d4]
 +    ldr r0,[r4,#0x1f0]; ${addr('r1',hist)}; str r1,[r0]
@@ -11679,7 +11696,14 @@ new file mode 100644
 +    ldr r0,[r4,#0x1d0]; sub r1,r6,#${D.viewfinder.bottom.auxSecondOffset}; cmp r1,#0; movlt r1,#0; bl #${adrHex(0x535abf2c)}
 +    ldr r0,[r4,#0x1d0]; movw r1,#${D.viewfinder.bottom.auxSecondY}; bl #${adrHex(0x535abfa8)}; b guide
 +    movie_aux: ${[28,29].map(n=>`ldr r0,[r4,#${0x15c+n*4}]; mov r1,#0; bl #${adrHex(0x535abf2c)}; ldr r0,[r4,#${0x15c+n*4}]; mov r1,#0; bl #${adrHex(0x535abfa8)}`).join(';')}
-+    guide: ldr r0,[r4,#0x1f4]; movw r1,#${D.viewfinder.bottom.guideY}; bl #${adrHex(0x535abfa8)}; b done
++    ${options.placeLevel===false?`guide: ldr r0,[r4,#0x1f4]; movw r1,#${D.viewfinder.bottom.guideY}; bl #${adrHex(0x535abfa8)}; b done`:`guide: movw r6,#${D.viewfinder.bottom.backdropY}; movw r7,#${D.viewfinder.bottom.guideY}; cmp r5,#0; bne clear
++    ldr r1,[r4,#0x1cc]; ldrb r1,[r1,#0x9e]; cmp r1,#0; movwne r6,#${D.viewfinder.bottom.auxFirstY}; movwne r7,#${D.viewfinder.bottom.guideAuxY}
++    ldr r1,[r4,#0x1d0]; ldrb r1,[r1,#0x9e]; cmp r1,#0; movwne r6,#${D.viewfinder.bottom.auxSecondY}; movwne r7,#${D.viewfinder.bottom.guideAuxY}
++    clear: ldr r0,[r4,#0x1f4]; mov r1,r7; bl #${adrHex(0x535abfa8)}
++    ldr r0,[r4,#0x200]; sub r1,r7,#${D.viewfinder.bottom.guideStep}; bl #${adrHex(0x535abfa8)}
++    ldr r0,[r4,#0x214]; ldr r1,[r0,#0x2c]; sub r1,r6,r1; sub r1,r1,#${D.viewfinder.level.nativeGap}; bl #${adrHex(0x535abfa8)}
++    ldr r0,[r4,#0x1ec]; ldr r1,[r0,#0x24]; cmp r1,#${LEVEL_LOW}; blt done
++    ldr r1,[r0,#0x2c]; sub r1,r6,r1; sub r1,r1,#${D.viewfinder.level.nativeGap}; bl #${adrHex(0x535abfa8)}; b done`}
 +    external:
 +    cmp r5,#3; bhi done
 +    ldr r0,[r4,#0x1c8]; ${addr('r1',adr(0x53ecec40))}; str r1,[r0]
@@ -11690,6 +11714,7 @@ new file mode 100644
 +      ldr r0,[r3]; str r0,[sp,#84]; ldr r0,[r3,#4]; str r0,[sp,#88]; movw r0,#${w}; str r0,[sp,#92]; mov r0,#${n===28||n===29?20:40}; str r0,[sp,#96]
 +      mov r0,r8; add r1,sp,#84; bl #${setRect}
 +    `).join(';')}
++    ${options.placeLevel===false?'':`add r2,r5,r5,lsl #1; mov r2,r2,lsl #7; ${addr('r3',adr(0x53dbf9bc)+41*8+4)}; ldr r1,[r3,r2]; ldr r0,[r4,#0x200]; bl #${adrHex(0x535abfa8)}`}
 +    ${[[49,0,40],[50,40,120],[51,0,40],[52,40,80],[53,0,40],[54,40,40],[55,80,100],[56,0,40],[57,40,110],[58,0,40],[59,40,110]].map(([n,x,w])=>`
 +      ldr r8,[r4,#${0x15c+n*4}]; mov r0,#${x}; str r0,[sp,#84]; mov r0,#0; str r0,[sp,#88]; mov r0,#${w}; str r0,[sp,#92]; mov r0,#40; str r0,[sp,#96]
 +      mov r0,r8; add r1,sp,#84; bl #${setRect}
@@ -11802,11 +11827,144 @@ new file mode 100644
 +  if(!Number.isSafeInteger(actual)||actual<0||actual>UI_SKIN_SIZE_BUDGET[key])throw new FirmwareError('ui-skin-size-limit',`Modern theme / iOS Style firmware ${key} ${actual} exceeds the checked budget ${UI_SKIN_SIZE_BUDGET[key]}`);
 + }
 +}
+diff --git a/core/src/fw/gr4v120/aspect/uiskin/captions.ts b/core/src/fw/gr4v120/aspect/uiskin/captions.ts
+new file mode 100644
+--- /dev/null
++++ b/core/src/fw/gr4v120/aspect/uiskin/captions.ts
+@@ -0,0 +1,128 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/**
++ * The names of icons, by the camera's language.
++ *
++ * 46 of the theme's icons have a Simplified Chinese caption drawn into some of their images. For the badges (the Image Control
++ * looks, Halo) install.ts registers both images: the abbreviation under the icon's name, the Chinese one under CAPTIONED + name.
++ * An icon table then is
++ *
++ *     [rows of the captioned icons] [every row, caption-free] [0]
++ *
++ * and a lookup, which takes the first row that fits, starts at the first part when the camera is set to Simplified Chinese and
++ * at the second in every other language. The language is asked at each draw, with the calls StringView::Draw makes for its text,
++ * so the icons follow Language/言語 as the texts do; nothing is stored and there is no option.
++ *
++ * Cross Processing's badge, "Random" in the theme, is drawn again in both (neutral-icons.ts, crossImage).
++ *
++ * The other icons (focus, AF.C, flash, metering, white balance, drive, Touch AF, Outdoor View Setting) are the pictogram alone in every language, and in the ADJ, Fn and
++ * Image Control wheels and on the white balance and drive pages the item's own name (the camera's string, its font) is drawn
++ * beside it (installCaptions, wheel.ts).
++ */
++import {Patch,expectWord,u32le,NATIVE_TEXT_ROOTS,TEXT_CATALOG} from '../build';
++import {branchWord} from '../arm';
++import {installTexts} from '../datestamp-menu';
++import {LANGS,NAME_TABLE_RTOS_OFFSETS} from '../../names';
++import {adr,adrHex} from '../../target';
++export const CAPTIONED='zh-CN:';
++/** The canvas the theme's icons are drawn on. The captioned images were cut off below their ink (32 to 35 rows), and an image is
++ * centred in its row by its height, so they came out 1.5 to 4 px low: install.ts gives them their rows back. */
++export const ICON_CANVAS_H=40;
++/** The program's text row of Simplified Chinese (viewmenu.ts, CHINESE_FLASH). */
++const ZH_CN_ROW=19;
++/** The assets as Simplified Chinese has them, and the icons that differ. */
++export function captionedAssets<T>(assets:Record<string,T>):{assets:Record<string,T>;icons:Set<number>}{
++ const own=Object.entries(assets).filter(([n])=>n.startsWith(CAPTIONED)).map(([n,a])=>[n.slice(CAPTIONED.length),a] as const);
++ return{assets:{...assets,...Object.fromEntries(own)},icons:new Set(own.map(([n])=>Number(/^icon-(\d+)-/.exec(n)![1])))};
++}
++type Emit=(name:string,text:string)=>number;
++/**
++ * camera_text_row: r0 = the text row of the camera's language (0..20). An ordinary function.
++ * rows_for_language: r2 = the captioned rows, r3 = every row -> r2 = where to start. Keeps r0, r1, ip, lr.
++ */
++export function installRowsForLanguage(patch:Patch,emit:Emit):{textRow:number;rowsForLanguage:number}{
++ const SETTINGS=adr(0x532406a4),LANGUAGE=adr(0x5324216c),ROW=adr(0x53595ac8),STRING_DRAW=adr(0x53596774);
++ // StringView::Draw: +0x44 its language (a view without one of its own: the camera's), +0x48 the text row of that language.
++ const viewLanguage=(()=>{const w=patch.word(STRING_DRAW+0x44);return(STRING_DRAW+0x4c+(((w&0xffffff)^0x800000)-0x800000)*4)>>>0;})();
++ expectWord(patch,STRING_DRAW+0x48,branchWord(STRING_DRAW+0x48,ROW,14,true));
++ [branchWord(viewLanguage+0x48,SETTINGS,14,true),branchWord(viewLanguage+0x4c,LANGUAGE,14,true),0xe5903000,0xe5933008,0xe12fff33].forEach((w,i)=>expectWord(patch,viewLanguage+0x48+4*i,w));
++ // The row number is the program's; its text table must be the one of zh-CN.
++ const roots=new DataView(patch.readMapped(NATIVE_TEXT_ROOTS,LANGS.length*4).buffer),base=Math.min(...LANGS.map((_,l)=>roots.getUint32(l*4,true))),tables=Math.min(...NAME_TABLE_RTOS_OFFSETS);
++ if(roots.getUint32(ZH_CN_ROW*4,true)-base!==NAME_TABLE_RTOS_OFFSETS[LANGS.indexOf('zh-CN')]-tables)throw new Error('theme: Simplified Chinese is not text row '+ZH_CN_ROW);
++ const textRow=emit('camera_text_row',`push {r4,lr}
++  bl #${adrHex(0x532406a4)}; bl #${adrHex(0x5324216c)}; ldr r3,[r0]; ldr r3,[r3,#8]; mov lr,pc; bx r3
++  bl #${adrHex(0x53595ac8)}; pop {r4,pc}`);
++ return{textRow,rowsForLanguage:emit('rows_for_language',`push {r0,r1,r2,r3,ip,lr}
++  bl #${textRow}; cmp r0,#${ZH_CN_ROW}
++  pop {r0,r1,r2,r3,ip,lr}; movne r2,r3; bx lr`)};
++}
++/**
++ * The name of what an icon stands for: [icon, text number, its English]. The pairs are the camera's own: each settings function
++ * has a method value -> icon and one value -> text (focus 1.21 0x533908f0 / 0x5338f200, AF.C 0x53390b14 / 0x5338f3f0, metering
++ * 0x53390b78 / 0x5338f470, flash 0x53390bd8 / 0x5338f4b0, white balance 0x53390cc8 / 0x5338f570).
++ */
++export const CAPTION_TEXTS:readonly (readonly [number,number,string])[]=[
++ [356,48,'Auto-area AF'],[38,49,'Auto-area AF (Center)'],[87,50,'Zone Select AF'],[362,51,'Select AF'],[360,52,'Pinpoint AF'],
++ [364,53,'Tracking AF'],[357,54,'Continuous AF'],[355,57,'AF'],[359,55,'MF'],[363,56,'Snap'],[490,83,'Focus-priority'],
++ [599,120,'Multi-segment'],[597,121,'Center-weighted'],[600,122,'Spot'],[598,123,'Highlight-weighted'],
++ [337,134,'Flash On'],[339,135,'Flash On+Red-eye'],[206,136,'Slow-speed Sync'],[205,137,'Slow Sync+Red-eye'],
++ [213,166,'Auto White Balance'],[214,167,'Auto WB (Warmth Pri.)'],[215,168,'Auto WB (White Pri.)'],[219,169,'Daylight'],[225,170,'Shade'],
++ [216,171,'Cloudy'],[220,172,'Fl. - Daylight Color'],[222,173,'Fl. - Daylight White'],[223,174,'Fl. - Cool White'],[221,175,'Fl. - Warm White'],
++ [226,176,'Tungsten'],[224,178,'Manual White Balance'],[217,179,'Color Temperature'],
++ // Drive (the same two methods, 1.21 0x533910b0 / 0x5338f818), Touch AF and Outdoor View Setting (as in their setting lists)
++ [164,190,'Single Frame Shooting'],[173,191,'Continuous Shooting'],[671,192,'Bracketing'],[673,193,'Multi-exposure'],[672,194,'Interval Shooting'],[674,195,'Interval Composite'],
++ [472,593,'AF Point'],[473,594,'AF Point+Focus'],[474,595,'AF Point+Focus+Shoot'],[57,74,'Full Press Snap'],[471,2,'Off'],
++ [402,3,'Auto'],[401,936,'+2'],[400,937,'+1'],[399,2,'Off'],[397,938,'-1'],[398,939,'-2'],
++];
++/** Outdoor View Setting's steps have no text in the camera, only the number in the icon: the same number in every language, in text numbers that
++ * neither the camera nor an addition has. */
++const STEP_TEXTS:readonly (readonly [number,string])[]=[[936,'+2'],[937,'+1'],[938,'-1'],[939,'-2']];
++/** Icons that are a word: no text where the camera's name is that word ("MF MF"). */
++const WORDS:Record<number,string>={359:'MF',363:'Snap'};
++/** The two flash modes that Flash TTL renames (viewmenu.ts, TTL_FLASH_TEXTS): their number is checked, their words are the option's. */
++const RENAMED=new Set([135,137]);
++/** Text size, and where it starts from the icon's left edge (the pictograms' canvas is 40 wide). Japanese is 20: its font has no
++ * whole 優 (Auto WB, Warmth Priority) below that; every name of the other 20 languages is whole at 18. The neighbours' icons are drawn 2 px high on their canvas: so is their text. */
++export const CAPTION_FONT=18,CAPTION_FONT_JA=20,CAPTION_X=44,CAPTION_LIFT=2;
++/** The wheel's widest list with a text caption. The longest name, 赤目軽減スローシンクロ (220 px), needs 316. */
++export const CAPTION_LIST_WIDTH=320;
++const JA_ROW=0;
++export interface Captions {width:number;draw:number;table:number;count:number}
++/**
++ * caption_width: r0 = icon number -> r0 = the width of its name in the camera's language, 0 when it has none.
++ * caption_draw: r0 = the icon view, r1 = the surface, r2 = steps from the selected row: the name beside the icon, in the ink
++ * the wheel gives its text rows. The text is a StringView on the stack, as Handheld Night's (handnight.ts).
++ */
++export function installCaptions(patch:Patch,emit:Emit,textRow:number,textHelper:number):Captions{
++ const read=(row:number,id:number)=>{
++  const at=patch.word(patch.word(TEXT_CATALOG+row*4)+id*4);if(!at)return'';
++  const d=new DataView(patch.readMapped(at,8).buffer),n=(d.getUint32(0,true)&255)-1;
++  return new TextDecoder('utf-16le').decode(patch.readMapped(d.getUint32(4,true),2*n));
++ };
++ installTexts(patch,STEP_TEXTS.map(([id,text])=>({id,names:LANGS.map(()=>text)})));
++ const rows=CAPTION_TEXTS.flatMap(([icon,id,english])=>{
++  if(!RENAMED.has(id)&&read(1,id)!==english)throw new Error(`theme: text ${id} is not "${english}"`);
++  let mask=0;for(let l=0;l<LANGS.length;l++)if(read(l,id)!==''&&read(l,id)!==WORDS[icon])mask|=1<<l;
++  return[icon,id,mask>>>0];
++ });
++ const table=patch.append(u32le([...rows,0,0,0]),4);
++ // r0 = icon -> r0 = its text or 0, r3 = the size
++ const id=emit('caption_text',`push {r4,r5,r6,lr}; mov r4,r0; bl #${textRow}; mov r5,r0; mov r1,r0; movw r2,#${table&65535}; movt r2,#${table>>>16}
++  loop: ldr r3,[r2]; cmp r3,#0; beq none; cmp r3,r4; beq found; add r2,r2,#12; b loop
++  found: ldr r3,[r2,#8]; bit: cmp r1,#0; beq test; mov r3,r3,lsr #1; sub r1,r1,#1; b bit
++  test: tst r3,#1; beq none; ldr r0,[r2,#4]; cmp r5,#${JA_ROW}; moveq r3,#${CAPTION_FONT_JA}; movne r3,#${CAPTION_FONT}; pop {r4,r5,r6,pc}
++  none: mov r0,#0; pop {r4,r5,r6,pc}`);
++ // r0 = 0x110 bytes, r1 = text, r2 = ink, r3 = size -> r0 = its width
++ const view=emit('caption_view',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#8; mov r4,r0; mov r5,r1; mov r6,r2; mov r7,r3
++  mov r0,#${ICON_CANVAS_H}; str r0,[sp]; mov r0,r4; mov r1,#0; mov r2,#0; mov r3,#400; bl #${adrHex(0x53596018)}
++  strh r5,[r4,#0xea]; mov r0,r4; mov r1,r7; mov r2,r6; mov r3,#0; bl #${textHelper}
++  add sp,sp,#8; pop {r4,r5,r6,r7,ip,pc}`);
++ const width=emit('caption_width',`push {r4,lr}; bl #${id}; cmp r0,#0; beq end; mov r1,r0; sub sp,sp,#0x110; mov r0,sp; mov r2,#232; bl #${view}; add sp,sp,#0x110; end: pop {r4,pc}`);
++ const draw=emit('caption_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,r2; ldrb r0,[r4,#0x9e]; cmp r0,#0; beq end
++  ldrh r0,[r4,#0xea]; bl #${id}; cmp r0,#0; beq end; mov r1,r0; sub sp,sp,#0x110; mov r0,sp; cmp r6,#0; moveq r2,#241; addne r2,r6,#231; bl #${view}
++  ldr r0,[r4,#0x38]; subs r0,r0,#${CAPTION_X}; ble free; str r0,[sp,#0x38]
++  ldr r0,[r4,#0x30]; add r0,r0,#${CAPTION_X}; str r0,[sp,#0x30]; ldr r0,[r4,#0x34]; cmp r6,#0; subne r0,r0,#${CAPTION_LIFT}; str r0,[sp,#0x34]; ldr r0,[r4,#0x3c]; str r0,[sp,#0x3c]
++  ldr r0,[r4,#0x64]; str r0,[sp,#0x64]; ldr r0,[r4,#0x68]; str r0,[sp,#0x68]; ldr r0,[r4,#0x6c]; str r0,[sp,#0x6c]; ldr r0,[r4,#0x70]; str r0,[sp,#0x70]
++  mov r0,sp; mov r1,r5; bl #${adrHex(0x53596774)}
++  free: add sp,sp,#0x110; end: pop {r4,r5,r6,pc}`);
++ return{width,draw,table,count:rows.length/3};
++}
 diff --git a/core/src/fw/gr4v120/aspect/uiskin/design.json b/core/src/fw/gr4v120/aspect/uiskin/design.json
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/design.json
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,467 @@
 +{
 +  "schemaVersion": 1,
 +  "canvas": {
@@ -12190,6 +12348,8 @@ new file mode 100644
 +      "auxFirstY": 395,
 +      "auxSecondY": 379,
 +      "guideY": 369,
++      "guideAuxY": 329,
++      "guideStep": 50,
 +      "auxAnchorOffset": 20,
 +      "auxFirstOffset": 16,
 +      "auxSecondOffset": 20
@@ -12200,7 +12360,8 @@ new file mode 100644
 +      "centerY": 318,
 +      "maximumAngle": 15,
 +      "assetX": 280,
-+      "assetY": 40
++      "assetY": 40,
++      "nativeGap": 10
 +    }
 +  },
 +  "direct": {
@@ -12280,7 +12441,7 @@ new file mode 100644
 +/** Fixed host validation. Visual data never supplies hooks, vtables or native field offsets. */
 +import raw from './design.json';
 +import {FirmwareError} from '../../../types';
-+const SPEC:Record<string,{type:string;min?:number;max?:number;length?:number}>={"schemaVersion":{"type":"integer","min":1,"max":1},"canvas.width":{"type":"integer","min":720,"max":720},"canvas.height":{"type":"integer","min":480,"max":480},"icons.alphaBytes.a75":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a50":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a32":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a18":{"type":"integer","min":0,"max":255},"icons.darkRGB":{"type":"array","length":3},"icons.darkRGB.0":{"type":"integer","min":0,"max":255},"icons.darkRGB.1":{"type":"integer","min":0,"max":255},"icons.darkRGB.2":{"type":"integer","min":0,"max":255},"icons.neutralTolerance":{"type":"integer","min":0,"max":255},"palette.colors":{"type":"array","length":17},"palette.colors.0":{"type":"color"},"palette.colors.1":{"type":"color"},"palette.colors.2":{"type":"color"},"palette.colors.3":{"type":"color"},"palette.colors.4":{"type":"color"},"palette.colors.5":{"type":"color"},"palette.colors.6":{"type":"color"},"palette.colors.7":{"type":"color"},"palette.colors.8":{"type":"color"},"palette.colors.9":{"type":"color"},"palette.colors.10":{"type":"color"},"palette.colors.11":{"type":"color"},"palette.colors.12":{"type":"color"},"palette.colors.13":{"type":"color"},"palette.colors.14":{"type":"color"},"palette.colors.15":{"type":"color"},"palette.colors.16":{"type":"color"},"palette.aaDarkBackground":{"type":"array","length":3},"palette.aaDarkBackground.0":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.1":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.2":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground":{"type":"array","length":3},"palette.aaWhiteBackground.0":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.1":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.2":{"type":"integer","min":0,"max":255},"assets.menu-bg":{"type":"asset"},"assets.menu-focus-row-inrow":{"type":"asset"},"assets.menu-focus-row-glass":{"type":"asset"},"assets.select-focus-row-inrow":{"type":"asset"},"assets.select-focus-row-glass":{"type":"asset"},"assets.select-message-panel":{"type":"asset"},"assets.menu-focus-outer-glow":{"type":"asset"},"assets.select-focus-outer-glow":{"type":"asset"},"assets.level-arc":{"type":"asset"},"assets.level-arc-level":{"type":"asset"},"assets.level-dot":{"type":"asset"},"assets.level-dot-level":{"type":"asset"},"assets.vf-capsule-left":{"type":"asset"},"assets.vf-capsule-mid":{"type":"asset"},"assets.vf-capsule-right":{"type":"asset"},"assets.vf-mode-circle":{"type":"asset"},"assets.select-current-dot":{"type":"asset"},"assets.wheel-current-dot-dark":{"type":"asset"},"assets.page-focus":{"type":"asset"},"assets.page-current":{"type":"asset"},"assets.page-normal":{"type":"asset"},"assets.switch-off":{"type":"asset"},"assets.switch-on":{"type":"asset"},"assets.menu-trailing-chevron":{"type":"asset"},"wheel.list.right":{"type":"integer","min":0,"max":720},"wheel.list.y":{"type":"integer","min":0,"max":480},"wheel.list.height":{"type":"integer","min":0,"max":480},"wheel.list.extraWidth":{"type":"integer","min":0,"max":255},"wheel.list.minWidth":{"type":"integer","min":0,"max":255},"wheel.list.maxWidth":{"type":"integer","min":0,"max":300},"wheel.list.measurePadding":{"type":"integer","min":0,"max":255},"wheel.row.selectedY":{"type":"integer","min":0,"max":480},"wheel.row.selectedHeight":{"type":"integer","min":0,"max":255},"wheel.row.height":{"type":"integer","min":0,"max":480},"wheel.row.gap":{"type":"integer","min":0,"max":255},"wheel.row.contentLeft":{"type":"integer","min":0,"max":255},"wheel.row.contentRight":{"type":"integer","min":0,"max":255},"wheel.row.maxContentHeight":{"type":"integer","min":0,"max":255},"wheel.row.markerRight":{"type":"integer","min":0,"max":255},"wheel.row.markerWidth":{"type":"integer","min":0,"max":255},"wheel.row.markerHeight":{"type":"integer","min":0,"max":255},"wheel.font.selected":{"type":"integer","min":8,"max":32},"wheel.font.normal":{"type":"integer","min":8,"max":32},"wheel.font.header":{"type":"integer","min":8,"max":32},"wheel.font.hint":{"type":"integer","min":8,"max":32},"wheel.font.page":{"type":"integer","min":8,"max":32},"wheel.header.y":{"type":"integer","min":0,"max":480},"wheel.header.height":{"type":"integer","min":0,"max":480},"wheel.header.reserveRight":{"type":"integer","min":0,"max":255},"wheel.header.minWidth":{"type":"integer","min":0,"max":255},"wheel.page.x":{"type":"integer","min":0,"max":720},"wheel.page.y":{"type":"integer","min":0,"max":480},"wheel.page.width":{"type":"integer","min":0,"max":720},"wheel.page.height":{"type":"integer","min":0,"max":480},"wheel.hints.right":{"type":"integer","min":0,"max":720},"wheel.hints.y":{"type":"integer","min":0,"max":480},"wheel.hints.height":{"type":"integer","min":0,"max":480},"wheel.hints.paddingX":{"type":"integer","min":0,"max":255},"wheel.hints.gap":{"type":"integer","min":0,"max":255},"wheel.hints.minLeft":{"type":"integer","min":0,"max":255},"wheel.hints.maxContentWidth":{"type":"integer","min":0,"max":580},"wheel.top.right":{"type":"integer","min":0,"max":720},"wheel.top.y":{"type":"integer","min":0,"max":480},"wheel.top.height":{"type":"integer","min":0,"max":480},"wheel.top.cellPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.minCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.maxCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.gap":{"type":"integer","min":0,"max":255},"wheel.top.outerPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.groupPaddingY":{"type":"integer","min":0,"max":255},"wheel.scroll.x":{"type":"integer","min":0,"max":720},"wheel.scroll.y":{"type":"integer","min":0,"max":480},"wheel.scroll.minHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.topHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.endHeights":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.name":{"type":"asset"},"wheel.pieces.focus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.name":{"type":"asset"},"wheel.pieces.focusGlow.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.radius":{"type":"integer","min":0,"max":320},"wheel.pieces.focusGlow.peakAlpha":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.logicalHeight":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.name":{"type":"asset"},"wheel.pieces.topGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.name":{"type":"asset"},"wheel.pieces.tabFocus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.name":{"type":"asset"},"wheel.pieces.hintGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.assets.adjBackground":{"type":"asset"},"wheel.assets.icBackground":{"type":"asset"},"wheel.assets.okKey":{"type":"asset"},"wheel.assets.scrollPrefix":{"type":"asset"},"wheel.assets.checkPrefix":{"type":"asset"},"wheel.background.x":{"type":"integer","min":0,"max":720},"wheel.background.adjY":{"type":"integer","min":0,"max":255},"wheel.background.icY":{"type":"integer","min":0,"max":255},"menu.title.xList":{"type":"integer","min":0,"max":720},"menu.title.xCategory":{"type":"integer","min":0,"max":720},"menu.title.y":{"type":"integer","min":0,"max":480},"menu.title.width":{"type":"integer","min":0,"max":720},"menu.title.height":{"type":"integer","min":0,"max":480},"menu.title.fontSize":{"type":"integer","min":8,"max":32},"menu.title.colorIndex":{"type":"integer","min":0,"max":255},"menu.title.outlineIndex":{"type":"integer","min":0,"max":255},"menu.sectionLabel.visible":{"type":"boolean"},"menu.sectionLabel.x":{"type":"integer","min":0,"max":720},"menu.sectionLabel.y":{"type":"integer","min":0,"max":480},"menu.sectionLabel.width":{"type":"integer","min":0,"max":720},"menu.sectionLabel.height":{"type":"integer","min":0,"max":480},"menu.glow.radius":{"type":"integer","min":0,"max":320},"menu.glow.peakAlpha":{"type":"integer","min":0,"max":255},"menu.glow.offsetX":{"type":"integer","min":0,"max":255},"menu.glow.offsetY":{"type":"integer","min":0,"max":255},"menu.glow.menuFrame":{"type":"array","length":2},"menu.glow.menuFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.menuFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape":{"type":"array","length":5},"menu.glow.menuShape.0":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.2":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.3":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.4":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame":{"type":"array","length":2},"menu.glow.selectFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape":{"type":"array","length":5},"menu.glow.selectShape.0":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.2":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.3":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.4":{"type":"integer","min":0,"max":768},"menu.glassInset":{"type":"integer","min":0,"max":255},"playback.top.fontSize":{"type":"integer","min":8,"max":24},"playback.top.color":{"type":"color"},"playback.top.marginX":{"type":"integer","min":0,"max":255},"playback.top.centerY":{"type":"integer","min":0,"max":480},"playback.top.gap":{"type":"integer","min":0,"max":255},"playback.top.minGap":{"type":"integer","min":0,"max":255},"playback.top.shadow":{"type":"array","length":2},"playback.top.shadow.0.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.color":{"type":"color"},"playback.top.shadow.1.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.color":{"type":"color"},"playback.bottom.fontSize":{"type":"integer","min":8,"max":32},"playback.bottom.color":{"type":"color"},"playback.bottom.gap":{"type":"integer","min":0,"max":255},"playback.bottom.isoGap":{"type":"integer","min":0,"max":255},"playback.bottom.marginBottom":{"type":"integer","min":0,"max":255},"viewfinder.top.fontSize":{"type":"integer","min":8,"max":32},"viewfinder.top.marginX":{"type":"integer","min":0,"max":255},"viewfinder.top.right":{"type":"integer","min":0,"max":720},"viewfinder.top.rowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.secondRowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.gap":{"type":"integer","min":0,"max":255},"viewfinder.top.minGap":{"type":"integer","min":0,"max":255},"viewfinder.top.usableWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.secondaryWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.itemOffsets":{"type":"array","length":18},"viewfinder.top.itemOffsets.0.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.0.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.y":{"type":"integer","min":-12,"max":12},"viewfinder.bottom.paddingX":{"type":"integer","min":0,"max":255},"viewfinder.bottom.extraWidth":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.innerGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupY":{"type":"integer","min":0,"max":419},"viewfinder.bottom.backdropY":{"type":"integer","min":0,"max":416},"viewfinder.bottom.modeCircleY":{"type":"integer","min":0,"max":422},"viewfinder.bottom.partCenterY":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupHeight":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMax":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMin":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontStep":{"type":"integer","min":0,"max":255},"viewfinder.bottom.textMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.level.radius":{"type":"integer","min":0,"max":320},"viewfinder.level.centerX":{"type":"integer","min":0,"max":720},"viewfinder.level.centerY":{"type":"integer","min":0,"max":480},"viewfinder.level.maximumAngle":{"type":"integer","min":15,"max":15},"viewfinder.level.assetX":{"type":"integer","min":0,"max":280},"viewfinder.level.assetY":{"type":"integer","min":0,"max":480},"direct.title.x":{"type":"integer","min":0,"max":720},"direct.title.y":{"type":"integer","min":0,"max":480},"direct.title.width":{"type":"integer","min":0,"max":720},"direct.title.height":{"type":"integer","min":0,"max":480},"direct.title.fontSize":{"type":"integer","min":8,"max":32},"direct.title.color":{"type":"integer","min":0,"max":255},"direct.title.shadowColor":{"type":"integer","min":0,"max":255},"direct.subtitle.x":{"type":"integer","min":0,"max":720},"direct.subtitle.y":{"type":"integer","min":0,"max":480},"direct.subtitle.width":{"type":"integer","min":0,"max":720},"direct.subtitle.height":{"type":"integer","min":0,"max":480},"direct.subtitle.fontSize":{"type":"integer","min":8,"max":32},"direct.subtitle.color":{"type":"integer","min":0,"max":255},"direct.subtitle.shadowColor":{"type":"integer","min":0,"max":255},"direct.hints.y":{"type":"integer","min":0,"max":480},"direct.hints.right":{"type":"integer","min":0,"max":720},"direct.hints.gap":{"type":"integer","min":0,"max":255},"direct.hints.height":{"type":"integer","min":0,"max":480},"direct.hints.padding":{"type":"integer","min":0,"max":255},"direct.focus.insetX":{"type":"integer","min":0,"max":255},"direct.focus.offsetY":{"type":"integer","min":0,"max":255},"direct.nativeList.x":{"type":"integer","min":0,"max":720},"direct.nativeList.y":{"type":"integer","min":0,"max":480},"direct.nativeList.width":{"type":"integer","min":0,"max":720},"direct.nativeList.height":{"type":"integer","min":0,"max":480},"direct.background.x":{"type":"integer","min":0,"max":720},"direct.background.y":{"type":"integer","min":0,"max":480},"direct.assets.background":{"type":"asset"},"direct.assets.hint":{"type":"asset"},"direct.row.fontSize":{"type":"integer","min":8,"max":32},"direct.row.focusFontSize":{"type":"integer","min":8,"max":32},"direct.row.color":{"type":"integer","min":0,"max":255},"direct.row.shadowColor":{"type":"integer","min":0,"max":255},"direct.row.focusColor":{"type":"integer","min":0,"max":255},"direct.driveAuxList.x":{"type":"integer","min":0,"max":720},"direct.driveAuxList.y":{"type":"integer","min":0,"max":480},"direct.driveAuxList.width":{"type":"integer","min":0,"max":720},"direct.driveAuxList.height":{"type":"integer","min":0,"max":480},"direct.info.x":{"type":"integer","min":0,"max":720},"direct.info.y":{"type":"integer","min":0,"max":480},"direct.info.width":{"type":"integer","min":0,"max":720},"direct.info.height":{"type":"integer","min":0,"max":480},"direct.info.fontSize":{"type":"integer","min":8,"max":32},"direct.info.color":{"type":"integer","min":0,"max":255},"direct.info.shadowColor":{"type":"integer","min":0,"max":255},"viewfinder.top.wbTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.counterTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.colorIndex":{"type":"integer","min":0,"max":255},"viewfinder.top.counterColorIndex":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxSecondY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.guideY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxAnchorOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxSecondOffset":{"type":"integer","min":0,"max":255},"menu.row.normalColor":{"type":"integer","min":0,"max":255},"menu.row.normalSecondaryColor":{"type":"integer","min":0,"max":255},"menu.row.focusColor":{"type":"integer","min":0,"max":255},"menu.row.focusSecondaryColor":{"type":"integer","min":0,"max":255}};
++const SPEC:Record<string,{type:string;min?:number;max?:number;length?:number}>={"schemaVersion":{"type":"integer","min":1,"max":1},"canvas.width":{"type":"integer","min":720,"max":720},"canvas.height":{"type":"integer","min":480,"max":480},"icons.alphaBytes.a75":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a50":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a32":{"type":"integer","min":0,"max":255},"icons.alphaBytes.a18":{"type":"integer","min":0,"max":255},"icons.darkRGB":{"type":"array","length":3},"icons.darkRGB.0":{"type":"integer","min":0,"max":255},"icons.darkRGB.1":{"type":"integer","min":0,"max":255},"icons.darkRGB.2":{"type":"integer","min":0,"max":255},"icons.neutralTolerance":{"type":"integer","min":0,"max":255},"palette.colors":{"type":"array","length":17},"palette.colors.0":{"type":"color"},"palette.colors.1":{"type":"color"},"palette.colors.2":{"type":"color"},"palette.colors.3":{"type":"color"},"palette.colors.4":{"type":"color"},"palette.colors.5":{"type":"color"},"palette.colors.6":{"type":"color"},"palette.colors.7":{"type":"color"},"palette.colors.8":{"type":"color"},"palette.colors.9":{"type":"color"},"palette.colors.10":{"type":"color"},"palette.colors.11":{"type":"color"},"palette.colors.12":{"type":"color"},"palette.colors.13":{"type":"color"},"palette.colors.14":{"type":"color"},"palette.colors.15":{"type":"color"},"palette.colors.16":{"type":"color"},"palette.aaDarkBackground":{"type":"array","length":3},"palette.aaDarkBackground.0":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.1":{"type":"integer","min":0,"max":255},"palette.aaDarkBackground.2":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground":{"type":"array","length":3},"palette.aaWhiteBackground.0":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.1":{"type":"integer","min":0,"max":255},"palette.aaWhiteBackground.2":{"type":"integer","min":0,"max":255},"assets.menu-bg":{"type":"asset"},"assets.menu-focus-row-inrow":{"type":"asset"},"assets.menu-focus-row-glass":{"type":"asset"},"assets.select-focus-row-inrow":{"type":"asset"},"assets.select-focus-row-glass":{"type":"asset"},"assets.select-message-panel":{"type":"asset"},"assets.menu-focus-outer-glow":{"type":"asset"},"assets.select-focus-outer-glow":{"type":"asset"},"assets.level-arc":{"type":"asset"},"assets.level-arc-level":{"type":"asset"},"assets.level-dot":{"type":"asset"},"assets.level-dot-level":{"type":"asset"},"assets.vf-capsule-left":{"type":"asset"},"assets.vf-capsule-mid":{"type":"asset"},"assets.vf-capsule-right":{"type":"asset"},"assets.vf-mode-circle":{"type":"asset"},"assets.select-current-dot":{"type":"asset"},"assets.wheel-current-dot-dark":{"type":"asset"},"assets.page-focus":{"type":"asset"},"assets.page-current":{"type":"asset"},"assets.page-normal":{"type":"asset"},"assets.switch-off":{"type":"asset"},"assets.switch-on":{"type":"asset"},"assets.menu-trailing-chevron":{"type":"asset"},"wheel.list.right":{"type":"integer","min":0,"max":720},"wheel.list.y":{"type":"integer","min":0,"max":480},"wheel.list.height":{"type":"integer","min":0,"max":480},"wheel.list.extraWidth":{"type":"integer","min":0,"max":255},"wheel.list.minWidth":{"type":"integer","min":0,"max":255},"wheel.list.maxWidth":{"type":"integer","min":0,"max":300},"wheel.list.measurePadding":{"type":"integer","min":0,"max":255},"wheel.row.selectedY":{"type":"integer","min":0,"max":480},"wheel.row.selectedHeight":{"type":"integer","min":0,"max":255},"wheel.row.height":{"type":"integer","min":0,"max":480},"wheel.row.gap":{"type":"integer","min":0,"max":255},"wheel.row.contentLeft":{"type":"integer","min":0,"max":255},"wheel.row.contentRight":{"type":"integer","min":0,"max":255},"wheel.row.maxContentHeight":{"type":"integer","min":0,"max":255},"wheel.row.markerRight":{"type":"integer","min":0,"max":255},"wheel.row.markerWidth":{"type":"integer","min":0,"max":255},"wheel.row.markerHeight":{"type":"integer","min":0,"max":255},"wheel.font.selected":{"type":"integer","min":8,"max":32},"wheel.font.normal":{"type":"integer","min":8,"max":32},"wheel.font.header":{"type":"integer","min":8,"max":32},"wheel.font.hint":{"type":"integer","min":8,"max":32},"wheel.font.page":{"type":"integer","min":8,"max":32},"wheel.header.y":{"type":"integer","min":0,"max":480},"wheel.header.height":{"type":"integer","min":0,"max":480},"wheel.header.reserveRight":{"type":"integer","min":0,"max":255},"wheel.header.minWidth":{"type":"integer","min":0,"max":255},"wheel.page.x":{"type":"integer","min":0,"max":720},"wheel.page.y":{"type":"integer","min":0,"max":480},"wheel.page.width":{"type":"integer","min":0,"max":720},"wheel.page.height":{"type":"integer","min":0,"max":480},"wheel.hints.right":{"type":"integer","min":0,"max":720},"wheel.hints.y":{"type":"integer","min":0,"max":480},"wheel.hints.height":{"type":"integer","min":0,"max":480},"wheel.hints.paddingX":{"type":"integer","min":0,"max":255},"wheel.hints.gap":{"type":"integer","min":0,"max":255},"wheel.hints.minLeft":{"type":"integer","min":0,"max":255},"wheel.hints.maxContentWidth":{"type":"integer","min":0,"max":580},"wheel.top.right":{"type":"integer","min":0,"max":720},"wheel.top.y":{"type":"integer","min":0,"max":480},"wheel.top.height":{"type":"integer","min":0,"max":480},"wheel.top.cellPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.minCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.maxCellWidth":{"type":"integer","min":0,"max":255},"wheel.top.gap":{"type":"integer","min":0,"max":255},"wheel.top.outerPaddingX":{"type":"integer","min":0,"max":255},"wheel.top.groupPaddingY":{"type":"integer","min":0,"max":255},"wheel.scroll.x":{"type":"integer","min":0,"max":720},"wheel.scroll.y":{"type":"integer","min":0,"max":480},"wheel.scroll.minHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.topHeight":{"type":"integer","min":0,"max":255},"wheel.scroll.endHeights":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.name":{"type":"asset"},"wheel.pieces.focus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.name":{"type":"asset"},"wheel.pieces.focusGlow.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.radius":{"type":"integer","min":0,"max":320},"wheel.pieces.focusGlow.peakAlpha":{"type":"integer","min":0,"max":255},"wheel.pieces.focusGlow.logicalHeight":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.name":{"type":"asset"},"wheel.pieces.topGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.topGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.name":{"type":"asset"},"wheel.pieces.tabFocus.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.tabFocus.offsetY":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.name":{"type":"asset"},"wheel.pieces.hintGlass.cap":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetX":{"type":"integer","min":0,"max":255},"wheel.pieces.hintGlass.offsetY":{"type":"integer","min":0,"max":255},"wheel.assets.adjBackground":{"type":"asset"},"wheel.assets.icBackground":{"type":"asset"},"wheel.assets.okKey":{"type":"asset"},"wheel.assets.scrollPrefix":{"type":"asset"},"wheel.assets.checkPrefix":{"type":"asset"},"wheel.background.x":{"type":"integer","min":0,"max":720},"wheel.background.adjY":{"type":"integer","min":0,"max":255},"wheel.background.icY":{"type":"integer","min":0,"max":255},"menu.title.xList":{"type":"integer","min":0,"max":720},"menu.title.xCategory":{"type":"integer","min":0,"max":720},"menu.title.y":{"type":"integer","min":0,"max":480},"menu.title.width":{"type":"integer","min":0,"max":720},"menu.title.height":{"type":"integer","min":0,"max":480},"menu.title.fontSize":{"type":"integer","min":8,"max":32},"menu.title.colorIndex":{"type":"integer","min":0,"max":255},"menu.title.outlineIndex":{"type":"integer","min":0,"max":255},"menu.sectionLabel.visible":{"type":"boolean"},"menu.sectionLabel.x":{"type":"integer","min":0,"max":720},"menu.sectionLabel.y":{"type":"integer","min":0,"max":480},"menu.sectionLabel.width":{"type":"integer","min":0,"max":720},"menu.sectionLabel.height":{"type":"integer","min":0,"max":480},"menu.glow.radius":{"type":"integer","min":0,"max":320},"menu.glow.peakAlpha":{"type":"integer","min":0,"max":255},"menu.glow.offsetX":{"type":"integer","min":0,"max":255},"menu.glow.offsetY":{"type":"integer","min":0,"max":255},"menu.glow.menuFrame":{"type":"array","length":2},"menu.glow.menuFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.menuFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape":{"type":"array","length":5},"menu.glow.menuShape.0":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.1":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.2":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.3":{"type":"integer","min":0,"max":768},"menu.glow.menuShape.4":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame":{"type":"array","length":2},"menu.glow.selectFrame.0":{"type":"integer","min":0,"max":768},"menu.glow.selectFrame.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape":{"type":"array","length":5},"menu.glow.selectShape.0":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.1":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.2":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.3":{"type":"integer","min":0,"max":768},"menu.glow.selectShape.4":{"type":"integer","min":0,"max":768},"menu.glassInset":{"type":"integer","min":0,"max":255},"playback.top.fontSize":{"type":"integer","min":8,"max":24},"playback.top.color":{"type":"color"},"playback.top.marginX":{"type":"integer","min":0,"max":255},"playback.top.centerY":{"type":"integer","min":0,"max":480},"playback.top.gap":{"type":"integer","min":0,"max":255},"playback.top.minGap":{"type":"integer","min":0,"max":255},"playback.top.shadow":{"type":"array","length":2},"playback.top.shadow.0.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.0.color":{"type":"color"},"playback.top.shadow.1.dx":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.dy":{"type":"integer","min":-6,"max":6},"playback.top.shadow.1.color":{"type":"color"},"playback.bottom.fontSize":{"type":"integer","min":8,"max":32},"playback.bottom.color":{"type":"color"},"playback.bottom.gap":{"type":"integer","min":0,"max":255},"playback.bottom.isoGap":{"type":"integer","min":0,"max":255},"playback.bottom.marginBottom":{"type":"integer","min":0,"max":255},"viewfinder.top.fontSize":{"type":"integer","min":8,"max":32},"viewfinder.top.marginX":{"type":"integer","min":0,"max":255},"viewfinder.top.right":{"type":"integer","min":0,"max":720},"viewfinder.top.rowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.secondRowCenterY":{"type":"integer","min":0,"max":480},"viewfinder.top.gap":{"type":"integer","min":0,"max":255},"viewfinder.top.minGap":{"type":"integer","min":0,"max":255},"viewfinder.top.usableWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.secondaryWidth":{"type":"integer","min":0,"max":720},"viewfinder.top.itemOffsets":{"type":"array","length":18},"viewfinder.top.itemOffsets.0.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.0.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.1.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.2.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.3.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.4.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.5.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.6.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.7.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.8.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.9.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.10.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.11.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.12.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.13.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.14.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.15.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.16.y":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.x":{"type":"integer","min":-12,"max":12},"viewfinder.top.itemOffsets.17.y":{"type":"integer","min":-12,"max":12},"viewfinder.bottom.paddingX":{"type":"integer","min":0,"max":255},"viewfinder.bottom.extraWidth":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.innerGap":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupY":{"type":"integer","min":0,"max":419},"viewfinder.bottom.backdropY":{"type":"integer","min":0,"max":416},"viewfinder.bottom.modeCircleY":{"type":"integer","min":0,"max":422},"viewfinder.bottom.partCenterY":{"type":"integer","min":0,"max":255},"viewfinder.bottom.groupHeight":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMax":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontMin":{"type":"integer","min":0,"max":255},"viewfinder.bottom.fontStep":{"type":"integer","min":0,"max":255},"viewfinder.bottom.textMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.level.radius":{"type":"integer","min":0,"max":320},"viewfinder.level.centerX":{"type":"integer","min":0,"max":720},"viewfinder.level.centerY":{"type":"integer","min":0,"max":480},"viewfinder.level.maximumAngle":{"type":"integer","min":15,"max":15},"viewfinder.level.assetX":{"type":"integer","min":0,"max":280},"viewfinder.level.assetY":{"type":"integer","min":0,"max":480},"viewfinder.level.nativeGap":{"type":"integer","min":0,"max":40},"direct.title.x":{"type":"integer","min":0,"max":720},"direct.title.y":{"type":"integer","min":0,"max":480},"direct.title.width":{"type":"integer","min":0,"max":720},"direct.title.height":{"type":"integer","min":0,"max":480},"direct.title.fontSize":{"type":"integer","min":8,"max":32},"direct.title.color":{"type":"integer","min":0,"max":255},"direct.title.shadowColor":{"type":"integer","min":0,"max":255},"direct.subtitle.x":{"type":"integer","min":0,"max":720},"direct.subtitle.y":{"type":"integer","min":0,"max":480},"direct.subtitle.width":{"type":"integer","min":0,"max":720},"direct.subtitle.height":{"type":"integer","min":0,"max":480},"direct.subtitle.fontSize":{"type":"integer","min":8,"max":32},"direct.subtitle.color":{"type":"integer","min":0,"max":255},"direct.subtitle.shadowColor":{"type":"integer","min":0,"max":255},"direct.hints.y":{"type":"integer","min":0,"max":480},"direct.hints.right":{"type":"integer","min":0,"max":720},"direct.hints.gap":{"type":"integer","min":0,"max":255},"direct.hints.height":{"type":"integer","min":0,"max":480},"direct.hints.padding":{"type":"integer","min":0,"max":255},"direct.focus.insetX":{"type":"integer","min":0,"max":255},"direct.focus.offsetY":{"type":"integer","min":0,"max":255},"direct.nativeList.x":{"type":"integer","min":0,"max":720},"direct.nativeList.y":{"type":"integer","min":0,"max":480},"direct.nativeList.width":{"type":"integer","min":0,"max":720},"direct.nativeList.height":{"type":"integer","min":0,"max":480},"direct.background.x":{"type":"integer","min":0,"max":720},"direct.background.y":{"type":"integer","min":0,"max":480},"direct.assets.background":{"type":"asset"},"direct.assets.hint":{"type":"asset"},"direct.row.fontSize":{"type":"integer","min":8,"max":32},"direct.row.focusFontSize":{"type":"integer","min":8,"max":32},"direct.row.color":{"type":"integer","min":0,"max":255},"direct.row.shadowColor":{"type":"integer","min":0,"max":255},"direct.row.focusColor":{"type":"integer","min":0,"max":255},"direct.driveAuxList.x":{"type":"integer","min":0,"max":720},"direct.driveAuxList.y":{"type":"integer","min":0,"max":480},"direct.driveAuxList.width":{"type":"integer","min":0,"max":720},"direct.driveAuxList.height":{"type":"integer","min":0,"max":480},"direct.info.x":{"type":"integer","min":0,"max":720},"direct.info.y":{"type":"integer","min":0,"max":480},"direct.info.width":{"type":"integer","min":0,"max":720},"direct.info.height":{"type":"integer","min":0,"max":480},"direct.info.fontSize":{"type":"integer","min":8,"max":32},"direct.info.color":{"type":"integer","min":0,"max":255},"direct.info.shadowColor":{"type":"integer","min":0,"max":255},"viewfinder.top.wbTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.counterTextMaxWidth":{"type":"integer","min":0,"max":255},"viewfinder.top.colorIndex":{"type":"integer","min":0,"max":255},"viewfinder.top.counterColorIndex":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.auxSecondY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.guideY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.guideAuxY":{"type":"integer","min":0,"max":480},"viewfinder.bottom.guideStep":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxAnchorOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxFirstOffset":{"type":"integer","min":0,"max":255},"viewfinder.bottom.auxSecondOffset":{"type":"integer","min":0,"max":255},"menu.row.normalColor":{"type":"integer","min":0,"max":255},"menu.row.normalSecondaryColor":{"type":"integer","min":0,"max":255},"menu.row.focusColor":{"type":"integer","min":0,"max":255},"menu.row.focusSecondaryColor":{"type":"integer","min":0,"max":255}};
 +export function validateUiDesign(input:unknown):typeof raw{
 + const values=new Map<string,unknown>();
 + const visit=(v:unknown,p:string)=>{if(Array.isArray(v)){values.set(p,v);v.forEach((x,i)=>visit(x,`${p}.${i}`));}else if(v&&typeof v==='object'){for(const[k,x]of Object.entries(v))visit(x,p?`${p}.${k}`:k);}else values.set(p,v);};visit(input,'');
@@ -12655,7 +12816,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/install.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/install.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,196 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/**
 + * Interface theme Modern: its images go into the resource catalog (createSkinCatalog), then its drawing code (runtime, playback,
@@ -12663,6 +12824,8 @@ new file mode 100644
 + */
 +import type {Patch} from '../build';
 +import {THEME_ASSETS,THEME_ICONS,THEME_WHEEL,THEME_MENU,THEME_EXTRA,THEME_ADDED,THEME_HANDNIGHT,themePixels,type ThemeImage} from '../../../theme/modern-data';
++import {isBadgeImage,neutralMenuImage,modernRatioImages,modernTileImages,type MenuImage,outdoorImages,OUTDOOR_ICON,OUTDOOR_VALUE_ICONS,cameraImage,CAMERA_ICONS,scaleImage,SCALE_ICONS,crossImage,CROSS_ICON,meteringImages,METERING_ICON} from '../../../theme/neutral-icons';
++import {CAPTIONED,ICON_CANVAS_H} from './captions';
 +import {createSkinCatalog,type SkinCatalogReport} from './resources';
 +import {installUiSkinRuntime} from './runtime';
 +import {installUiSkinLiveView} from './liveview';
@@ -12674,11 +12837,19 @@ new file mode 100644
 +import {APPLE2_IMAGES} from './apple-data2';
 +import {APPLE_TILE_SOURCE} from './apple-tiles';
 +import {extraIconId} from '../slots';
++import {SOFT_LEVEL_ICON_IDS} from '../exposure';
++import {ADJ_FUNCTION_ICONS} from './wheel';
++import {DATESTAMP_ICON_IDS} from '../datestamp-menu';
++import {directFlashLists} from '../directflash-menu';
++import {GRID_ICON_IDS,SHADE_ICON_IDS} from '../viewmenu';
 +import {APPLE3_IMAGES} from './apple-data3';
 +import {APPLE3K_IMAGES} from './apple-data-3k';
 +import {installAppleBlit} from './apple-blit';
 +import {installApplePanels} from './apple-panels';
 +import {prepareStockMenu,installStockMenu,type StockMenuReport} from './stockmenu';
++/** The additions' icons on a tile: the functions of the ADJ lever (wheel.ts), soft focus's levels, the date imprint's styles, Direct Flash's values, the custom grids and the shade's levels. */
++export const addedTileIcons=():number[]=>[...ADJ_FUNCTION_ICONS,...SOFT_LEVEL_ICON_IDS,...Object.values(DATESTAMP_ICON_IDS),
++ ...directFlashLists().flatMap(l=>l.icons.map((_,k)=>l.firstIcon+k)),...Object.values(GRID_ICON_IDS),...SHADE_ICON_IDS];
 +export interface UiSkinAsset {id:number;width:number;height:number;ink?:readonly number[]}
 +export let UI_SKIN_LAST_CATALOG_REPORT:SkinCatalogReport|null=null;
 +/** iOS Style: the MENU's own icons (stockmenu.ts) in the last install, or null. */
@@ -12687,17 +12858,60 @@ new file mode 100644
 +export let UI_SKIN_LAST_ASSET_BASE=1100;
 +/** The images the last install registered (name -> resource number and size). */
 +export let UI_SKIN_LAST_ASSETS:Record<string,SkinAsset>={};
++/** The hints' MENU key (511) and the empty columns after its letters. */
++const MENU_KEY=511,MENU_KEY_ROOM=6;
++const widened=(px:Uint8Array,w:number,by:number):Uint8Array=>{const h=px.length/w/4,out=new Uint8Array((w+by)*h*4);for(let y=0;y<h;y++)out.set(px.subarray(y*w*4,(y+1)*w*4),y*(w+by)*4);return out;};
 +/**
++ * ratios: the added ratios' icon numbers and labels (Modern theme).
++ * adjSlots: the ADJ lever's slots, when more than the camera's five (adjslots.ts, installed before the theme).
 + * handheldNight: the build has Handheld Night too (installed after the theme, uiskin/handnight.ts): its processing screen's images.
 + * appleLive: interface theme iOS Style, the live view in the style of the iPhone camera app (apple-live.ts, apple-panels.ts): its
 + * images (apple-data*.ts) are registered after all of the theme's, and its code installed after the theme's, so that a build
 + * without it is the Modern theme's byte for byte.
 + */
-+export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
++export function installUiSkin(patch:Patch,iconbin:Uint8Array,options:{handheldNight?:boolean;ratios?:readonly {icon:number;label:string}[];adjSlots?:number;appleLive?:boolean;appleAddedTiles?:readonly Uint8Array[];movie3k?:boolean}={}):Uint8Array{
++ if(!options.appleLive)iconbin=iconbin.slice(); // the additions' own icons are redrawn in place, below
 + const c=createSkinCatalog(patch,iconbin);
 + // the camera's own catalog, before any of the theme's images replace a record (iOS Style keeps them for the MENU: stockmenu.ts)
 + const before=new Uint32Array(1280);for(let id=0;id<1280;id++)before[id]=patch.word(c.catalogAddress+id*4);
-+ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
++ // Modern theme: icons drawn from the camera's own (neutral-icons.ts): two ADJ functions with Outdoor View Setting's values, and those of CAMERA_ICONS.
++ const camera=(id:number)=>{const d=new DataView(patch.read(before[id],12).buffer),w=d.getUint16(2,true),h=d.getUint16(4,true),from=d.getUint32(8,true)*4;return[w,h,iconbin.slice(from,from+w*h*4)] as const;};
++ // Equal pictures under one key: one copy in the file.
++ const kept:MenuImage[]=[],same=(a:MenuImage,b:MenuImage)=>a.width===b.width&&a.height===b.height&&a.pixels.every((v,i)=>v===b.pixels[i]);
++ const drawn=(a:MenuImage,id:number,own:boolean,mirror=own)=>{
++  let first=kept.find(b=>same(a,b));if(!first)kept.push(first=a);
++  return c.register(a.name,id,a.width,a.height,a.pixels,'camera '+first.name,a.ink,own,mirror);
++ };
++ const outdoor=new Map<string,MenuImage>();
++ if(!options.appleLive){
++  for(const id of [OUTDOOR_ICON,...OUTDOOR_VALUE_ICONS])for(const a of outdoorImages(id,...camera(id)))outdoor.set(a.name,a);
++  for(const a of meteringImages(...camera(METERING_ICON)))outdoor.set(a.name,a);
++ }
++ const put=(a:ThemeImage,id:number,replace=false,mirror=true)=>{
++  const own=outdoor.get(a.n);
++  if(own){outdoor.delete(a.n);return drawn(own,id,replace,mirror);}
++  const m=options.appleLive?null:/^icon-(\d+)-(.+)$/.exec(a.n),n=m?+m[1]:0;
++  if(m&&(CAMERA_ICONS.has(n)||SCALE_ICONS.includes(n))){
++   const b=CAMERA_ICONS.has(n)?cameraImage(n,m[2],...camera(n),a):scaleImage(n,m[2],...camera(n));
++   return drawn(b,id,replace,mirror);
++  }
++  if(n===CROSS_ICON){
++   if(m![2]!=='light'){const c1=crossImage(m![2],true);c.register(CAPTIONED+a.n,c.allocate(),c1.width,c1.height,c1.pixels,'captioned cross '+m![2],c1.ink);}
++   return drawn(crossImage(m![2]),id,replace,mirror);
++  }
++  // The MENU key in the hints: a hint's text begins at the end of the key's picture (the camera measures it), which for "OK" has room at its end.
++  if(n===MENU_KEY)return c.register(a.n,id,a.w+MENU_KEY_ROOM,a.h,widened(themePixels(a),a.w,MENU_KEY_ROOM),'image '+a.p+' wider',a.i,replace,mirror);
++  const plain=options.appleLive?null:neutralMenuImage(a.n);
++  if(!plain)return c.register(a.n,id,a.w,a.h,themePixels(a),'image '+a.p,a.i,replace,mirror);
++  // A Chinese caption is drawn into this image. A badge keeps it for Simplified Chinese, the caption-free one is for the rest;
++  // a pictogram's is dropped, its name is drawn as text in every language (captions.ts).
++  // Its rows below the ink were cut off; with them it is centred as the pictogram alone is.
++  if(isBadgeImage(a.n)){
++   const h=Math.max(a.h,ICON_CANVAS_H),pixels=new Uint8Array(a.w*h*4);pixels.set(themePixels(a));
++   c.register(CAPTIONED+a.n,c.allocate(),a.w,h,pixels,'captioned '+a.p,a.i);
++  }
++  return c.register(a.n,id,plain.width,plain.height,plain.pixels,'caption-free '+a.n,plain.ink,replace,mirror);
++ };
 + // The theme's own assets take one block of numbers from 1100 (below 1280, mirrored into the stock catalog). An addition
 + // installed before it may own numbers there (battery percent: 1100..1111): the block then starts after them, at the first
 + // number from which the whole block is free.
@@ -12710,6 +12924,8 @@ new file mode 100644
 +  if([514,590,627].includes(native)&&row.variants.some(v=>v.p!==undefined))throw new Error('theme: firmware update icon changed');
 +  if(!row.variants.some(v=>v.p!==undefined)){
 +   // Kept as the camera's, but for the current-value dot (499), redrawn in place: every page that draws it shows the theme's.
++   // An icon that the theme leaves on the camera's dark tile: without it.
++   if(!options.appleLive&&CAMERA_ICONS.has(native)){for(const v of row.variants){const b=cameraImage(native,v.variant!,...camera(native));drawn(b,v.variant===row.def?native:c.allocate(),v.variant===row.def);}continue;}
 +   if(row.opened){put(row.opened,native,true);for(const v of row.variants)if(v.variant!=='light')c.aliasNative(v.n!,native,v.ink);continue;}
 +   for(const v of row.variants){if(row.action==='preserve-upgrade'&&v.variant==='dark')continue;c.aliasNative(v.n!,native,v.ink);}continue;
 +  }
@@ -12734,6 +12950,19 @@ new file mode 100644
 + }
 + for(const a of THEME_ADDED){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
 + if(options.handheldNight)for(const a of THEME_HANDNIGHT){if(c.assets[a.n])throw new Error('theme: duplicate asset '+a.n);put(a,c.allocate());}
++ for(const a of outdoor.values())drawn(a,c.allocate(),false); // the ADJ strip's, which the theme has no picture for
++ // Modern theme: the icons of GR Mod's additions are drawn as the camera's menu icons, on a dark tile, which stood as a dark square in the
++ // ADJ strip and on the white selection: they get the glyph alone, in the theme's states, the first in the place of the icon itself. (An added look's icon stays as it is: it
++ // is the user's own picture. iOS Style is without this.)
++ if(!options.appleLive){
++  const inTheme=new Set(Object.values(c.assets).map(a=>a.id));
++  for(const id of addedTileIcons()){
++   const at=patch.word(c.catalogAddress+id*4);if(!at||inTheme.has(id))continue;
++   const d=new DataView(patch.read(at,12).buffer),w=d.getUint16(2,true),h=d.getUint16(4,true),from=d.getUint32(8,true)*4;
++   const images=modernTileImages(id,w,h,iconbin.slice(from,from+w*h*4),ADJ_FUNCTION_ICONS.includes(id));if(!images)throw new Error('theme: not a tile, icon '+id);
++   for(const a of images){if(a.name===`icon-${id}-light`){iconbin.set(a.pixels,from);c.aliasNative(a.name,id,a.ink);}else c.register(a.name,c.allocate(),a.width,a.height,a.pixels,'addition '+a.name,a.ink,false,false);}
++  }
++ }
 + // iOS Style: its images (apple-data.ts: the live view; apple-data2.ts: the side panels, buttons, vertical fonts; apple-data3.ts: the
 + // mode button, the left column's readings, the exposure panel's titles, the quick grid)
 + const apple=!!options.appleLive;
@@ -12754,9 +12983,14 @@ new file mode 100644
 + // iOS Style keeps the camera's MENU: its icons draw the camera's own pictures (their numbers here, the code at the end), and
 + // the theme's menu code is not called (runtime.ts)
 + const stockIcons=apple?prepareStockMenu(patch,c,before):null;
++ // The added ratios' icons in the states of the camera's own ratios (transparent, dark on the white bar, the wheel's steps).
++ for(const {icon,label} of options.ratios??[]){
++  if(!patch.word(c.catalogAddress+icon*4))throw new Error('theme: missing ratio icon '+icon);
++  for(const a of modernRatioImages(icon,label)){const own=a.name===`icon-${icon}-light`;c.register(a.name,own?icon:c.allocate(),a.width,a.height,a.pixels,'ratio '+a.name,a.ink,own,false);}
++ }
 + const done=c.finish();UI_SKIN_LAST_CATALOG_REPORT=done.report;UI_SKIN_LAST_ASSETS=done.assets;
 + if(done.iconbin.length>128*1024*1024)throw new Error('theme: ICONBIN exceeds the native memory budget');
-+ installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple});
++ installUiSkinRuntime(patch,done.assets,done.options,{stockMenu:apple,captions:!apple,adjSlots:options.adjSlots});
 +installUiSkinPlayback(patch,done.options);
 + // iOS Style: the drawing primitives first (the live view and the side panels call them), then the live view, then the panels
 + const blit=apple?installAppleBlit(patch,done.assets):null;
@@ -12837,7 +13071,7 @@ new file mode 100644
 +    report.regions.push({ name, address: at - 8, length: 0x108, purpose: 'Instance vtable; native RTTI and negative slots retained' });
 +    return at;
 +  };
-+  const top=installUiSkinTop(patch,assets,options),bottom=installUiSkinBottom(patch,assets,{...options,yellowPalette:248,inkTableAddress:top.symbols.top_ink_table});
++  const top=installUiSkinTop(patch,assets,options),bottom=installUiSkinBottom(patch,assets,{...options,yellowPalette:248,inkTableAddress:top.symbols.top_ink_table,placeLevel:!live.apple});
 +  Object.assign(report.symbols,top.symbols,bottom.symbols);
 +  report.regions.push(...top.regions,...bottom.regions);
 +  report.fallbacks.push(...top.fallbacks,...bottom.fallbacks);
@@ -13364,18 +13598,19 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/runtime.ts b/core/src/fw/gr4v120/
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/runtime.ts
-@@ -0,0 +1,435 @@
+@@ -0,0 +1,447 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Instance-scoped GR IV 1.20 skin. Pixels are registered verbatim by install.ts. */
 +import {UI_SKIN_DESIGN as D,rgbaWord,designAsset} from './design';
 +import {checkedUiVtable} from './vtable';
 +import { Patch, expectWord, u32le } from '../build';
-+import {branchWord} from '../arm';
++import {branchTarget,branchWord} from '../arm';
 +import {assembleVisualWords as assembleWords} from './visual-arm';
 +import { installUiSkinPrivateFrame } from './privateframe';
 +import {installUiSkinDirect} from './direct';
 +import { installUiSkinWheel } from './wheel';
 +import type {UiSkinWheelOptions} from './wheel';
++import {captionedAssets,installRowsForLanguage} from './captions';
 +import {adr,adrHex,byRelease} from '../../target';
 +/** The two factory instructions the palette hooks displace and replay: their immediates are table addresses that moved in
 + * 1.21 (factory palette 0x540781ec -> 0x540799dc, its first 52 words equal; factory glyph ramp 0x53de3aa4 -> 0x53de513c). */
@@ -13440,8 +13675,9 @@ new file mode 100644
 + * (the code is emitted all the same and only its call sites left as the camera's, so that the rest of the build is byte for byte as without;
 + * stockmenu.ts then calls the SelectMenu / SubMenu bindings for the pages opened away from the MENU: Fn, ADJ, the live view).
 + * Everything else (the direct pages, the wheels, ADJ, Image Control, playback) is the theme's, as without it. */
-+export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean}={}): UiSkinRuntimeReport {
-+  const stockMenu=!!scope.stockMenu;
++export function installUiSkinRuntime(patch: Patch, assets: Record<string, SkinAsset>, options:SkinCatalogOptions={}, scope:{stockMenu?:boolean;captions?:boolean;adjSlots?:number}={}): UiSkinRuntimeReport {
++  // captions: the icons follow the camera's language and their names are drawn as text (captions.ts); off for iOS Style, whose code stays as it was.
++  const stockMenu=!!scope.stockMenu,withCaptions=scope.captions??true;
 +  const report: UiSkinRuntimeReport = { hooks: [], symbols: {}, fallbacks: [
 +    'White focus outer glow uses the native root clip; surface edges still clip.',
 +    'X3: retain native title; additional subtitle omitted',
@@ -13481,15 +13717,20 @@ new file mode 100644
 +  const adjCell = clone('adj_cell_vtable',adr(0x53ecec40)), pageIcon = clone('page_icon_vtable',adr(0x53ecec40)), messageIcon = clone('select_message_icon_vtable',adr(0x53ecec40));
 +
 +  // Exact native-ID pairs. Light IDs may alias their original catalog slot.
-+  const variants=Object.entries(assets).flatMap(([name,a])=>{
++  const variantRows=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{
 +    const m=/^icon-(\d+)-dark$/.exec(name);if(!m)return[];const old=Number(m[1]);
 +    const light=assets[`icon-${old}-menu-light`]??assets[`icon-${old}-light`];
 +    return light?[[old,light.id,a.id]]:[];
 +  }).sort((a,b)=>a[0]-b[0]);
-+  const variantTable=patch.append(u32le([...variants.flat(),0,0,0]),4);
++  // The captioned icons' rows first, then every row caption-free: a lookup starts by the camera's language (captions.ts).
++  const captioned=captionedAssets(assets),language=withCaptions?installRowsForLanguage(patch,emit):null;
++  const rowsFrom=(cn:number,all:number)=>language?`push {ip,lr}; ${addr('r2',cn)}; ${addr('r3',all)}; bl #${language.rowsForLanguage}; pop {ip,lr}`:addr('r2',all);
++  const variants=variantRows(assets),variantsCn=variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0]));
++  const variantTableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),0,0,0]),4),variantTable=variantTableCn+12*variantsCn.length;
 +  report.symbols.icon_variant_table=variantTable;report.symbols.icon_variant_count=variants.length;
++  report.symbols.icon_variant_cn_table=variantTableCn;report.symbols.icon_variant_cn_count=variantsCn.length;
 +  const variantLookup=emit('icon_variant_lookup',`
-+    ${addr('r2',variantTable)}
++    ${rowsFrom(variantTableCn,variantTable)}
 +    loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#12; b loop
 +    found: cmp r1,#0; ldreq r0,[r2,#4]; ldrne r0,[r2,#8]; bx lr
 +  `);
@@ -13504,10 +13745,13 @@ new file mode 100644
 +  patch.setWord(darkIcon+0x4c,valueIconDraw('dark_value_icon_draw',true),'uiSkin: exact white-focus icon instance uses dark variant');
 +  // Value-column variants (icon-N-value: white 60 %, 21 px high; icon-N-value-dark: ink 65 % on the white focus block); an icon without
 +  // them keeps the menu-light / dark pair (variant table above).
-+  const valueRows=Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-value$/.exec(name);if(!m)return[];const d=assets[`icon-${m[1]}-value-dark`];return d?[[Number(m[1]),a.id,d.id]]:[];}).sort((a,b)=>a[0]-b[0]);
-+  const valueTable=patch.append(u32le([...valueRows.flat(),0,0,0]),4);report.symbols.value_icon_table=valueTable;report.symbols.value_icon_count=valueRows.length;
++  const valueRowsOf=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-value$/.exec(name);if(!m)return[];const d=assets[`icon-${m[1]}-value-dark`];return d?[[Number(m[1]),a.id,d.id]]:[];}).sort((a,b)=>a[0]-b[0]);
++  const valueRows=valueRowsOf(assets),valueRowsCn=valueRowsOf(captioned.assets).filter(r=>captioned.icons.has(r[0]));
++  const valueTableCn=patch.append(u32le([...valueRowsCn.flat(),...valueRows.flat(),0,0,0]),4),valueTable=valueTableCn+12*valueRowsCn.length;
++  report.symbols.value_icon_table=valueTable;report.symbols.value_icon_count=valueRows.length;
++  report.symbols.value_icon_cn_table=valueTableCn;report.symbols.value_icon_cn_count=valueRowsCn.length;
 +  const valueLookup=emit('value_icon_lookup',`
-+    ${addr('r2',valueTable)}
++    ${rowsFrom(valueTableCn,valueTable)}
 +    loop: ldr r3,[r2]; cmp r3,#0; beq fallback; cmp r3,r0; beq found; add r2,r2,#12; b loop
 +    found: cmp r1,#0; ldreq r0,[r2,#4]; ldrne r0,[r2,#8]; bx lr
 +    fallback: b #${variantLookup}
@@ -13781,16 +14025,18 @@ new file mode 100644
 +  `);
 +  hook(adr(0x53594e08),sep,branchWord(adr(0x53594e08),adr(0x5323e1c0),14,true),'native row separator extents, scoped color');
 +
-+  const wheel05=installUiSkinWheel(patch,assets,options);
++  const wheel05=installUiSkinWheel(patch,assets,{...options,...(language??{}),adjSlots:scope.adjSlots});
 +  report.hooks.push(...wheel05.report.hooks);Object.assign(report.symbols,wheel05.report.symbols);report.regions=[...(report.regions??[]),...(wheel05.report.regions??[])];report.fallbacks.push(...wheel05.report.fallbacks);
 +  const tag=(i:number,vt:number)=>`ldr r0,[r4,#${i*4}]; ${addr('r2',vt)}; str r2,[r0]`;
 +  // install=false (stockMenu): the code is still emitted, so that every other address of the build stays as without stockMenu.
-+  const bind=(name:string,site:number,body:string,install=true):void=>{
-+    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
-+    if(install)hook(site,f,branchWord(site,adr(0x53184428),14,true),`${name}: tag exact bound instances`);
++  const bind=(name:string,site:number,body:string,install=true,native=adr(0x53184428)):void=>{
++    const f=emit(name,`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; bl #${'0x'+native.toString(16)}; push {r0,r1,r2,r3,ip,lr}; ${body}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
++    if(install)hook(site,f,branchWord(site,native,14,true),`${name}: tag exact bound instances`);
 +  };
 +  bind('bind_top',adr(0x531b58f4),[tag(0,topRoot),tag(1,sectionIcon),tag(3,transparentLine),tag(4,suppressedIcon),tag(21,topList),...Array.from({length:11},(_,k)=>tag(10+k,pageIcon)),`${addr('r2',topController)}; str r2,[r5]`].join(';'),!stockMenu);
-+  bind('bind_adj',adr(0x531c1a60),[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'));
++  // With more ADJ slots (adjslots.ts, installed before the theme) the controller's views are bound by that addition's code, which this one calls instead.
++  const adjBind=adr(0x531c1a60),adjNative=(scope.adjSlots??5)>5?branchTarget(adjBind,patch.word(adjBind)):adr(0x53184428);
++  bind('bind_adj',adjBind,[...Array.from({length:5},(_,k)=>tag(4+k,transparentLine)),tag(9,adjCell),tag(24,adjList),`mov r0,r5; mov r1,r4; bl #${wheel05.bindAdj}`].join(';'),true,adjNative);
 +  bind('bind_ic',adr(0x531c7384),tag(7,icList)+`; mov r0,r5; mov r1,r4; bl #${wheel05.bindIc}`);
 +  bind('bind_playback',adr(0x53191330),tag(109,transparentLine));
 +  report.fallbacks.push('Playback: remove only confirmed WLAN-status fill (#109), keep children; other bottom/top fill and unbound star/shadow consumers retain native behavior');
@@ -14325,7 +14571,7 @@ diff --git a/core/src/fw/gr4v120/aspect/uiskin/wheel.ts b/core/src/fw/gr4v120/as
 new file mode 100644
 --- /dev/null
 +++ b/core/src/fw/gr4v120/aspect/uiskin/wheel.ts
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,140 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/** Native list records, controller callbacks and hit testing retained; geometry is private to three controllers. */
 +import {UI_SKIN_DESIGN as D} from './design';
@@ -14333,9 +14579,18 @@ new file mode 100644
 +import {Patch,expectWord,u32le} from '../build';
 +import {assembleWords,branchWord} from '../arm';
 +import {installUiSkinPrivateFrame} from './privateframe';
++import {CAPTION_LIST_WIDTH,CAPTION_X,captionedAssets,installCaptions} from './captions';
 +import type {SkinAsset,UiSkinRuntimeReport} from './runtime';
++import {METERING_ICON,OUTDOOR_ICON} from '../../../theme/neutral-icons';
++import {ADJ_FRAMES,ADJ_ICONS} from '../adjslots';
++import {EP_ICON_ID} from '../exposure';
++import {LAMP_ICON_ID} from '../lamp';
++import {SHIFT_ICON_ID} from '../shift';
++import {SOFT_FOCUS_ICON_ID} from '../softfocus';
 +import {adr,adrHex} from '../../target';
-+export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number}
++/** The ADJ functions that additions bring: soft focus, exposure preview, constant light, sensor shift. */
++export const ADJ_FUNCTION_ICONS:readonly number[]=[SOFT_FOCUS_ICON_ID,EP_ICON_ID,LAMP_ICON_ID,SHIFT_ICON_ID];
++export interface UiSkinWheelOptions {catalogAddress?:number;catalogCapacity?:number;inkTableAddress?:number;catalogHighestId?:number;rowsForLanguage?:number;textRow?:number;adjSlots?:number}
 +export function installUiSkinWheel(patch:Patch,assets:Record<string,SkinAsset>,options:UiSkinWheelOptions={}) {
 + const report:UiSkinRuntimeReport={hooks:[],symbols:{},fallbacks:[]};
 + const addr=(r:string,n:number)=>`movw ${r},#${n&65535}; movt ${r},#${n>>>16}`;
@@ -14345,6 +14600,11 @@ new file mode 100644
 + const asset=(name:string)=>{const a=assets[name];if(!a)throw Error('uiSkin wheel missing '+name);const p=patch.append(u32le([a.id,a.width,a.height]),4);report.symbols['wheel05_asset_'+name]=p;return p;};
 + const pieces=(name:string,cap:number,leftOut:number,topOut:number)=>patch.append(u32le([asset(name+'-left'),asset(name+'-mid'),asset(name+'-right'),cap,leftOut,topOut]),4);
 + const style=D.wheel;
++ // The ADJ lever's slots: the camera's five (icon views at controller +0x184), or 6..8 (adjslots.ts: the icon views of all of them at +0x2B4,
++ // their frames at +0x294). The strip on top gets a cell per slot, of the same size as with five; it grows to the left.
++ // With more than five, a slot without a function has no cell (width 0 at the strip's right end; the camera keeps its icon view shown, with
++ // icon 0): so in the movie modes, where slots 6..8 are always empty, the strip is the five-slot one.
++ const slots=options.adjSlots??5,moreSlots=slots>5,iconViews=moreSlots?ADJ_ICONS:0x184,cellViews=moreSlots?`add r0,r4,#${ADJ_ICONS}`:'add r0,r5,#40';
 + const p=style.pieces;
 + // Native ADJ OnEnter calls0x53390e40(function0..20,r2=0); only these families can occupy a top cell.
 + const topNativeIDs=new Set([277,160,413,458,331,253,431,249,394,338,66,324,326,477,247,410,396,426,278,60]);
@@ -14364,10 +14624,14 @@ new file mode 100644
 + const noDraw=emit('no_draw',`b #${adrHex(0x535ab380)}`);for(const v of[noIcon,noLine,noString,noAscii])patch.setWord(v+0x4c,noDraw,'uiSkin private omitted duplicate/backing');
 + const scope=()=>lists.map(v=>`${addr('ip',v)}; cmp r2,ip; beq scoped`).join(';');
 + // Table covers arbitrary registered native IDs and alpha resources; no assumptions about catalog assignment.
-+ const variants=Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-light$/.exec(name);if(!m)return[];const n=+m[1],dark=assets[`icon-${n}-dark`],light=assets[`icon-${n}-menu-light`]??a;const alpha=[75,50,32,18].map(v=>assets[`icon-${n}-light-a${v}`]??light),family=[a,dark??a,light,...alpha];if(topNativeIDs.has(n)&&family.some(v=>v.width>180||v.height>80))throw Error('uiSkin wheel ADJ top icon-'+n+' exceeds source-over limit180x80');return[[n,light.id,dark?.id??a.id,...alpha.map(v=>v.id),Math.max(...family.map(v=>v.width)),Math.max(...family.map(v=>v.height))]];}).sort((a,b)=>a[0]-b[0]);
-+ const table=patch.append(u32le([...variants.flat(),...Array(9).fill(0)]),4);report.symbols.wheel05_variant_table=table;report.symbols.wheel05_variant_count=variants.length;
-+ const lookup=emit('variant_lookup',`${addr('r2',table)}; loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#36; b loop; found: add r2,r2,#4; ldr r0,[r2,r1,lsl #2]; bx lr`);
-+ const metric=emit('icon_width',`${addr('r2',table)}; loop: ldr r3,[r2]; cmp r3,#0; moveq r0,#40; bxeq lr; cmp r3,r0; ldreq r0,[r2,#28]; bxeq lr; add r2,r2,#36; b loop`);
++ const variantRows=(assets:Record<string,SkinAsset>)=>Object.entries(assets).flatMap(([name,a])=>{const m=/^icon-(\d+)-light$/.exec(name);if(!m)return[];const n=+m[1],dark=assets[`icon-${n}-dark`],light=assets[`icon-${n}-menu-light`]??a;const alpha=[75,50,32,18].map(v=>assets[`icon-${n}-light-a${v}`]??light),family=[a,dark??a,light,...alpha];if(topNativeIDs.has(n)&&family.some(v=>v.width>180||v.height>80))throw Error('uiSkin wheel ADJ top icon-'+n+' exceeds source-over limit180x80');return[[n,light.id,dark?.id??a.id,...alpha.map(v=>v.id),Math.max(...family.map(v=>v.width)),Math.max(...family.map(v=>v.height))]];}).sort((a,b)=>a[0]-b[0]);
++ const captioned=captionedAssets(assets),variants=variantRows(assets),variantsCn=options.rowsForLanguage?variantRows(captioned.assets).filter(r=>captioned.icons.has(r[0])):[];
++ // The captioned icons' rows first, then every row caption-free; r2 = where a lookup starts by the camera's language (captions.ts).
++ const tableCn=patch.append(u32le([...variantsCn.flat(),...variants.flat(),...Array(9).fill(0)]),4),table=tableCn+36*variantsCn.length;
++ const rows=options.rowsForLanguage?`push {ip,lr}; ${addr('r2',tableCn)}; ${addr('r3',table)}; bl #${options.rowsForLanguage}; pop {ip,lr}`:addr('r2',table);
++ report.symbols.wheel05_variant_cn_table=tableCn;report.symbols.wheel05_variant_cn_count=variantsCn.length;report.symbols.wheel05_variant_table=table;report.symbols.wheel05_variant_count=variants.length;
++ const lookup=emit('variant_lookup',`${rows}; loop: ldr r3,[r2]; cmp r3,#0; bxeq lr; cmp r3,r0; beq found; add r2,r2,#36; b loop; found: add r2,r2,#4; ldr r0,[r2,r1,lsl #2]; bx lr`);
++ const metric=emit('icon_width',`${rows}; loop: ldr r3,[r2]; cmp r3,#0; moveq r0,#40; bxeq lr; cmp r3,r0; ldreq r0,[r2,#28]; bxeq lr; add r2,r2,#36; b loop`);
 + const state=emit('row_state',`ldr r2,[r0]; ${rowVts.map((v,i)=>`${addr('ip',v)}; cmp r2,ip; moveq r0,#${i}; bxeq lr`).join(';')}; mov r0,#1; bx lr`);
 + const draw=emit('draw_asset',`push {r4,r5,r6,r7,r8,lr}; sub sp,sp,#48; mov r4,r0; mov r5,r1; mov r6,r2; mov r7,r3; ldr r8,[sp,#72]; str r4,[sp]; str r5,[sp,#4]; str r6,[sp,#8]; ldr r0,[r7,#4]; str r0,[sp,#12]; add r0,r5,r0; ldr r1,[r7,#8]; str r1,[sp,#16]; add r1,r6,r1; ldr r2,[r8]; cmp r5,r2; movlt r5,r2; str r5,[sp,#20]; ldr r2,[r8,#4]; cmp r6,r2; movlt r6,r2; str r6,[sp,#24]; ldr r2,[r8]; ldr r3,[r8,#8]; add r2,r2,r3; cmp r0,r2; movgt r0,r2; ldr r2,[r8,#4]; ldr r3,[r8,#12]; add r2,r2,r3; cmp r1,r2; movgt r1,r2; sub r0,r0,r5; sub r1,r1,r6; cmp r0,#0; ble end; cmp r1,#0; ble end; str r0,[sp,#28]; str r1,[sp,#32]; ldr r0,[r7]; str r0,[sp,#36]; mov r0,#0; str r0,[sp,#40]; bl #${adrHex(0x5323d7f0)}; bl #${adrHex(0x5323da14)}; mov r1,sp; bl #${adrHex(0x53240038)}; end: add sp,sp,#48; pop {r4,r5,r6,r7,r8,pc}`);
 + // Native RGBA bitmap writer replaces pixels rather than composing them. These two helpers
@@ -14391,14 +14655,19 @@ new file mode 100644
 + // Font setter has one exact class-specific entry and preserves native localized strings. the emphasis
 + // byte (StringView +0xF0, AsciiView +0xEC) is always 0; set for the ink 241 it made the camera draw hollow, speckled letters.
 + const text=emit('text',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; mov r6,r2; cmp r3,#0; bne ascii; mov r1,#1; mov r2,r5; mov r3,r5; bl #${adrHex(0x53595ca0)}; mov r0,#0; strb r0,[r4,#0xf0]; strb r6,[r4,#0xee]; mov r0,#1; strb r0,[r4,#0xf2]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xef]; mov r0,r4; bl #${adrHex(0x5359649c)}; pop {r4,r5,r6,pc}; ascii: mov r1,r5; mov r2,r5; bl #${adrHex(0x53590458)}; mov r0,#0; strb r0,[r4,#0xec]; strb r6,[r4,#0xea]; mov r0,#1; strb r0,[r4,#0xf5]; cmp r6,#241; moveq r0,#241; addne r0,r6,#4; strb r0,[r4,#0xeb]; mov r0,r4; bl #${adrHex(0x53590be0)}; pop {r4,r5,r6,pc}`);
-+ const iconDraw=emit('icon_draw',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; cmp r0,#0; moveq r1,#1; addne r1,r0,#1; mov r0,r5; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,r7,ip,pc}`);patch.setWord(iconVt+0x4c,iconDraw,'uiSkin exact wheel icon shade');
++ // The item's name beside the icon, in the camera's language.
++ const captions=options.textRow?installCaptions(patch,emit,options.textRow,text):null;
++ if(captions){report.symbols.wheel05_caption_table=captions.table;report.symbols.wheel05_caption_count=captions.count;}
++ const iconDraw=emit('icon_draw',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; ${captions?'mov r7,r0; ':''}cmp r0,#0; moveq r1,#1; addne r1,r0,#1; mov r0,r5; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; ${captions?`mov r0,r4; mov r1,r6; mov r2,r7; bl #${captions.draw}; `:''}pop {r4,r5,r6,r7,ip,pc}`);patch.setWord(iconVt+0x4c,iconDraw,'uiSkin exact wheel icon shade');
 + const checkTable=patch.append(u32le(checks),4);
 + const markDraw=emit('mark_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ldr r0,[r0,#4]; bl #${state}; ${addr('r2',checkTable)}; ldr r2,[r2,r0,lsl #2]; strh r2,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}`);patch.setWord(markVt+0x4c,markDraw,'uiSkin private wheel check');
 + // Measure each native item in place; selected text uses22, others20. Includes real new bitmap width.
-+ const measure=emit('measure_row',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r7,r1; cmp r7,#0; moveq r5,#${style.font.selected}; movne r5,#${style.font.normal}; moveq r6,#241; addne r6,r7,#231; ldr r0,[r4,#0xf0]; cmp r0,#0; beq string; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq string; ${addr('r2',iconVt)}; str r2,[r0]; ldrh r0,[r0,#0xea]; bl #${metric}; b end; string: ldr r0,[r4,#0xf4]; cmp r0,#0; beq ascii; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq ascii; mov r1,r5; mov r2,r6; mov r3,#0; bl #${text}; b end; ascii: ldr r0,[r4,#0xf8]; cmp r0,#0; moveq r0,#0; beq end; ldrb r2,[r0,#0x9e]; cmp r2,#0; moveq r0,#0; beq end; mov r1,r5; mov r2,r6; mov r3,#1; bl #${text}; end: pop {r4,r5,r6,r7,ip,pc}`);
++ // r1: the width includes a text caption, for which the list may be wider (CAPTION_LIST_WIDTH).
++ const measure=emit('measure_row',`push {r4,r5,r6,r7,ip,lr}; mov r4,r0; mov r7,r1; cmp r7,#0; moveq r5,#${style.font.selected}; movne r5,#${style.font.normal}; moveq r6,#241; addne r6,r7,#231; ldr r0,[r4,#0xf0]; cmp r0,#0; beq string; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq string; ${addr('r2',iconVt)}; str r2,[r0]; ldrh r0,[r0,#0xea]; ${captions?`mov r5,r0; bl #${metric}; mov r6,r0; mov r0,r5; bl #${captions.width}; cmp r0,#0; moveq r0,r6; moveq r1,#0; addne r0,r0,#${CAPTION_X}; movne r1,#1; pop {r4,r5,r6,r7,ip,pc}`:`bl #${metric}; b end`}; string: ldr r0,[r4,#0xf4]; cmp r0,#0; beq ascii; ldrb r2,[r0,#0x9e]; cmp r2,#0; beq ascii; mov r1,r5; mov r2,r6; mov r3,#0; bl #${text}; b end; ascii: ldr r0,[r4,#0xf8]; cmp r0,#0; moveq r0,#0; beq end; ldrb r2,[r0,#0x9e]; cmp r2,#0; moveq r0,#0; beq end; mov r1,r5; mov r2,r6; mov r3,#1; bl #${text}; end: ${captions?'mov r1,#0; ':''}pop {r4,r5,r6,r7,ip,pc}`);
 + const rowTable=patch.append(u32le(rowVts),4);
++ // One list serves every function of the page: the rows it does not use (record +4 is 0) keep the icon of the last longer list, and are not measured.
 + // Native pitch remains60 for the original scroll engine. Actual row bounds define both paint and hit regions.
-+ const listPre=emit('list_pre',`push {r4,r5,r6,r7,r8,r9,r10,r11,ip,lr}; sub sp,sp,#8; mov r4,r0; ldrb r0,[r4,#0x9e]; cmp r0,#0; beq end; ldr r5,[r4,#0xf4]; ldr r6,[r4,#0xf8]; add r0,r4,#0x100; ldrh r7,[r0,#0x10]; mov r0,#60; mul r1,r7,r0; sub r1,r1,#${Math.floor((style.list.height-60)/2)}; cmp r1,#0; movlt r1,#0; ldrb r2,[r4,#0x108]; mul r2,r2,r0; movw r3,#${style.list.height}; sub r2,r2,r3; cmp r2,#0; movlt r2,#0; cmp r1,r2; movgt r1,r2; str r1,[r4,#0x114]; str r1,[r4,#0x11c]; mov r0,#0; b offset_done; dragging: ldr r0,[r4,#0x114]; sub r0,r0,r1; cmp r0,#0; movge r8,#1; movlt r8,#0; rsblt r0,r0,#0; movw r1,#${style.row.height}; mul r0,r0,r1; mov r1,#60; bl #${adrHex(0x53154a70)}; cmp r8,#1; rsbeq r0,r0,#0; offset_done: str r0,[sp]; mov r8,#0; movw r9,#${style.list.minWidth}; measure_loop: cmp r5,r6; bhs measured; ldr r0,[r5]; ldr r0,[r0]; sub r1,r8,r7; cmp r1,#0; rsblt r1,r1,#0; cmp r1,#4; movgt r1,#4; bl #${measure}; add r0,r0,#${style.list.measurePadding}; cmp r9,r0; movlt r9,r0; add r5,r5,#4; add r8,r8,#1; b measure_loop; measured: movw ip,#${style.list.maxWidth}; cmp r9,ip; movgt r9,ip; mov r0,r4; movw ip,#${style.list.right}; sub r1,ip,r9; movw r2,#${style.list.y}; add r3,r9,#${style.list.extraWidth}; movw ip,#${style.list.height}; bl #${rect}; ldr r0,[r4,#0xec]; cmp r0,#0; movne r1,#0; strbne r1,[r0,#0x9e]; ldr r5,[r4,#0xf4]; mov r8,#0; layout_loop: cmp r5,r6; bhs children; ldr r0,[r5]; ldr r10,[r0]; ldrb r1,[r0,#4]; cmp r1,#0; beq hidden; sub r11,r8,r7; cmp r11,#0; rsblt r11,r11,#0; cmp r11,#4; movgt r11,#4; ${addr('r0',rowTable)}; ldr r0,[r0,r11,lsl #2]; str r0,[r10]; sub r0,r8,r7; cmn r0,#4; blt hidden; cmp r0,#4; bgt hidden; mov r1,#1; strb r1,[r10,#0x9e]; cmp r0,#0; movweq r2,#${style.row.selectedY}; moveq ip,#${style.row.selectedHeight}; beq rowrect; movwlt r1,#${style.row.height}; mullt r2,r0,r1; ${addr('r1',style.row.selectedY-style.row.gap)}; addlt r2,r2,r1; movwgt r1,#${style.row.height}; mulgt r2,r0,r1; ${addr('r1',style.row.selectedY+style.row.selectedHeight+style.row.gap-style.row.height)}; addgt r2,r2,r1; movw ip,#${style.row.height}; rowrect: ldr r0,[sp]; add r2,r2,r0; mov r0,r10; mov r1,#0; mov r3,r9; bl #${rect}; ldr r0,[r10,#0xec]; cmp r0,#0; beq content; ${addr('r1',markVt)}; str r1,[r0]; sub r1,r9,#${style.row.markerRight}; ldr r2,[r10,#0x2c]; sub r2,r2,#${style.row.markerHeight}; mov r2,r2,asr #1; movw r3,#${style.row.markerWidth}; movw ip,#${style.row.markerHeight}; bl #${rect}; content: mov r11,#0xf0; content_loop: ldr r0,[r10,r11]; cmp r0,#0; beq next_child; movw r1,#${style.row.contentLeft}; ldr r2,[r10,#0x2c]; mov ip,r2; cmp ip,#${style.row.maxContentHeight}; movgt ip,#${style.row.maxContentHeight}; sub r2,r2,ip; mov r2,r2,asr #1; sub r3,r9,#${style.row.contentLeft}; sub r3,r3,#${style.row.contentRight}; bl #${rect}; next_child: add r11,r11,#4; cmp r11,#0xfc; ble content_loop; b next; hidden: mov r0,#0; strb r0,[r10,#0x9e]; next: add r5,r5,#4; add r8,r8,#1; b layout_loop; children: mov r0,r4; bl #${adrHex(0x535aae50)}; mov r0,r4; bl #${adrHex(0x535aaf9c)}; end: add sp,sp,#8; pop {r4,r5,r6,r7,r8,r9,r10,r11,ip,pc}`);
++ const listPre=emit('list_pre',`push {r4,r5,r6,r7,r8,r9,r10,r11,ip,lr}; sub sp,sp,#8; mov r4,r0; ldrb r0,[r4,#0x9e]; cmp r0,#0; beq end; ldr r5,[r4,#0xf4]; ldr r6,[r4,#0xf8]; add r0,r4,#0x100; ldrh r7,[r0,#0x10]; mov r0,#60; mul r1,r7,r0; sub r1,r1,#${Math.floor((style.list.height-60)/2)}; cmp r1,#0; movlt r1,#0; ldrb r2,[r4,#0x108]; mul r2,r2,r0; movw r3,#${style.list.height}; sub r2,r2,r3; cmp r2,#0; movlt r2,#0; cmp r1,r2; movgt r1,r2; str r1,[r4,#0x114]; str r1,[r4,#0x11c]; mov r0,#0; b offset_done; dragging: ldr r0,[r4,#0x114]; sub r0,r0,r1; cmp r0,#0; movge r8,#1; movlt r8,#0; rsblt r0,r0,#0; movw r1,#${style.row.height}; mul r0,r0,r1; mov r1,#60; bl #${adrHex(0x53154a70)}; cmp r8,#1; rsbeq r0,r0,#0; offset_done: str r0,[sp]; mov r8,#0; ${captions?'str r8,[sp,#4]; ':''}movw r9,#${style.list.minWidth}; measure_loop: cmp r5,r6; bhs measured; ldr r0,[r5]; ${captions?'ldrb r1,[r0,#4]; cmp r1,#0; beq unused; ':''}ldr r0,[r0]; sub r1,r8,r7; cmp r1,#0; rsblt r1,r1,#0; cmp r1,#4; movgt r1,#4; bl #${measure}; add r0,r0,#${style.list.measurePadding}; ${captions?'cmp r1,#0; beq width; ldr r1,[sp,#4]; cmp r0,r1; strgt r0,[sp,#4]; width: ':''}cmp r9,r0; movlt r9,r0; ${captions?'unused: ':''}add r5,r5,#4; add r8,r8,#1; b measure_loop; measured: movw ip,#${style.list.maxWidth}; cmp r9,ip; movgt r9,ip; ${captions?`ldr r0,[sp,#4]; movw ip,#${CAPTION_LIST_WIDTH}; cmp r0,ip; movgt r0,ip; cmp r9,r0; movlt r9,r0; `:''}mov r0,r4; movw ip,#${style.list.right}; sub r1,ip,r9; movw r2,#${style.list.y}; add r3,r9,#${style.list.extraWidth}; movw ip,#${style.list.height}; bl #${rect}; ldr r0,[r4,#0xec]; cmp r0,#0; movne r1,#0; strbne r1,[r0,#0x9e]; ldr r5,[r4,#0xf4]; mov r8,#0; layout_loop: cmp r5,r6; bhs children; ldr r0,[r5]; ldr r10,[r0]; ldrb r1,[r0,#4]; cmp r1,#0; beq hidden; sub r11,r8,r7; cmp r11,#0; rsblt r11,r11,#0; cmp r11,#4; movgt r11,#4; ${addr('r0',rowTable)}; ldr r0,[r0,r11,lsl #2]; str r0,[r10]; sub r0,r8,r7; cmn r0,#4; blt hidden; cmp r0,#4; bgt hidden; mov r1,#1; strb r1,[r10,#0x9e]; cmp r0,#0; movweq r2,#${style.row.selectedY}; moveq ip,#${style.row.selectedHeight}; beq rowrect; movwlt r1,#${style.row.height}; mullt r2,r0,r1; ${addr('r1',style.row.selectedY-style.row.gap)}; addlt r2,r2,r1; movwgt r1,#${style.row.height}; mulgt r2,r0,r1; ${addr('r1',style.row.selectedY+style.row.selectedHeight+style.row.gap-style.row.height)}; addgt r2,r2,r1; movw ip,#${style.row.height}; rowrect: ldr r0,[sp]; add r2,r2,r0; mov r0,r10; mov r1,#0; mov r3,r9; bl #${rect}; ldr r0,[r10,#0xec]; cmp r0,#0; beq content; ${addr('r1',markVt)}; str r1,[r0]; sub r1,r9,#${style.row.markerRight}; ldr r2,[r10,#0x2c]; sub r2,r2,#${style.row.markerHeight}; mov r2,r2,asr #1; movw r3,#${style.row.markerWidth}; movw ip,#${style.row.markerHeight}; bl #${rect}; content: mov r11,#0xf0; content_loop: ldr r0,[r10,r11]; cmp r0,#0; beq next_child; movw r1,#${style.row.contentLeft}; ldr r2,[r10,#0x2c]; mov ip,r2; cmp ip,#${style.row.maxContentHeight}; movgt ip,#${style.row.maxContentHeight}; sub r2,r2,ip; mov r2,r2,asr #1; sub r3,r9,#${style.row.contentLeft}; sub r3,r3,#${style.row.contentRight}; bl #${rect}; next_child: add r11,r11,#4; cmp r11,#0xfc; ble content_loop; b next; hidden: mov r0,#0; strb r0,[r10,#0x9e]; next: add r5,r5,#4; add r8,r8,#1; b layout_loop; children: mov r0,r4; bl #${adrHex(0x535aae50)}; mov r0,r4; bl #${adrHex(0x535aaf9c)}; end: add sp,sp,#8; pop {r4,r5,r6,r7,r8,r9,r10,r11,ip,pc}`);
 + for(const v of lists)patch.setWord(v+0x48,listPre,'uiSkin real centered native row geometry');
 + const listDraw=emit('list_draw',`push {r4,r5,r6,r7,r8,r9,ip,lr}; sub sp,sp,#8; mov r4,r0; mov r5,r1; add r0,r4,#0x100; ldrh r6,[r0,#0x10]; ldrb r0,[r4,#0x108]; cmp r6,r0; bhs rows; ldr r0,[r4,#0xf4]; ldr r0,[r0,r6,lsl #2]; ldr r6,[r0]; ldr r0,[r4,#4]; cmp r0,#0; moveq r0,r4; add r0,r0,#0x64; str r0,[sp]; mov r0,r5; ldr r1,[r6,#0x30]; ldr r2,[r6,#0x34]; ldr r3,[r6,#0x38]; bl #${paintFocus}; rows: mov r0,r4; mov r1,r5; bl #${adrHex(0x535ab380)}; ldrb r6,[r4,#0x108]; cmp r6,#0; beq end; movw r0,#${style.list.height}; cmp r6,#9; ble full; mov r1,#9; mul r0,r0,r1; mov r1,r6; bl #${adrHex(0x53154a70)}; full: cmp r0,#${style.scroll.minHeight}; movlt r0,#${style.scroll.minHeight}; mov r7,r0; add r0,r4,#0x100; ldrh r0,[r0,#0x10]; sub r0,r0,#4; cmp r0,#0; movlt r0,#0; sub r1,r6,#9; cmp r1,#0; movlt r1,#0; cmp r0,r1; movgt r0,r1; movw r1,#${style.list.height}; mul r0,r0,r1; mov r1,r6; bl #${adrHex(0x53154a70)}; add r8,r0,#${style.scroll.y}; add r0,r4,#0x64; str r0,[sp]; mov r0,r5; movw r1,#${style.scroll.x}; mov r2,r8; ${addr('r3',scroll[0])}; bl #${draw}; add r8,r8,#${style.scroll.topHeight}; sub r7,r7,#${style.scroll.endHeights}; thumb: cmp r7,#0; ble bottom; mov r0,r5; movw r1,#${style.scroll.x}; mov r2,r8; ${addr('r3',scroll[1])}; bl #${draw}; add r8,r8,#1; sub r7,r7,#1; b thumb; bottom: mov r0,r5; movw r1,#${style.scroll.x}; mov r2,r8; ${addr('r3',scroll[2])}; bl #${draw}; end: add sp,sp,#8; pop {r4,r5,r6,r7,r8,r9,ip,pc}`);
 + for(const v of lists)patch.setWord(v+0x4c,listDraw,'uiSkin private wheel focus and constant thumb');
@@ -14414,20 +14683,30 @@ new file mode 100644
 + // Selected top function is tagged by a separate exact vtable; no object storage is repurposed.
 + const topSelectedVt=clone('top_selected_icon',adr(0x53ecec40));
 + const selectedTopDraw=emit('top_selected_draw',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#24; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r0,r5; mov r1,#1; bl #${lookup}; mov r7,r0; strh r7,[r4,#0xea]; ldrb r0,[r4,#0xf1]; str r0,[sp]; add r0,sp,#8; mov r1,r4; add r2,r4,#0x30; ldrb r3,[r4,#0xf0]; bl #${adrHex(0x5359a24c)}; add r0,r4,#0x64; str r0,[sp]; mov r0,r6; ldr r1,[sp,#8]; ldr r2,[sp,#12]; mov r3,r7; bl #${blendTop}; cmp r0,#0; beq native; mov r0,r4; mov r1,r6; bl #${adrHex(0x535ab380)}; b end; native: mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; end: strh r5,[r4,#0xea]; add sp,sp,#24; pop {r4,r5,r6,r7,ip,pc}`);
-+ const ordinaryTopDraw=emit('top_ordinary_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; mov r0,r5; mov r1,#0; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}`);
++ // The additions' functions (install.ts, addedTileIcons) and the two drawn from the camera's icon have an image for the strip, blended over it as the selected icon is, for their soft edges.
++ const stripOwn=[...ADJ_FUNCTION_ICONS,OUTDOOR_ICON,METERING_ICON].filter(id=>assets[`icon-${id}-strip`]);
++ const ownTopDraw=stripOwn.length?emit('top_own_draw',`push {r4,r5,r6,r7,ip,lr}; sub sp,sp,#24; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ${stripOwn.map(id=>`movw r2,#${id}; cmp r5,r2; movweq r7,#${assets[`icon-${id}-strip`].id}`).join('; ')}; strh r7,[r4,#0xea]; ldrb r0,[r4,#0xf1]; str r0,[sp]; add r0,sp,#8; mov r1,r4; add r2,r4,#0x30; ldrb r3,[r4,#0xf0]; bl #${adrHex(0x5359a24c)}; add r0,r4,#0x64; str r0,[sp]; mov r0,r6; ldr r1,[sp,#8]; ldr r2,[sp,#12]; mov r3,r7; bl #${blendTop}; cmp r0,#0; beq native; mov r0,r4; mov r1,r6; bl #${adrHex(0x535ab380)}; b end; native: mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; end: strh r5,[r4,#0xea]; add sp,sp,#24; pop {r4,r5,r6,r7,ip,pc}`):0;
++ const ordinaryTopDraw=emit('top_ordinary_draw',`push {r4,r5,r6,lr}; mov r4,r0; mov r6,r1; ldrh r5,[r0,#0xea]; ${stripOwn.map(id=>`movw r2,#${id}; cmp r5,r2; beq own; `).join('')}mov r0,r5; mov r1,#0; bl #${lookup}; strh r0,[r4,#0xea]; mov r0,r4; mov r1,r6; bl #${adrHex(0x5359a3fc)}; strh r5,[r4,#0xea]; pop {r4,r5,r6,pc}${stripOwn.length?`; own: mov r0,r4; mov r1,r6; pop {r4,r5,r6,lr}; b #${ownTopDraw}`:''}`);
 + patch.setWord(topSelectedVt+0x4c,noDraw,'uiSkin top function root owns single glyph pass');patch.setWord(topIconVt+0x4c,noDraw,'uiSkin top function root owns single glyph pass');
 + // Header+list preparation is called inside each private Controller::Render lock, before native pre-draw.
 + // The header (the page title) is secondary white, ink 233: the text helper's second ink is then 237, transparent, so no dark outline.
-+ const prepare=emit('prepare',`push {r4,r5,r6,r7,r8,r9,r10,r11,ip,lr}; sub sp,sp,#32; mov r4,r0; ldr r0,[r4]; ${addr('r1',controllers[0])}; cmp r0,r1; moveq r11,#1; addeq r5,r4,#0x15c; addeq r8,r5,#96; beq begin; ${addr('r1',controllers[1])}; cmp r0,r1; beq small; ${addr('r1',controllers[2])}; cmp r0,r1; bne end; small: mov r11,#0; add r5,r4,#0x158; add r8,r5,#28; begin: ldr r0,[r5]; mov r1,#1; strb r1,[r0,#0xa0]; ldr r0,[r8]; bl #${listPre}; ldr r8,[r8]; ldr r0,[r5,#4]; movw r1,#${style.font.header}; mov r2,#233; mov r3,#0; bl #${text}; ldr r0,[r5,#4]; mov r1,#0; strb r1,[r0,#0x108]; ldr r0,[r5,#4]; ldr r1,[r8,#0x20]; movw r2,#${style.header.y}; ldr r3,[r8,#0x28]; sub r3,r3,#${style.header.reserveRight}; cmp r3,#${style.header.minWidth}; movlt r3,#${style.header.minWidth}; movw ip,#${style.header.height}; bl #${rect}; cmp r11,#0; beq small_hints; add r6,r5,#80; add r7,r5,#92; b hints; small_hints: add r6,r5,#16; add r7,r5,#24; hints: movw r9,#${style.hints.right}; hint_loop: cmp r6,r7; bhi top; ldr r10,[r7]; ldrb r0,[r10,#0x9e]; cmp r0,#0; beq next_hint; ldr r0,[r10,#0xf8]; cmp r0,#0; beq hint_ascii; movw r1,#${style.font.hint}; mov r2,#232; mov r3,#0; bl #${text}; hint_ascii: ldr r0,[r10,#0xfc]; cmp r0,#0; beq hint_width; movw r1,#${style.font.hint}; mov r2,#232; mov r3,#1; bl #${text}; hint_width: mov r0,r10; bl #${adrHex(0x5359ab28)}; mov r8,r0; ldr r0,[r10,#0xf4]; bl #${adrHex(0x5359a1bc)}; add r8,r8,r0; ldrh r0,[r10,#0xec]; add r8,r8,r0; cmp r8,#0; beq next_hint; movw ip,#${style.hints.maxContentWidth}; cmp r8,ip; movgt r8,ip; movw ip,#${2*style.hints.paddingX}; add r0,r8,ip; sub r9,r9,r0; cmp r9,#${style.hints.minLeft}; movlt r9,#${style.hints.minLeft}; str r9,[sp]; movw r0,#${style.hints.y}; str r0,[sp,#4]; str r8,[sp,#8]; movw r0,#${style.hints.height}; str r0,[sp,#12]; mov r0,r10; mov r1,sp; bl #${adrHex(0x5359abe8)}; sub r9,r9,#${style.hints.gap}; next_hint: sub r7,r7,#4; b hint_loop; top: cmp r11,#0; beq end; mov r6,#0; mov r7,#0; widths: cmp r6,#5; bhs widths_done; add r0,r5,#40; ldr r10,[r0,r6,lsl #2]; ldrb r0,[r10,#0x9e]; cmp r0,#0; moveq r0,#0; beq width_store; ldrh r0,[r10,#0xea]; bl #${metric}; movw ip,#${2*style.top.cellPaddingX}; add r0,r0,ip; cmp r0,#${style.top.minCellWidth}; movlt r0,#${style.top.minCellWidth}; cmp r0,#${style.top.maxCellWidth}; movgt r0,#${style.top.maxCellWidth}; add r7,r7,r0; add r7,r7,#${style.top.gap}; width_store: add r1,sp,#12; str r0,[r1,r6,lsl #2]; add r6,r6,#1; b widths; widths_done: ${addr('ip',2*style.top.outerPaddingX-style.top.gap)}; add r7,r7,ip; movw r9,#${style.top.right}; sub r9,r9,r7; add r9,r9,#${style.top.outerPaddingX}; mov r6,#0; cells: cmp r6,#5; bhs end; add r0,sp,#12; ldr r8,[r0,r6,lsl #2]; cmp r8,#0; beq next_cell; add r0,r5,#40; ldr r10,[r0,r6,lsl #2]; mov r0,r10; mov r1,r9; movw r2,#${style.top.y}; mov r3,r8; movw ip,#${style.top.height}; bl #${rect}; mov r0,#1; strb r0,[r10,#0xf0]; strb r0,[r10,#0xf1]; ${addr('r0',topIconVt)}; ldrb r1,[r4,#0x1fc]; cmp r1,r6; ${addr('r1',topSelectedVt)}; moveq r0,r1; str r0,[r10]; add r9,r9,r8; add r9,r9,#${style.top.gap}; next_cell: add r6,r6,#1; b cells; end: add sp,sp,#32; pop {r4,r5,r6,r7,r8,r9,r10,r11,ip,pc}`);
++ // The widest strip, every slot with the widest icon a slot can have, stays on the screen (with its group's margin).
++ if(moreSlots){
++  const cell=Math.min(style.top.maxCellWidth,Math.max(style.top.minCellWidth,2*style.top.cellPaddingX+Math.max(...variants.filter(v=>topNativeIDs.has(v[0])).map(v=>v[7]))));
++  if(style.top.right-2*style.top.outerPaddingX-slots*(cell+style.top.gap)+style.top.gap<style.pieces.topGlass.offsetX)throw Error('uiSkin wheel: no room for '+slots+' ADJ slots');
++ }
++ // Its stack: a rectangle, then the strip's cell widths from +12.
++ const prepareFrame=moreSlots?48:32;
++ const prepare=emit('prepare',`push {r4,r5,r6,r7,r8,r9,r10,r11,ip,lr}; sub sp,sp,#${prepareFrame}; mov r4,r0; ldr r0,[r4]; ${addr('r1',controllers[0])}; cmp r0,r1; moveq r11,#1; addeq r5,r4,#0x15c; addeq r8,r5,#96; beq begin; ${addr('r1',controllers[1])}; cmp r0,r1; beq small; ${addr('r1',controllers[2])}; cmp r0,r1; bne end; small: mov r11,#0; add r5,r4,#0x158; add r8,r5,#28; begin: ldr r0,[r5]; mov r1,#1; strb r1,[r0,#0xa0]; ldr r0,[r8]; bl #${listPre}; ldr r8,[r8]; ldr r0,[r5,#4]; movw r1,#${style.font.header}; mov r2,#233; mov r3,#0; bl #${text}; ldr r0,[r5,#4]; mov r1,#0; strb r1,[r0,#0x108]; ldr r0,[r5,#4]; ldr r1,[r8,#0x20]; movw r2,#${style.header.y}; ldr r3,[r8,#0x28]; sub r3,r3,#${style.header.reserveRight}; cmp r3,#${style.header.minWidth}; movlt r3,#${style.header.minWidth}; movw ip,#${style.header.height}; bl #${rect}; cmp r11,#0; beq small_hints; add r6,r5,#80; add r7,r5,#92; b hints; small_hints: add r6,r5,#16; add r7,r5,#24; hints: movw r9,#${style.hints.right}; hint_loop: cmp r6,r7; bhi top; ldr r10,[r7]; ldrb r0,[r10,#0x9e]; cmp r0,#0; beq next_hint; ldr r0,[r10,#0xf8]; cmp r0,#0; beq hint_ascii; movw r1,#${style.font.hint}; mov r2,#232; mov r3,#0; bl #${text}; hint_ascii: ldr r0,[r10,#0xfc]; cmp r0,#0; beq hint_width; movw r1,#${style.font.hint}; mov r2,#232; mov r3,#1; bl #${text}; hint_width: mov r0,r10; bl #${adrHex(0x5359ab28)}; mov r8,r0; ldr r0,[r10,#0xf4]; bl #${adrHex(0x5359a1bc)}; add r8,r8,r0; ldrh r0,[r10,#0xec]; add r8,r8,r0; cmp r8,#0; beq next_hint; movw ip,#${style.hints.maxContentWidth}; cmp r8,ip; movgt r8,ip; movw ip,#${2*style.hints.paddingX}; add r0,r8,ip; sub r9,r9,r0; cmp r9,#${style.hints.minLeft}; movlt r9,#${style.hints.minLeft}; str r9,[sp]; movw r0,#${style.hints.y}; str r0,[sp,#4]; str r8,[sp,#8]; movw r0,#${style.hints.height}; str r0,[sp,#12]; mov r0,r10; mov r1,sp; bl #${adrHex(0x5359abe8)}; sub r9,r9,#${style.hints.gap}; next_hint: sub r7,r7,#4; b hint_loop; top: cmp r11,#0; beq end; mov r6,#0; mov r7,#0; widths: cmp r6,#${slots}; bhs widths_done; ${cellViews}; ldr r10,[r0,r6,lsl #2]; ldrb r0,[r10,#0x9e]; cmp r0,#0; moveq r0,#0; beq width_store; ldrh r0,[r10,#0xea]; ${moreSlots?'cmp r0,#0; beq width_store; ':''}bl #${metric}; movw ip,#${2*style.top.cellPaddingX}; add r0,r0,ip; cmp r0,#${style.top.minCellWidth}; movlt r0,#${style.top.minCellWidth}; cmp r0,#${style.top.maxCellWidth}; movgt r0,#${style.top.maxCellWidth}; add r7,r7,r0; add r7,r7,#${style.top.gap}; width_store: add r1,sp,#12; str r0,[r1,r6,lsl #2]; add r6,r6,#1; b widths; widths_done: ${addr('ip',2*style.top.outerPaddingX-style.top.gap)}; add r7,r7,ip; movw r9,#${style.top.right}; sub r9,r9,r7; add r9,r9,#${style.top.outerPaddingX}; mov r6,#0; cells: cmp r6,#${slots}; bhs end; add r0,sp,#12; ldr r8,[r0,r6,lsl #2]; cmp r8,#0; ${moreSlots?`beq empty_cell`:'beq next_cell'}; ${cellViews}; ldr r10,[r0,r6,lsl #2]; mov r0,r10; mov r1,r9; movw r2,#${style.top.y}; mov r3,r8; movw ip,#${style.top.height}; bl #${rect}; mov r0,#1; strb r0,[r10,#0xf0]; strb r0,[r10,#0xf1]; ${addr('r0',topIconVt)}; ldrb r1,[r4,#0x1fc]; cmp r1,r6; ${addr('r1',topSelectedVt)}; moveq r0,r1; str r0,[r10]; add r9,r9,r8; add r9,r9,#${style.top.gap}; next_cell: add r6,r6,#1; b cells;${moreSlots?` empty_cell: ${cellViews}; ldr r0,[r0,r6,lsl #2]; movw r1,#${style.top.right-style.top.outerPaddingX}; movw r2,#${style.top.y}; mov r3,#0; movw ip,#${style.top.height}; bl #${rect}; b next_cell;`:''} end: add sp,sp,#${prepareFrame}; pop {r4,r5,r6,r7,r8,r9,r10,r11,ip,pc}`);
 + // Bounded native list fields provide actual selection/count. A stack-only native AsciiView snapshot owns no buffers.
 + const decimal=emit('decimal',`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; cmp r5,#100; blt tens; mov r1,#100; bl #${adrHex(0x53154a70)}; add r1,r0,#48; strh r1,[r4]; add r4,r4,#2; mov r1,#100; mul r0,r0,r1; sub r5,r5,r0; b ten_always; tens: cmp r5,#10; blt ones; ten_always: mov r0,r5; mov r1,#10; bl #${adrHex(0x53154a70)}; add r1,r0,#48; strh r1,[r4]; add r4,r4,#2; mov r1,#10; mul r0,r0,r1; sub r5,r5,r0; ones: add r5,r5,#48; strh r5,[r4]; add r0,r4,#2; pop {r4,r5,r6,pc}`);
 + const page=emit('page_draw',`push {r4,r5,r6,r7,r8,r9,r10,lr}; sub sp,sp,#336; mov r4,r0; mov r5,r1; ldr r0,[r4]; ${addr('r1',controllers[0])}; cmp r0,r1; addeq r6,r4,#0x15c; moveq r10,#1; addne r6,r4,#0x158; movne r10,#0; ldr r0,[r6,#${0}]; cmp r10,#0; ldreq r7,[r6,#28]; ldrne r7,[r6,#96]; ldrb r8,[r7,#0x108]; cmp r8,#0; beq end; add r0,r7,#0x100; ldrh r9,[r0,#0x10]; cmp r9,r8; bhs end; ldr r6,[r6,#12]; mov r7,sp; mov r8,#68; copy: ldr r0,[r6]; str r0,[r7]; add r6,r6,#4; add r7,r7,#4; subs r8,r8,#1; bne copy; add r1,sp,#272; add r0,r9,#1; bl #${decimal}; mov r1,#32; strh r1,[r0]; mov r1,#47; strh r1,[r0,#2]; mov r1,#32; strh r1,[r0,#4]; add r1,r0,#6; cmp r10,#0; addeq r6,r4,#0x158; addne r6,r4,#0x15c; ldreq r7,[r6,#28]; ldrne r7,[r6,#96]; ldrb r0,[r7,#0x108]; bl #${decimal}; mov r1,#0; strh r1,[r0]; mov r0,#0; str r0,[sp,#4]; str r0,[sp,#12]; str r0,[sp,#16]; str r0,[sp,#0xfc]; ${addr('r0',adr(0x53ece200))}; str r0,[sp]; mov r0,#1; strb r0,[sp,#0x9e]; strb r0,[sp,#0xed]; movw r0,#${style.font.page}; strb r0,[sp,#0x108]; strb r0,[sp,#0x109]; mov r0,#0; strb r0,[sp,#0xec]; strb r0,[sp,#0x10a]; mov r0,#2; strb r0,[sp,#0xf4]; mov r0,#1; strb r0,[sp,#0xf5]; mov r0,#232; strb r0,[sp,#0xea]; mov r0,#236; strb r0,[sp,#0xeb]; add r0,sp,#272; str r0,[sp,#0xf0]; movw r0,#${style.page.x}; str r0,[sp,#0x30]; str r0,[sp,#0x64]; movw r0,#${style.page.y}; str r0,[sp,#0x34]; str r0,[sp,#0x68]; movw r0,#${style.page.width}; str r0,[sp,#0x38]; str r0,[sp,#0x6c]; movw r0,#${style.page.height}; str r0,[sp,#0x3c]; str r0,[sp,#0x70]; mov r0,sp; mov r1,r5; bl #${adrHex(0x53590c40)}; end: add sp,sp,#336; pop {r4,r5,r6,r7,r8,r9,r10,pc}`);
 + const gradientAdj=asset(style.assets.adjBackground),gradientIc=asset(style.assets.icBackground);
-+ const rootDraw=emit('root_draw',`push {r4,r5,r6,r7,r8,r9,ip,lr}; sub sp,sp,#32; mov r4,r0; mov r5,r1; mov r6,r2; add r0,r4,#0x64; str r0,[sp]; ldr r0,[r6]; ${addr('r1',controllers[0])}; cmp r0,r1; movweq r2,#${style.background.adjY}; movwne r2,#${style.background.icY}; ${addr('r3',gradientAdj)}; ${addr('r0',gradientIc)}; movne r3,r0; mov r0,r5; movw r1,#${style.background.x}; bl #${draw}; ldr r0,[r6]; ${addr('r1',controllers[0])}; cmp r0,r1; bne children; add r7,r6,#0x184; mov r8,#0; movw r9,#65535; mov r0,#0; str r0,[sp,#4]; movw r0,#65535; str r0,[sp,#24]; loop: cmp r8,#5; bhs group; ldr r0,[r7,r8,lsl #2]; ldrb r1,[r0,#0x9e]; cmp r1,#0; beq next; ldr r1,[r0,#0x30]; cmp r1,r9; movlt r9,r1; ldr r2,[r0,#0x38]; add r1,r1,r2; ldr r2,[sp,#4]; cmp r1,r2; strgt r1,[sp,#4]; ldr r1,[r0,#0x34]; ldr r2,[sp,#24]; cmp r1,r2; strlt r1,[sp,#24]; next: add r8,r8,#1; b loop; group: movw r0,#65535; cmp r9,r0; beq children; ldr r3,[sp,#4]; sub r3,r3,r9; movw ip,#${2*style.top.outerPaddingX}; add r3,r3,ip; sub r1,r9,#${style.top.outerPaddingX}; ldr r2,[sp,#24]; sub r2,r2,#${style.top.groupPaddingY}; ${addr('r0',topPieces)}; str r0,[sp,#4]; mov r0,r5; bl #${stretch}; ldrb r8,[r6,#0x1fc]; cmp r8,#5; bhs children; ldr r7,[r7,r8,lsl #2]; ldrb r0,[r7,#0x9e]; cmp r0,#0; beq children; add r0,sp,#8; add r1,r7,#0x30; add r2,r4,#0x64; bl #${adrHex(0x539118dc)}; cmp r0,#0; beq children; add r0,sp,#8; str r0,[sp]; ${addr('r0',tabPieces)}; str r0,[sp,#4]; mov r0,r5; ldr r1,[r7,#0x30]; ldr r2,[r7,#0x34]; ldr r3,[r7,#0x38]; bl #${stretch}; children: mov r0,r4; mov r1,r5; bl #${adrHex(0x5359332c)}; ldr r0,[r6]; ${addr('r1',controllers[0])}; cmp r0,r1; bne page; add r7,r6,#0x184; mov r8,#0; glyphs: cmp r8,#5; bhs page; ldr r9,[r7,r8,lsl #2]; ldrb r0,[r9,#0x9e]; cmp r0,#0; beq next_glyph; mov r0,r9; mov r1,r5; ldrb r2,[r6,#0x1fc]; cmp r2,r8; bne ordinary_glyph; bl #${selectedTopDraw}; b next_glyph; ordinary_glyph: bl #${ordinaryTopDraw}; next_glyph: add r8,r8,#1; b glyphs; page: mov r0,r6; mov r1,r5; bl #${page}; add sp,sp,#32; pop {r4,r5,r6,r7,r8,r9,ip,pc}`);
++ const rootDraw=emit('root_draw',`push {r4,r5,r6,r7,r8,r9,ip,lr}; sub sp,sp,#32; mov r4,r0; mov r5,r1; mov r6,r2; add r0,r4,#0x64; str r0,[sp]; ldr r0,[r6]; ${addr('r1',controllers[0])}; cmp r0,r1; movweq r2,#${style.background.adjY}; movwne r2,#${style.background.icY}; ${addr('r3',gradientAdj)}; ${addr('r0',gradientIc)}; movne r3,r0; mov r0,r5; movw r1,#${style.background.x}; bl #${draw}; ldr r0,[r6]; ${addr('r1',controllers[0])}; cmp r0,r1; bne children; add r7,r6,#${iconViews}; mov r8,#0; movw r9,#65535; mov r0,#0; str r0,[sp,#4]; movw r0,#65535; str r0,[sp,#24]; loop: cmp r8,#${slots}; bhs group; ldr r0,[r7,r8,lsl #2]; ldrb r1,[r0,#0x9e]; cmp r1,#0; beq next; ldr r1,[r0,#0x30]; cmp r1,r9; movlt r9,r1; ldr r2,[r0,#0x38]; add r1,r1,r2; ldr r2,[sp,#4]; cmp r1,r2; strgt r1,[sp,#4]; ldr r1,[r0,#0x34]; ldr r2,[sp,#24]; cmp r1,r2; strlt r1,[sp,#24]; next: add r8,r8,#1; b loop; group: movw r0,#65535; cmp r9,r0; beq children; ldr r3,[sp,#4]; sub r3,r3,r9; movw ip,#${2*style.top.outerPaddingX}; add r3,r3,ip; sub r1,r9,#${style.top.outerPaddingX}; ldr r2,[sp,#24]; sub r2,r2,#${style.top.groupPaddingY}; ${addr('r0',topPieces)}; str r0,[sp,#4]; mov r0,r5; bl #${stretch}; ldrb r8,[r6,#0x1fc]; cmp r8,#${slots}; bhs children; ldr r7,[r7,r8,lsl #2]; ldrb r0,[r7,#0x9e]; cmp r0,#0; beq children; add r0,sp,#8; add r1,r7,#0x30; add r2,r4,#0x64; bl #${adrHex(0x539118dc)}; cmp r0,#0; beq children; add r0,sp,#8; str r0,[sp]; ${addr('r0',tabPieces)}; str r0,[sp,#4]; mov r0,r5; ldr r1,[r7,#0x30]; ldr r2,[r7,#0x34]; ldr r3,[r7,#0x38]; bl #${stretch}; children: mov r0,r4; mov r1,r5; bl #${adrHex(0x5359332c)}; ldr r0,[r6]; ${addr('r1',controllers[0])}; cmp r0,r1; bne page; add r7,r6,#${iconViews}; mov r8,#0; glyphs: cmp r8,#${slots}; bhs page; ldr r9,[r7,r8,lsl #2]; ldrb r0,[r9,#0x9e]; cmp r0,#0; beq next_glyph; mov r0,r9; mov r1,r5; ldrb r2,[r6,#0x1fc]; cmp r2,r8; bne ordinary_glyph; bl #${selectedTopDraw}; b next_glyph; ordinary_glyph: bl #${ordinaryTopDraw}; next_glyph: add r8,r8,#1; b glyphs; page: mov r0,r6; mov r1,r5; bl #${page}; add sp,sp,#32; pop {r4,r5,r6,r7,r8,r9,ip,pc}`);
 + const frames=installUiSkinPrivateFrame(patch,Object.fromEntries(roots.map(v=>[v,rootDraw])),{forceFullRootVtables:roots,beforeCanvasFrame:prepare,controllerContextRootVtables:roots});
 + for(const[name,p]of Object.entries(frames.symbols))report.symbols['wheel05_'+name]=p;report.regions=frames.regions;
 + for(const v of controllers)patch.setWord(v+0x30,frames.controllerFrame,'uiSkin private ADJ/Fn/IC controller frame');
-+ const binds=controllers.map((v,i)=>emit('bind_'+['adj','fn','ic'][i],`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; ${addr('r2',v)}; str r2,[r5]; ldr r0,[r4]; ${addr('r2',roots[i])}; str r2,[r0]; ldr r0,[r4,#${i?28:96}]; ${addr('r2',lists[i])}; str r2,[r0]; ldr r0,[r4,#8]; ${addr('r2',noString)}; str r2,[r0]; ldr r0,[r4,#12]; ${addr('r2',noAscii)}; str r2,[r0]; ${i===0?`${Array.from({length:5},(_,k)=>`ldr r0,[r4,#${16+4*k}]; ${addr('r2',noLine)}; str r2,[r0]`).join(';')}; ldr r0,[r4,#36]; ${addr('r2',noIcon)}; str r2,[r0];`:''} ${Array.from({length:i?3:4},(_,k)=>{const n=i?4+k:20+k;return `ldr r0,[r4,#${n*4}]; ${addr('r2',hintVt)}; str r2,[r0]; ldr r0,[r0,#0xf0]; cmp r0,#0; ${addr('r2',noLine)}; strne r2,[r0]; ldr r0,[r4,#${n*4}]; ldr r0,[r0,#0xf4]; cmp r0,#0; ${addr('r2',hintKeyVt)}; strne r2,[r0]; ldr r0,[r4,#${n*4}]; ldr r0,[r0,#0x100]; cmp r0,#0; ${addr('r2',hintKeyVt)}; strne r2,[r0]`;}).join(';')}; pop {r4,r5,r6,pc}`));
++ const binds=controllers.map((v,i)=>emit('bind_'+['adj','fn','ic'][i],`push {r4,r5,r6,lr}; mov r4,r1; mov r5,r0; ${addr('r2',v)}; str r2,[r5]; ldr r0,[r4]; ${addr('r2',roots[i])}; str r2,[r0]; ldr r0,[r4,#${i?28:96}]; ${addr('r2',lists[i])}; str r2,[r0]; ldr r0,[r4,#8]; ${addr('r2',noString)}; str r2,[r0]; ldr r0,[r4,#12]; ${addr('r2',noAscii)}; str r2,[r0]; ${i===0?`${Array.from({length:5},(_,k)=>`ldr r0,[r4,#${16+4*k}]; ${addr('r2',noLine)}; str r2,[r0]`).join(';')}; ldr r0,[r4,#36]; ${addr('r2',noIcon)}; str r2,[r0];${Array.from({length:slots-5},(_,k)=>` ldr r0,[r5,#${ADJ_FRAMES+4*(5+k)}]; ${addr('r2',noLine)}; str r2,[r0];`).join('')}`:''} ${Array.from({length:i?3:4},(_,k)=>{const n=i?4+k:20+k;return `ldr r0,[r4,#${n*4}]; ${addr('r2',hintVt)}; str r2,[r0]; ldr r0,[r0,#0xf0]; cmp r0,#0; ${addr('r2',noLine)}; strne r2,[r0]; ldr r0,[r4,#${n*4}]; ldr r0,[r0,#0xf4]; cmp r0,#0; ${addr('r2',hintKeyVt)}; strne r2,[r0]; ldr r0,[r4,#${n*4}]; ldr r0,[r0,#0x100]; cmp r0,#0; ${addr('r2',hintKeyVt)}; strne r2,[r0]`;}).join(';')}; pop {r4,r5,r6,pc}`));
 + const fnBind=emit('bind_fn_after_native',`push {r4,r5,r6,lr}; mov r4,r0; mov r5,r1; bl #${adrHex(0x53184428)}; push {r0,r1,r2,r3,ip,lr}; mov r0,r4; mov r1,r5; bl #${binds[1]}; pop {r0,r1,r2,r3,ip,lr}; pop {r4,r5,r6,pc}`);
 + hook(adr(0x531c31f8),fnBind,branchWord(adr(0x531c31f8),adr(0x53184428),14,true),'uiSkin exact Fn controller post-bind');
 + report.fallbacks.push('Each row keeps its original record, order, enabled state and callback. Text wider than the 300px wheel is clipped at the same actual hit rect; no text elision or item deletion. Native drag kinetic engine remains; private row geometry settles selection at center.');
@@ -17851,7 +18130,7 @@ diff --git a/tools/gr4v120/hdrgain/menu_check.py b/tools/gr4v120/hdrgain/menu_ch
 diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
 --- a/tools/gr4v120/adjslots/check.py
 +++ b/tools/gr4v120/adjslots/check.py
-@@ -57,6 +57,19 @@
+@@ -59,6 +59,19 @@
  TABLE = 0x53dc9dfc
  REC = 0x5c
  FUNCTIONS = 0x15
@@ -17871,7 +18150,18 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
  FIXED_FUNCTIONS = [0x0f, 0x01, 0x07, 0x12, 0x11]
  OFFICIAL_SIZE, NEW_SIZE = 0x294, 0x3a0
  FRAMES, ICONS, STATE = 0x294, 0x2b4, 0x2d8
-@@ -179,7 +192,7 @@
+@@ -81,8 +94,8 @@
+ 
+ 
+ def FIXED_X(n, k):
+-    """The five slots of the fixed layout (movies): on 1.11 at the N-slot places."""
+-    return frame_x(n, k)
++    """The five slots of the fixed layout (movies): where the camera has them."""
++    return 425 + 60 * k
+ 
+ 
+ def pitch(n):
+@@ -186,7 +199,7 @@
              uc.reg_write(UC_ARM_REG_R0, 0)
              uc.reg_write(UC_ARM_REG_PC, lr)
              return
@@ -17880,7 +18170,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              r0, r1, r2 = (uc.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2))
              ret = 0
              if addr == 0x535ad1b4:
-@@ -256,11 +269,11 @@
+@@ -268,11 +281,11 @@
                  f = FIXED_FUNCTIONS[k] if k < 5 else 0
              elif k < 5:
                  f = slots[k]
@@ -17894,7 +18184,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              self.fn.append(f)
  
      def disabled(self, f):
-@@ -318,8 +331,12 @@
+@@ -342,8 +355,12 @@
      this = cam.construct()
      check(not cam.e.calls, f'n{n}: constructor: {cam.e.calls[:3]}')
      count = 39 + 2 * (n - 5)
@@ -17909,7 +18199,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
          s = semantic(n, i)
          if s[0] == 'frame':
              check(e[:5] == (11, frame_x(n, s[1]), 5, 50, 50) and e[5] & 0xffff == 0, f'n{n}: frame {s[1]}: {e}')
-@@ -386,11 +403,12 @@
+@@ -410,11 +427,12 @@
      for _ in range(14):
          s = [rnd.choice([0, 0, 1, 2, 3, 6, 9, 10, 13, 16, 20, 21, 25]) for _ in range(5)]
          x = [rnd.choice([0, 0, 1, 4, 7, 14, 18, 20, 22]) for _ in range(3)]
@@ -17925,34 +18215,28 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
      return out
  
  
-@@ -411,6 +429,12 @@
+@@ -435,7 +453,7 @@
          # strip
          cam.run(0x531c0f74)
          r['strip'] = strip_of(cam)
-+        # where the strip's drawing leaves the frames and icons of slots 1..5 (test 097)
-+        places = {}
-+        for v in cam.log:
-+            if v[0] == 'x' and isinstance(v[1], tuple) and v[1][0] in ('frame', 'icon'):
-+                places[v[1]] = v[2]
-+        r['places'] = places
-         # can ADJ be used
-         fn = cam.img.u32(VTABLE_9)
-         r['open'] = cam.run(fn) & 0xff
-@@ -484,8 +508,11 @@
-             src = (k + 1) % n
-             want = src if m.disabled(m.fn[k]) else k   # (an empty slot's icon cannot be touched)
-             check(got == want, f'{what}: tap {k} (from {src}): {got} want {want}')
--        x0 = frame_x(n, 0)
--        check(all((x - x0) % pitch(n) == 0 and 0 <= (x - x0) // pitch(n) < n for x in r['x']), f'{what}: selection x {r["x"]}')
-+        # the fixed layout (movies): the five slots and the selection where the camera has them
-+        x0, step, slots_shown = (425, 60, 5) if fixed else (frame_x(n, 0), pitch(n), n)
-+        check(all((x - x0) % step == 0 and 0 <= (x - x0) // step < slots_shown for x in r['x']), f'{what}: selection x {r["x"]}')
-+        want = {(kind, k): x0 + step * k + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k in range(5)}
-+        check(r['places'] == want, f'{what}: places of slots 1..5 {r["places"]} want {want}')
+-        # where the strip's drawing leaves the frames and icons
++        # where the strip's drawing leaves the frames and icons (test 097; every slot in the free layout)
+         places = {}
+         for v in cam.log:
+             if v[0] == 'x' and isinstance(v[1], tuple) and v[1][0] in ('frame', 'icon'):
+@@ -526,9 +544,8 @@
+         # the places: closed up in the free layout, the camera's five in the fixed one; the selection on its slot
+         # (the taps of slots 6..N are called in the fixed layout too, where their icons cannot be touched: its row, continued)
+         at = m.places()
+-        if n > 5:
+-            want = {(kind, k): x + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k, x in enumerate(at)}
+-            check(r['places'] == want, f'{what}: places {r["places"]} want {want}')
++        want = {(kind, k): x + (5 if kind == 'icon' else 0) for kind in ('frame', 'icon') for k, x in enumerate(at)}
++        check(r['places'] == want, f'{what}: places {r["places"]} want {want}')
+         check(len(r['selected']) > 0 and all(x == (at[k] if k < len(at) else FIXED_X(n, k)) for x, k in r['selected']), f'{what}: selection (x, slot) {r["selected"]} places {at}')
  
  
- def compare_official(d):
-@@ -499,6 +526,11 @@
+@@ -543,6 +560,11 @@
          b, m = run_scenario(d / 'n5.rtos', 5, False, sc)
          for pos, (ra, rb) in enumerate(zip(a, b)):
              for key in ra:
@@ -17964,7 +18248,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
                  check(ra[key] == rb[key], f'n5 vs official, {sc[0]} fixed {sc[2]} pos {pos}: {key} {ra[key]} / {rb[key]}')
          check_model(5, sc, b, m)
          count += 1
-@@ -519,11 +551,11 @@
+@@ -563,11 +585,11 @@
  # Menu
  
  ADJ_MENU_ID = 0x020001c0
@@ -17978,7 +18262,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
  SUB_CTOR, SUB_SET_CURRENT, SUB_SHOW = 0x531e4414, 0x531e361c, 0x531e4168
  SUB_DOWN, SUB_UP, SUB_OK = 0x531e3a8c, 0x531e3a44, 0x531e3af4
  SUB_DRAW_CALL = 0x531e3f90   # blx r2: a line's value draw (skipped and recorded)
-@@ -673,10 +705,10 @@
+@@ -717,10 +739,10 @@
      check(rec[0] == off_adj[0] and rec[1] == off_adj[1], f'{name}: lines record head')
      # Lists: count / row draw are ADJ Mode Setting 1's; set and is current per value.
      seltab = new.movw_movt(0x531d825c, 0x531d826c)
@@ -17991,7 +18275,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
          check(v('<H', r, 4)[0] == T0 + 1 + j, f'{name}: list {j} title')
          check(v('<I', r, 0x0c)[0] == v('<I', o, 0x0c)[0] and v('<I', r, 0x14)[0] == v('<I', o, 0x14)[0], f'{name}: list {j} count / draw')
          setf, cur = v('<I', r, 0x24)[0], v('<I', r, 0x2c)[0]
-@@ -690,12 +722,12 @@
+@@ -734,12 +756,12 @@
                  e.mu.mem_write(EXT + j, bytes([raw]))
                  ic = e.call(cur, (this, i))
                  fval = raw & 0x1f
@@ -18006,7 +18290,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
                      check(after == (raw & 0xe0) | vec[i], f'{name}: list {j} byte {raw:#x} set {i}: {after:#x}')
                  else:
                      check(after == raw, f'{name}: list {j} byte {raw:#x} set {i} (none): {after:#x}')
-@@ -708,7 +740,7 @@
+@@ -752,7 +774,7 @@
              e.call(draw, (0x70000000, 0x70700000))
              icons = [c for c in e.calls if c[0] == 'sub-icon']
              fval = raw & 0x1f
@@ -18015,7 +18299,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              check(icons == [('sub-icon', 0x70700000, ICON_BASE + fval, icons[0][3] if icons else 0)], f'{name}: line {j} icon for {raw:#x}: {icons}')
  
      # SubMenuController itself, every widget function real: every other submenu as in the reference
-@@ -808,7 +840,7 @@
+@@ -852,7 +874,7 @@
                  want.append(0)
                  continue
              f = b[j] & 0x1f
@@ -18024,7 +18308,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
              v = (b[j] & 0xe0) | (f if ok else 0)
              if j == 0:
                  if (v >> 5) > n - 5:
-@@ -828,8 +860,16 @@
+@@ -872,8 +894,16 @@
  
  def check_calls(d, name):
      img = dm.Image(d / name)
@@ -18043,7 +18327,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
      # find the module in the image
      at = img.R.find(code)
      check(at > 0, f'{name}: module not found')
-@@ -856,7 +896,7 @@
+@@ -900,7 +930,7 @@
      # each is a function the firmware itself calls (a bl to it exists in the official image)
      off = dm.Image(d / 'official.rtos')
      called = set()
@@ -18052,7 +18336,7 @@ diff --git a/tools/gr4v120/adjslots/check.py b/tools/gr4v120/adjslots/check.py
          x = struct.unpack_from('<I', off.R, o)[0]
          if (x >> 24) in (0xeb, 0xea):
              called.add(0x53000000 + o + 8 + (((x & 0xffffff) ^ 0x800000) - 0x800000) * 4)
-@@ -879,6 +919,9 @@
+@@ -923,6 +953,9 @@
          images = (('n6.rtos', 6, False), ('n7.rtos', 7, False), ('n8.rtos', 8, False), ('n8sf.rtos', 8, True), ('n8all.rtos', 8, True))
      for name, n, sf in images:
          print(f'{name}:')

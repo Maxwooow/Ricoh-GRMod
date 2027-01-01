@@ -381,6 +381,8 @@
       "auxFirstY": 395,
       "auxSecondY": 379,
       "guideY": 369,
+      "guideAuxY": 329,
+      "guideStep": 50,
       "auxAnchorOffset": 20,
       "auxFirstOffset": 16,
       "auxSecondOffset": 20
@@ -391,7 +393,8 @@
       "centerY": 318,
       "maximumAngle": 15,
       "assetX": 280,
-      "assetY": 40
+      "assetY": 40,
+      "nativeGap": 10
     }
   },
   "direct": {

@@ -1114,5 +1114,9 @@
  "0x53188924": {
   "new": "0x53187e10",
   "reason": "the same SelectMenuController case, its constructor call (bl 0x531dcc88 -> 0x531dd290); checked side by side"
+ },
+ "0x5324216c": {
+  "new": "0x53242778",
+  "reason": "aligned in 1.21: the target of the second bl of StringView's camera-language getter in both releases (1.20 at 0x53596000, 1.21 at 0x53596928); its 24 words equal up to relocation, checked side by side"
  }
 }
