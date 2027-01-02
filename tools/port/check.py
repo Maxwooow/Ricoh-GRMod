@@ -4,7 +4,7 @@
     python3 tools/port/check.py                 # every port
     python3 tools/port/check.py gr4-121 gr3-p3  # only these
 
-A port (fw/gr4v120, fw/gr4v121, fw/gr3x170, fw/gr3x171 and their tools) is a generated copy: the
+A port (fw/gr4v120, fw/gr4v121, fw/gr3x170, fw/gr3x171, fw/gr3x172 and their tools) is a generated copy: the
 program it was made from, with the addresses moved through the map and the hand edits of the
 `.patch` applied. A fix made in the original has to be generated into the copies, and an edit made
 in a copy has to be recorded in its patch (`generate.py X.json --save-patch`). When either is
@@ -22,7 +22,7 @@ import generate as gen
 
 REPO = gen.REPO
 # In the order they are made: a port can be the source of the next one.
-PORTS = ['gr3-p2', 'gr3-p3', 'gr4-120', 'gr4-121']
+PORTS = ['gr3-p2', 'gr3-p3', 'gr3-p4', 'gr4-120', 'gr4-121']
 
 
 def check(name):

@@ -17,6 +17,8 @@
  *                GR Mod's RAM words (the start-up fill ends 0x740 lower), the RES layout (24 A: files).
  *   1.71 / 2.21  Reset Settings by item: one more submenu record and six more controller ids, seven more
  *                texts, the text readers' bound as a compare.
+ *   1.72 / 2.22  1.71 / 2.21 without one function's body: the variant of the 30th-anniversary power-off picture is no
+ *                longer set at every start (11 words less; everything else only moved, by 44, 40 or 64 bytes).
  */
 export interface Gr3Profile {
   readonly id: string; readonly model: 'GR3X_HDF' | 'GR3_HDF'; readonly camera: string; readonly tag: string;
@@ -112,5 +114,31 @@ export const GR3_221 = {
   sha256: '7522c36b74294fa854391217f151ef731a4ebbd6ef4449dcf05684828aea4bd9',
   decodedSha256: 'aed094bf84870155bbc25e3151e042f50f37e6c1deec26532c98f39570c2ee5f',
   rtosSha256: '9117ae44764d6c542c2b8d1b138a6132261125873c7d77f571277767279463b7',
+  project: 588, product: 78350, fullFeatures: true,
+} as const satisfies Gr3Profile;
+
+export const GR3X_172 = {
+  id: 'gr3x-hdf-1.72', model: 'GR3X_HDF', standardModel: 'GR3X', camera: 'GR IIIx', tag: 'GR3X-HDF-172',
+  version: '1.72', internalVersion: '1.72.20.20', versionWord: 0x01481414,
+  filename: 'fwdc243b.bin', size: 30476992, decodedSize: 59836356,
+  sha256: 'de49792cadb04b6dbe814b57dcfbbb17ce63e42b2eb642bbc911f3fba67367ad',
+  decodedSha256: '2e126d5860984e96eba1f6cbd6b270ab1097349eeabd69176d7cb239c9b54845',
+  rtosSha256: '68b5160c283eac92430976dfd4dd28795bb529f8af79a61ed146eeeb4c21ea41',
+  project: 609, product: 78490, rtosOffset: 0x10870, rtosLength: 17557760, rtosBase: 0x53000000,
+  ramSource: 0x54084600, ramBase: 0x55000000, ramLength: 0x3a300,
+  factoryRatios: ['3:2', '1:1'],
+  buildEnabled: true, buildRecipe: 'fixed-adj9-T4', fullFeatures: true,
+} as const satisfies Gr3Profile;
+
+/** GR III 2.22 (fwdc239b.bin). Layout fields must equal GR3X_172's: openGr3xOfficial and the tests assert it,
+ * and every address of the program relies on it. */
+export const GR3_222 = {
+  ...GR3X_172,
+  id: 'gr3-hdf-2.22', model: 'GR3_HDF', standardModel: 'GR3', camera: 'GR III', tag: 'GR3-HDF-222',
+  version: '2.22', internalVersion: '2.22.20.30', versionWord: 0x0216141e,
+  filename: 'fwdc239b.bin', size: 30476988,
+  sha256: '90480f66fa1bf6f4b41ef08c2a2a9f54ddc3368d107433c5ab9cd717c6b56d9a',
+  decodedSha256: 'aad8d89c6efaf62bbd00a113bb08dd6249c3db965c07dfc66f8b693904dbb027',
+  rtosSha256: '074289a9b1efeb8f570a9c9e76588faa644299a9963ac7ba555dfe6ea81961cc',
   project: 588, product: 78350, fullFeatures: true,
 } as const satisfies Gr3Profile;

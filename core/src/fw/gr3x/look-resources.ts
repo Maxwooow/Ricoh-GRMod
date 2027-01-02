@@ -17,7 +17,7 @@ export type Gr3xTextLang = typeof GR3X_TEXT_ROWS[number];
  * (a proxy for the camera font of that language having the glyph, as on GR IV). */
 export function gr3xAllowedChars(decoded: Uint8Array, lang: Gr3xTextLang): string {
   const view = new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength);
-  const RTOS = 0x10870, BASE = adr(0x53000000), RAM = adr(0x55000000), RAM_IMAGE = adr(0x5407b540), RAM_LEN = byRelease({ '1.60': 0x3a080, '1.70': 0x3a0c0, '1.71': 0x3a300 }), LEN = byRelease({ '1.60': 17520064, '1.70': 17520384, '1.71': 17557824 });
+  const RTOS = 0x10870, BASE = adr(0x53000000), RAM = adr(0x55000000), RAM_IMAGE = adr(0x5407b540), RAM_LEN = byRelease({ '1.60': 0x3a080, '1.70': 0x3a0c0, '1.71': 0x3a300, '1.72': 0x3a300 }), LEN = byRelease({ '1.60': 17520064, '1.70': 17520384, '1.71': 17557824, '1.72': 17557760 });
   const off = (va: number) => {
     if (va >= RAM && va < RAM + RAM_LEN) va = RAM_IMAGE + va - RAM;
     if (va < BASE || va >= BASE + LEN) throw new FirmwareError('bad-address', 'IIIx text outside RTOS');
@@ -27,7 +27,7 @@ export function gr3xAllowedChars(decoded: Uint8Array, lang: Gr3xTextLang): strin
   const set = new Set<number>();
   for (let c = 0x20; c <= 0x7e; c++) set.add(c);
   const row = u32(adr(0x55002bac) + GR3X_TEXT_ROWS.indexOf(lang) * 4);
-  for (let i = 0; i < byRelease({ '1.60': 786, '1.70': 786, '1.71': 793 }); i++) {
+  for (let i = 0; i < byRelease({ '1.60': 786, '1.70': 786, '1.71': 793, '1.72': 793 }); i++) {
     let desc: number, n: number, p: number;
     try { desc = u32(row + i * 4); n = decoded[off(desc)]; p = u32(desc + 4); off(p + 2 * Math.max(0, n - 1)); } catch { continue; } // empty entries
     for (let k = 0; k + 1 < n; k++) { const u = view.getUint16(off(p) + 2 * k, true); if (u >= 0x20 && !(u >= 0x7f && u <= 0x9f) && !(u >= 0xd800 && u <= 0xdfff)) set.add(u); }

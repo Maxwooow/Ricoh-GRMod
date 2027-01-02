@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /**
- * Dim-light AF (GR IIIx 1.60 / 1.70 / 1.71, GR III 2.10 / 2.20 / 2.21): the contrast AF's peak detector and its frame rate set as tested on
+ * Dim-light AF (GR IIIx 1.60 / 1.70 / 1.71 / 1.72, GR III 2.10 / 2.20 / 2.21 / 2.22): the contrast AF's peak detector and its frame rate set as tested on
  * the camera ("X875+FALLS2+OPT+NO29" in the study behind it, github.com/nils-fl/RicohGR,
  * docs/af-debug-log.html "Parameter search with Optuna" and "The setting flashed into the firmware").
  *
@@ -35,7 +35,7 @@
  * gr3-p3-overrides.json). Two stock words differ there, both overwritten: the movw of the 0.25 floor's address (the
  * data moved) and the bl to sqrt (the library moved). The words written are the same in every release.
  *
- * GR III (2.10 / 2.20 / 2.21): its RTOS is GR IIIx's (1.60 / 1.70 / 1.71) but for 18 or 19 identity words (camera name,
+ * GR III (2.10 / 2.20 / 2.21 / 2.22): its RTOS is GR IIIx's (1.60 / 1.70 / 1.71 / 1.72) but for 18 or 19 identity words (camera name,
  * version, build), none in the contrast-AF code or data, so the same nineteen words change the same code. The tuning was
  * found on the GR IIIx's 40 mm lens; on the GR III's 28 mm it has not been tried on a camera.
  */
@@ -45,8 +45,8 @@ import { adr, byRelease } from './target';
 type Site = readonly [address: number, stock: number, patched: number, reason: string];
 
 /** The two stock words that name a moved address (the 0.25 floor's movw, the bl to sqrt); both are overwritten. */
-const FLOOR_MOVW = byRelease({ '1.60': 0xe3063bd4, '1.70': 0xe3063514, '1.71': 0xe30e3a2c });
-const SQRT_BL = byRelease({ '1.60': 0xebf51d64, '1.70': 0xebf51d58, '1.71': 0xebf516e4 });
+const FLOOR_MOVW = byRelease({ '1.60': 0xe3063bd4, '1.70': 0xe3063514, '1.71': 0xe30e3a2c, '1.72': 0xe30e3a04 });
+const SQRT_BL = byRelease({ '1.60': 0xebf51d64, '1.70': 0xebf51d58, '1.71': 0xebf516e4, '1.72': 0xebf516e4 });
 
 const X875 = 'dim-light AF: margin scale x^0.875 (X875)';
 const KB = 'dim-light AF: margin base x 0.32';

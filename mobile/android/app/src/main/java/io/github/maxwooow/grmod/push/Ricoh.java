@@ -96,6 +96,8 @@ public final class Ricoh {
                 "bde05b3bf56a29c272284556d6795cb772eaccbbd0091d433fd52368d4d8af12", "/english/support/digital/gr-4-mono_s.html"));
         SUPPORTED.put("MONO", mono);
         List<Release> gr3 = new ArrayList<>();
+        gr3.add(pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.22", "2027/01/01", "gr3_v222.zip", 28608928L,
+                "ff8f8c30619e770d24c326d9d8a07f712c961a9c6633c01f56cc9b30d2147075", "/english/support/digital/gr3_s.html"));
         gr3.add(pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.21", "2026/11/10", "gr3_v221.zip", 28611788L,
                 "39fff62978cbd2e98d93b9adf1c9e44c98cf9501dc977819ca05d6e78dda3ca4", "/english/support/digital/gr3_s.html"));
         gr3.add(pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.20", "", "gr3_v220.zip", 28599247L,
@@ -105,6 +107,8 @@ public final class Ricoh {
         SUPPORTED.put("GR3", gr3);
         SUPPORTED.put("GR3_HDF", gr3);
         List<Release> gr3x = new ArrayList<>();
+        gr3x.add(pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.72", "2027/01/01", "gr3x_v172.zip", 28608883L,
+                "08fc4590522ac8d188c56558e160a9a15a854a7654a13b6ec1b191ee8da3cade", "/english/support/digital/gr3x_s.html"));
         gr3x.add(pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.71", "2026/11/10", "gr3x_v171.zip", 28611733L,
                 "f379a37e19cc2bf5c390c857564a80bf80773c71b6da0c77de0a2d8b1f350011", "/english/support/digital/gr3x_s.html"));
         gr3x.add(pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.70", "", "gr3x_v170.zip", 28599250L,

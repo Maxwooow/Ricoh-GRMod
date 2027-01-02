@@ -3,16 +3,16 @@
  * (hashes, sizes, layout) is in ../gr3-profiles.ts; GR3X_PROFILE and GR3_PROFILE are the two of the
  * release being built. No GR IV patch address is used here. */
 import { Firmware, FirmwareError, sectionsOf, sha256Hex } from '../container';
-import { GR3X_160, GR3X_170, GR3X_171, GR3_210, GR3_220, GR3_221 } from '../gr3-profiles';
+import { GR3X_160, GR3X_170, GR3X_171, GR3X_172, GR3_210, GR3_220, GR3_221, GR3_222 } from '../gr3-profiles';
 import type { Gr3Profile } from '../gr3-profiles';
 import { adr, byRelease } from './target';
 
-export { GR3X_160, GR3X_170, GR3X_171, GR3_210, GR3_220, GR3_221 };
+export { GR3X_160, GR3X_170, GR3X_171, GR3X_172, GR3_210, GR3_220, GR3_221, GR3_222 };
 export type { Gr3Profile };
 
 /** GR IIIx's and GR III's file of the release being built. */
-export const GR3X_PROFILE: Gr3Profile = byRelease({ '1.60': GR3X_160, '1.70': GR3X_170, '1.71': GR3X_171 });
-export const GR3_PROFILE: Gr3Profile = byRelease({ '1.60': GR3_210, '1.70': GR3_220, '1.71': GR3_221 });
+export const GR3X_PROFILE: Gr3Profile = byRelease({ '1.60': GR3X_160, '1.70': GR3X_170, '1.71': GR3X_171, '1.72': GR3X_172 });
+export const GR3_PROFILE: Gr3Profile = byRelease({ '1.60': GR3_210, '1.70': GR3_220, '1.71': GR3_221, '1.72': GR3_222 });
 
 export const GR3_PROFILES: readonly Gr3Profile[] = [GR3X_PROFILE, GR3_PROFILE];
 

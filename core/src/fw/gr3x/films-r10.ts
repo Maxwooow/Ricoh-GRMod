@@ -339,7 +339,7 @@ export function installGr3xR10Raw(p: Gr3xR10Program, o: Gr3xR10RawOptions) {
   if (looks.some(v => v === undefined) || new Set(looks).size !== looks.length) fail('RAW development list');
   const L = looks.length;
   const guards: readonly (readonly [number, number])[] = [[RAW_COUNT, 0xe5d03005], [RAW_COUNT + 8, 0x13a0000f], [RAW_COUNT + 12, 0x03a0000e],
-    [RAW_BASE, 0xe5d03005], [RAW_LOOK, 0xe1a0c00d], [RAW_LOOK + 4, movWord(3, byRelease({ '1.60': 0xacb4, '1.70': 0xa5dc, '1.71': 0xf80c }))], [RAW_CAPACITY, 0xe3a0000f], [RAW_CAPACITY + 4, 0xe12fff1e]];
+    [RAW_BASE, 0xe5d03005], [RAW_LOOK, 0xe1a0c00d], [RAW_LOOK + 4, movWord(3, byRelease({ '1.60': 0xacb4, '1.70': 0xa5dc, '1.71': 0xf80c, '1.72': 0xf7e4 }))], [RAW_CAPACITY, 0xe3a0000f], [RAW_CAPACITY + 4, 0xe12fff1e]];
   for (const [at, w] of guards) if (p.u32(at) !== w >>> 0) fail(`RAW development list at ${at.toString(16)}`);
   const table = p.append(Uint8Array.from(looks));
   // Live: the list's length and its looks (styles, numbered here) from the module (list 3), the table when it has none.
@@ -393,9 +393,9 @@ const TONING_WRITER = adr(0x535c5e34), TONING_READER = adr(0x535c0d04);
 
 // The immediates of the official `movw r3,#...` at the maker note's writers and reader (a data address's low half:
 // it moved in 1.71 / 2.21).
-const TONE_MOVW = byRelease({ '1.60': 0xad6c, '1.70': 0xad6c, '1.71': 0xb03c });
-const TONING_WRITER_MOVW = byRelease({ '1.60': 0x7ad8, '1.70': 0x7ad8, '1.71': 0x7da8 });
-const TONING_READER_MOVW = byRelease({ '1.60': 0xad90, '1.70': 0xad90, '1.71': 0xb060 });
+const TONE_MOVW = byRelease({ '1.60': 0xad6c, '1.70': 0xad6c, '1.71': 0xb03c, '1.72': 0xb03c });
+const TONING_WRITER_MOVW = byRelease({ '1.60': 0x7ad8, '1.70': 0x7ad8, '1.71': 0x7da8, '1.72': 0x7da8 });
+const TONING_READER_MOVW = byRelease({ '1.60': 0xad90, '1.70': 0xad90, '1.71': 0xb060, '1.72': 0xb060 });
 
 export function installGr3xR10PictureInfo(p: Gr3xR10Program, films: number, firstIcon: number) {
   const n = films;

@@ -1,0 +1,94 @@
+{
+  "about": "GR III 2.22 / GR IIIx 1.72: the development tools, generated from 2.21 / 1.71's. The program itself is fw/gr3x with fw/gr3x172's target (core/src/fw/release.ts)",
+  "map": "tools/port/gr3-p4-map.json",
+  "patch": "tools/port/gr3-p4.patch",
+  "copies": [
+    [
+      "tools/gr3x171",
+      "tools/gr3x172"
+    ]
+  ],
+  "exclude": [
+    "__pycache__",
+    "fixtures"
+  ],
+  "rename": [
+    [
+      "fw/gr3x171/",
+      "fw/gr3x172/"
+    ],
+    [
+      "tools/gr3x171/",
+      "tools/gr3x172/"
+    ],
+    [
+      "GR3X_171",
+      "GR3X_172"
+    ],
+    [
+      "GR3_221",
+      "GR3_222"
+    ],
+    [
+      "/fw/gr3x171/",
+      "/fw/gr3x172/"
+    ]
+  ],
+  "generated": [
+    "-native\\.ts$"
+  ],
+  "post": [
+    [
+      "python3",
+      "tools/gr3x172/compile_slots.py",
+      "slots"
+    ],
+    [
+      "python3",
+      "tools/gr3x172/compile_slots.py",
+      "slots2"
+    ],
+    [
+      "python3",
+      "tools/gr3x172/compile_slots.py",
+      "slots3"
+    ],
+    [
+      "python3",
+      "tools/gr3x172/compile_slots.py",
+      "slots4"
+    ],
+    [
+      "python3",
+      "tools/gr3x172/compile_slots.py",
+      "endscreen"
+    ],
+    [
+      "python3",
+      "tools/gr3x172/compile_slots.py",
+      "endscreen2"
+    ],
+    [
+      "python3",
+      "tools/gr3x172/gen_films.py"
+    ],
+    [
+      "python3",
+      "tools/port/native_scan.py",
+      "tools/port/gr3-p4-map.json",
+      "core/src/fw/gr3x172/endscreen-native.ts",
+      "core/src/fw/gr3x172/endscreen2-native.ts",
+      "core/src/fw/gr3x172/films-native.ts",
+      "core/src/fw/gr3x172/map-native.ts",
+      "core/src/fw/gr3x172/slots-native.ts",
+      "core/src/fw/gr3x172/slots2-native.ts",
+      "core/src/fw/gr3x172/slots3-native.ts",
+      "core/src/fw/gr3x172/slots4-native.ts"
+    ]
+  ],
+  "lenient": true,
+  "old_marker": "2.21",
+  "preserve": [
+    "tools/gr3x172/fixtures"
+  ]
+}

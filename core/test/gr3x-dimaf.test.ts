@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /**
- * Dim-light AF (`gr3x/dimaf.ts`, GR IIIx 1.60 / 1.70 / 1.71 and GR III 2.10 / 2.20 / 2.21, whose RTOS is GR IIIx's but
- * for identity words). Needs GRMOD_GR3X_FIRMWARE (1.60), GRMOD_GR3X_170_FIRMWARE, GRMOD_GR3X_171_FIRMWARE,
- * GRMOD_GR3_FIRMWARE, GRMOD_GR3_220_FIRMWARE, GRMOD_GR3_221_FIRMWARE; the "not offered" case GR IV (GRMOD_GR4_121_FIRMWARE).
+ * Dim-light AF (`gr3x/dimaf.ts`, GR IIIx 1.60 / 1.70 / 1.71 / 1.72 and GR III 2.10 / 2.20 / 2.21 / 2.22, whose RTOS is GR IIIx's but
+ * for identity words). Needs GRMOD_GR3X_FIRMWARE (1.60), GRMOD_GR3X_170_FIRMWARE, GRMOD_GR3X_171_FIRMWARE, GRMOD_GR3X_172_FIRMWARE,
+ * GRMOD_GR3_FIRMWARE, GRMOD_GR3_220_FIRMWARE, GRMOD_GR3_221_FIRMWARE, GRMOD_GR3_222_FIRMWARE; the "not offered" case GR IV (GRMOD_GR4_121_FIRMWARE).
  *
- * Where each site is in 1.70 / 1.71 is written here on its own (not taken from the program's address tables), as found
+ * Where each site is in 1.70 / 1.71 / 1.72 is written here on its own (not taken from the program's address tables), as found
  * in the official images: the margin-scale code moved by +0xf0 / +0x2a40, the drive-level choice by +0xf0 / +0x2a38, the
- * contrast-AF data by -0x6c0 / +0x7e58. Two stock words name a moved address (the floor's movw, the bl to sqrt).
+ * contrast-AF data by -0x6c0 / +0x7e58; 1.72: the code as in 1.71, the data by +0x7e30. Two stock words name a moved address (the floor's movw, the bl to sqrt).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { Engine } from '../src/app/engine';
 import { Firmware, sectionsOf } from '../src/fw/container';
 import { GR3X_DIM_LIGHT_AF_SITES, installGr3xDimLightAf } from '../src/fw/gr3x/dimaf';
-import { GR3X_160, GR3X_170, GR3X_171, GR3_210, GR3_220, GR3_221 } from '../src/fw/gr3-profiles';
+import { GR3X_160, GR3X_170, GR3X_171, GR3X_172, GR3_210, GR3_220, GR3_221, GR3_222 } from '../src/fw/gr3-profiles';
 
 // GR III / IIIx builds take 1 to 7 added ratios.
 const RATIOS = [{ ratio: '16:9', name: '16:9' }];
@@ -45,10 +45,12 @@ const RELEASES = [
   { release: '1.60', input: process.env.GRMOD_GR3X_FIRMWARE, profile: GR3X_160, code: 0, drive: 0, data: 0, words: {} as Record<number, number> },
   { release: '1.70', input: process.env.GRMOD_GR3X_170_FIRMWARE, profile: GR3X_170, code: 0xf0, drive: 0xf0, data: -0x6c0, words: { 0x5340c5f4: 0xe3063514, 0x5340c610: 0xebf51d58 } },
   { release: '1.71', input: process.env.GRMOD_GR3X_171_FIRMWARE, profile: GR3X_171, code: 0x2a40, drive: 0x2a38, data: 0x7e58, words: { 0x5340c5f4: 0xe30e3a2c, 0x5340c610: 0xebf516e4 } },
+  { release: '1.72', input: process.env.GRMOD_GR3X_172_FIRMWARE, profile: GR3X_172, code: 0x2a40, drive: 0x2a38, data: 0x7e30, words: { 0x5340c5f4: 0xe30e3a04, 0x5340c610: 0xebf516e4 } },
   // GR III: the same addresses and words as the GR IIIx release of the same program.
   { release: '2.10', input: process.env.GRMOD_GR3_FIRMWARE, profile: GR3_210, code: 0, drive: 0, data: 0, words: {} as Record<number, number> },
   { release: '2.20', input: process.env.GRMOD_GR3_220_FIRMWARE, profile: GR3_220, code: 0xf0, drive: 0xf0, data: -0x6c0, words: { 0x5340c5f4: 0xe3063514, 0x5340c610: 0xebf51d58 } },
   { release: '2.21', input: process.env.GRMOD_GR3_221_FIRMWARE, profile: GR3_221, code: 0x2a40, drive: 0x2a38, data: 0x7e58, words: { 0x5340c5f4: 0xe30e3a2c, 0x5340c610: 0xebf516e4 } },
+  { release: '2.22', input: process.env.GRMOD_GR3_222_FIRMWARE, profile: GR3_222, code: 0x2a40, drive: 0x2a38, data: 0x7e30, words: { 0x5340c5f4: 0xe30e3a04, 0x5340c610: 0xebf516e4 } },
 ] as const;
 // The 1.60 sites (this module's own target is 1.60's).
 const SITES160 = GR3X_DIM_LIGHT_AF_SITES.map(([a, stock, patched]) => ({ a, stock, patched }));

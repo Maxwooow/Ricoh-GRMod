@@ -424,7 +424,7 @@ func TestOthers(t *testing.T) {
 			pins[m] = append(pins[m], a.Version)
 		}
 	}
-	for m, v := range map[string]string{"STANDARD": "1.20", "HDF": "1.20", "MONO": "1.11,1.10", "GR3": "2.21,2.20", "GR3_HDF": "2.21,2.20", "GR3X": "1.71,1.70", "GR3X_HDF": "1.71,1.70"} {
+	for m, v := range map[string]string{"STANDARD": "1.20", "HDF": "1.20", "MONO": "1.11,1.10", "GR3": "2.22,2.21,2.20", "GR3_HDF": "2.22,2.21,2.20", "GR3X": "1.72,1.71,1.70", "GR3X_HDF": "1.72,1.71,1.70"} {
 		if got := strings.Join(pins[m], ","); got != v {
 			t.Errorf("%s: pinned %q, want %s", m, got, v)
 		}

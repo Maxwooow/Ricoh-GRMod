@@ -27,11 +27,11 @@ public class RicohTest {
         assertEquals("a & b", Ricoh.unescape("a &amp; b"));
     }
 
-    /** Against the live site, when it can be reached (Nov 2026: GR IV 1.21, Monochrome 1.11, GR III 2.21, GR IIIx 1.71). */
+    /** Against the live site, when it can be reached (Jan 2027: GR IV 1.21, Monochrome 1.11, GR III 2.22, GR IIIx 1.72). */
     @Test public void liveReleases() throws Exception {
         Ricoh r = new Ricoh(null);
         // every release GR Mod builds on is offered, beside what the site lists now
-        String[][] cases = {{"HDF", "1.21", "1.20", "1.11"}, {"STANDARD", "1.21", "1.20", "1.11"}, {"MONO", "1.11", "1.10"}, {"GR3", "2.21", "2.20", "2.10"}, {"GR3X_HDF", "1.71", "1.70", "1.60"}};
+        String[][] cases = {{"HDF", "1.21", "1.20", "1.11"}, {"STANDARD", "1.21", "1.20", "1.11"}, {"MONO", "1.11", "1.10"}, {"GR3", "2.22", "2.21", "2.20", "2.10"}, {"GR3X_HDF", "1.72", "1.71", "1.70", "1.60"}};
         for (String[] c : cases) {
             JSONObject o;
             try { o = r.latestJson(c[0]); }

@@ -80,12 +80,12 @@ export function installGr3xHalationRows(p: Gr3xHalationRowsProgram, o: Gr3xHalat
     [SCALE10, 0xe3a030d3], [POSITIONS10, 0xe3a02002], [POSITIONS10 + 4, 0xe3a030b4], [POSITIONS10 + 8, 0xe24b0054],
     [START10, bl(START10, STORED_GETTER10)], [START10 + 4, bl(START10 + 4, adr(0x531ac6f0))], [POSITION10, bl(POSITION10, LIVE_GETTER10)],
     [LIST_TEXT10, bl(LIST_TEXT10, TEXT10)], [LIST_ICON10, movWord(1, TONING_ICON)], [SETTER10, bl(SETTER10, HDR_SETTER)],
-    [SETTER10 - 0xc, byRelease({ '1.60': 0xe30e3bc4, '1.70': 0xe30e34ec, '1.71': 0xe303371c })], [SETTER10 - 8, byRelease({ '1.60': 0xe34533b4, '1.70': 0xe34533b4, '1.71': 0xe34533b5 })], [SETTER10 - 4, 0xe7d31006],
+    [SETTER10 - 0xc, byRelease({ '1.60': 0xe30e3bc4, '1.70': 0xe30e34ec, '1.71': 0xe303371c, '1.72': 0xe30336f4 })], [SETTER10 - 8, byRelease({ '1.60': 0xe34533b4, '1.70': 0xe34533b4, '1.71': 0xe34533b5, '1.72': 0xe34533b5 })], [SETTER10 - 4, 0xe7d31006],
     // Kind 15.
     [START15, bl(START15, STORED_GETTER15)], [START15 + 4, bl(START15 + 4, adr(0x531ac868))], [START15 + 0x1c, 0xe3a03039],
     [POSITION15, bl(POSITION15, LIVE_GETTER15)], [POSITION15 + 4, bl(POSITION15 + 4, adr(0x531ac868))],
     [LIST_TEXT15, bl(LIST_TEXT15, TEXT15)], [LIST_ICON15, movWord(1, GRAIN_ICON)], [SETTER15, bl(SETTER15, PARTICLE_SETTER)],
-    [SETTER15 - 0xc, byRelease({ '1.60': 0xe30930d8, '1.70': 0xe3083a00, '1.71': 0xe30d3c30 })], [SETTER15 - 8, 0xe34533b5], [SETTER15 - 4, 0xe7d31006],
+    [SETTER15 - 0xc, byRelease({ '1.60': 0xe30930d8, '1.70': 0xe3083a00, '1.71': 0xe30d3c30, '1.72': 0xe30d3c08 })], [SETTER15 - 8, 0xe34533b5], [SETTER15 - 4, 0xe7d31006],
     // The registers the hooks read: the controller in r6 (builders, list lines), r5 (positions),
     // r4 (subtitle, setter), the slider position in r6 (setter), as the surrounding official code has it.
     [START10 - 0x18, 0xe1a06000], [START15 - 0x18, 0xe1a06000], [POSITION10 - 0x138, 0xe1a05000],

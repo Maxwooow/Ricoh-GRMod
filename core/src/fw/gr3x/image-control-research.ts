@@ -254,7 +254,7 @@ export async function buildGr3xLookMenuResearch(raw: Uint8Array, looks: readonly
     patch(cfg.index, 0xe1a0c00d, branchWord(cfg.index, index), 'research: extra still-photo look reverse lookup');
   }
   const maximum = code(`mov r0,#${12 + slots.length};bx lr;`);
-  patch(cfg.maximumCount, movWord(3, byRelease({ '1.60': 0xd368, '1.70': 0xcc98, '1.71': 0x1ec8 })), branchWord(cfg.maximumCount, maximum), 'research: maximum look menu allocation count');
+  patch(cfg.maximumCount, movWord(3, byRelease({ '1.60': 0xd368, '1.70': 0xcc98, '1.71': 0x1ec8, '1.72': 0x1ea0 })), branchWord(cfg.maximumCount, maximum), 'research: maximum look menu allocation count');
 
   const payload = new Uint8Array((length + 3) & ~3);
   let cursor = 0; for (const part of parts) { payload.set(part, cursor); cursor += part.length; }

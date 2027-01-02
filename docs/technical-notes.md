@@ -6,7 +6,7 @@
 
 A small tool (Windows, macOS, Android, iPhone and iPad) for the Ricoh GR IV / GR IV HDF (firmware 1.21, 1.20 or 1.11),
 the GR IV Monochrome (firmware 1.11 or 1.10, the same files as GR IV 1.21 and 1.20), the GR III / GR III HDF
-(firmware 2.21, 2.20 or 2.10) and the GR IIIx / GR IIIx HDF (firmware 1.71, 1.70 or 1.60). Not a Ricoh product.
+(firmware 2.22, 2.21, 2.20 or 2.10) and the GR IIIx / GR IIIx HDF (firmware 1.72, 1.71, 1.70 or 1.60). Not a Ricoh product.
 
 Downloads: the desktop app (Windows, macOS) and the Android app (APK) are on the
 [releases page](https://github.com/Maxwooow/Ricoh-GRMod/releases); the iPhone and iPad app is on the
@@ -18,6 +18,16 @@ saves the firmware to the device, or sends it to a GR IV over Bluetooth and Wi-F
   <img src="docs/images/mobile-overview-zh.jpg" width="48%" alt="GR Mod on iPhone, iPad and Android">
   <img src="docs/images/download-guide-zh.jpg" width="48%" alt="Download GR Mod for desktop and Android from GitHub, or for iPhone and iPad from the App Store">
 </p>
+
+0.9.12: Ricoh's GR III 2.22 and GR IIIx 1.72 (2027/01/01), with what 2.21 / 1.71 has, beside the earlier releases. They are
+2.21 / 1.71 without one function's body: 0x53825e04 set the camera's variant to 6 (the 30th-anniversary power-off picture) at
+every start and now only returns 0. The RTOS is 64 bytes shorter: code after it moves by 44 bytes, data by 40, the initialised
+data's image by 64; RAM and every other section (but for version bytes in SRIC and CPU) are the same. `core/src/fw/gr3x172` is
+the program's target with its table (three maps in order, `tools/port/gr3-p4*`). The one difference in what GR Mod builds is the
+End Screen list's "Original": the camera shows the picture of its own variant again (0..4; 6 on a camera that had 2.20 / 2.21),
+so it has six thumbnails as 2.10 has five, not one (`GR3X_FACTORY_VARIANTS`; variant 5, GB_20th, shares GB_30th's for want of
+room in ICONBIN). Checked by explaining every word of the two official images and of the same recipes' builds
+(`compare_builds.mts`), and by the emulator checks on both releases with the same results. Not yet on a camera.
 
 0.8.15: Ricoh's November firmware (2026/11/10): GR IV 1.21 (GR IV Monochrome 1.11 is the same file),
 GR III 2.21 and GR IIIx 1.71, with every feature, beside the earlier releases. Both are generated ports
@@ -182,7 +192,7 @@ What this work found about the firmware's organisation (looks, settings records,
 store) is gathered in [gr3-internals.md](gr3-internals.md).
 
 All three are offered on the 2.10 / 1.60 program only (`gr3xWbPerLookOffered`) and tested on a GR III 2.10; the
-addresses are not mapped for 2.20 / 2.21 (1.70 / 1.71).
+addresses are not mapped for 2.20 / 2.21 / 2.22 (1.70 / 1.71 / 1.72).
 
 One program for both families: GR IV files are built exactly as by GR Mod 0.8.4 (GR IV's code is
 shared and unchanged; `core/test/gr4-unchanged.test.ts` pins its outputs), and the GR III / IIIx code
@@ -200,7 +210,7 @@ every address is shared and the images differ only in identity bytes (name, proj
 version, build time, RTC epoch year). The IIIx port is therefore applied unchanged to GR III;
 `core/test/gr3-equivalence.test.ts` checks that every GR III build is the IIIx build of the same
 recipe with only the identity bytes swapped, and the native probes in `tools/gr3x` run on either
-RTOS. Newer releases (GR III 2.20 / 2.21, GR IIIx 1.70 / 1.71) are a different program: when this was
+RTOS. Newer releases (GR III 2.20 / 2.21 / 2.22, GR IIIx 1.70 / 1.71 / 1.72) are a different program: when this was
 written they were not supported; since 0.8.7 they are, through generated ports (`tools/port/README.md`).
 
 On a GR III (rounds 1..6, by the owner): custom ratio lists with full-frame RAW, up to 20 films
@@ -352,7 +362,7 @@ GR IV 1.20 / 1.21 (`core/src/fw/gr4v120/aspect/meterview.ts`, `metermenu.ts`; `B
 
 `core/src/fw/gr4v120/aspect/units.ts` (GR IV 1.20 / 1.21, `BuildOptions.distanceFeet`, the Distance Unit choice on the app's Additions page; metres unless asked for) shows the camera's distances in feet. Snap Focus Distance is texts 66..73 (0.3m, 0.4m, 1m, 1.5m, 2m, 2.5m, 3.5m, 5m; the same in every language), which the menu, its list, the shooting screen (0x533B5C00 turns the distance in cm into the text; -1 is ∞, text 13) and the ADJ lever all show: they become 1ft, 1.3ft, 3.3ft, 4.9ft, 6.6ft, 8.2ft, 11ft and 16ft in every language (two figures). The manual focus scale's labels are icons set by 0x53592728 (1.21: 0x53593050, the same code): the unit and up to five figures at fixed places, chosen by the scale (byte + 0x124 of its view: m or cm) and the nearest focus distance (0x533B1198: 60 or 120): m, ∞, 5, 3, 1, 0.3; cm, 30, (none), 15, 10, 6; cm, 30, (none), 24, 20, 12. Each `mov r1, #icon` gets an icon of its own (1130..1142, 30x20): the same distance in feet or inches at the same place (ft, ∞, 16, 9.8, 3.3, 1; in, 12, 5.9, 3.9, 2.4; in, 12, 9.4, 7.9, 4.7); ∞ stays the camera's. The icons are drawn in the style of the camera's own labels (white figures with a black outline, smoothed towards it) by `tools/units/labels.py` from Barlow Semi Condensed and committed as `units-icons.ts`. `tools/units/check.py RELEASE OFFICIAL.rtos BUILT.rtos` runs the label function of both files in an emulator for both scales and both nearest distances: the same views and places, the camera's labels and the feet / inch labels. Not changed: the altitude of a picture's position in playback ("%dm") and the Direct Flash menu's guide numbers (metres, as guide numbers are given).
 
-## Dim-light AF (GR IIIx 1.60, 1.70, 1.71; GR III 2.10, 2.20, 2.21)
+## Dim-light AF (GR IIIx 1.60, 1.70, 1.71, 1.72; GR III 2.10, 2.20, 2.21, 2.22)
 
 `core/src/fw/gr3x/dimaf.ts` (`BuildOptions.dimLightAf`, `features.dimLightAf`, a switch on the app's Additions page; off unless asked for) changes nineteen words of the contrast AF in place: no hook, nothing appended. It is the setting "X875+FALLS2+OPT+NO29" of a study of the GR IIIx 1.60 contrast AF ([nils-fl/RicohGR](https://github.com/nils-fl/RicohGR): `docs/af-subsystem.html`, `docs/af-debug-log.html`), found with the camera's own AF debug log and a Wi-Fi bench that patched the RAM between presses, then searched with Optuna. The peak detector of CafDetection: 0x5340c590 scales the margin a sample must rise by from a per-mode base (six floats at 0x53c16bb0); its ten instructions at 0x5340c5f0..0x5340c614 become x^0.875 (x / x^0.125, three vsqrt and a vdiv; the same bright-light branch to 0x5340c618 and the 0.25 floor), and the six bases are x 0.32. Mode 0's absolute floor of the detector threshold (0x53c16d14, read only by 0x5340c3c4) goes from 0.02 to 0.014; the rising run that arms the detector's return value ([0x53c16cc0], read only at 0x5340dcc0) from 3 to 2 samples. The frame rate: 0x533f4a70 picks the AF drive level from three values at [CAF + 0xfcc]; its level-3 store (0x533f4b10, `movhi r3, #3`) becomes `#2`, so light that gives 29 fps gives 49 fps, and levels 0..2 (200, 100, 49 fps) are unchanged.
 
@@ -363,9 +373,10 @@ movw / movt pairs, branch offsets and pointers, only a block of linker veneers m
 the code around it (the margin scale at +0xf0 / +0x2a40, the drive-level choice at +0xf0 / +0x2a38) and each data word
 through the same movw / movt of the same code (-0x6c0 / +0x7e58), every value equal; the addresses are in
 `tools/port/gr3-p2-overrides.json` and `gr3-p3-overrides.json`. Two stock words differ, both overwritten: the movw of the
-0.25 floor's address and the bl to sqrt. The words written are the same.
+0.25 floor's address and the bl to sqrt. The words written are the same. 1.72: the code where 1.71 has it, the data 0x28
+lower (+0x7e30).
 
-GR III 2.10 / 2.20 / 2.21: each RTOS is the GR IIIx one of the same program (1.60 / 1.70 / 1.71) but for 18 or 19
+GR III 2.10 / 2.20 / 2.21 / 2.22: each RTOS is the GR IIIx one of the same program (1.60 / 1.70 / 1.71 / 1.72) but for 18 or 19
 identity words (camera name, version, build), none in the contrast-AF code or data, so the same nineteen words change
 the same code (the lens is handled at run time elsewhere). The tuning was found with the GR IIIx's 40 mm lens; on the
 GR III's 28 mm it has not been tried on a camera.

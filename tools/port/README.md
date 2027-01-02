@@ -4,12 +4,13 @@ GR Mod's patches name firmware addresses. When Ricoh ships a new release, every 
 moves, and some code changes. There are two ways a program is made to build a new release; the
 engine picks the program by the SHA-256 of the file it opens and never mixes two.
 
-**The same program with another address table** (GR IV 1.21; GR III 2.20 / 2.21 and GR IIIx 1.70 / 1.71).
+**The same program with another address table** (GR IV 1.21; GR III 2.20 / 2.21 / 2.22 and
+GR IIIx 1.70 / 1.71 / 1.72).
 `core/src/fw/gr4v120` is written for 1.20 and builds 1.21 as well; `core/src/fw/gr3x` is written for
-GR IIIx 1.60 / GR III 2.10 and builds the two later releases as well. Every address goes through
+GR IIIx 1.60 / GR III 2.10 and builds the three later releases as well. Every address goes through
 `adr(...)`, every other value that differs is `byRelease({ '1.20': a, '1.21': b })`, code Ricoh
 changed is a branch on `release`, and the later release's directory (`fw/gr4v121`, `fw/gr3x170`,
-`fw/gr3x171`) holds only its own files: its `target.ts`, the address table `addresses.ts` written
+`fw/gr3x171`, `fw/gr3x172`) holds only its own files: its `target.ts`, the address table `addresses.ts` written
 by `addresses.py` from the address maps, the compiled native modules. See `core/src/fw/release.ts`.
 This is how a new release is added from now on.
 
@@ -21,6 +22,7 @@ map, and the hand edits of a `.patch`.
 |---|---|---|---|
 | GR III 2.20 / GR IIIx 1.70 | `fw/gr3x` with `fw/gr3x170`'s target | `gr3-p2.json` | `tools/gr3x170` (from `tools/gr3x`) and, through its post steps, the native modules in `fw/gr3x170` |
 | GR III 2.21 / GR IIIx 1.71 | `fw/gr3x` with `fw/gr3x171`'s target (its table follows both maps) | `gr3-p3.json` | `tools/gr3x171` (from `tools/gr3x170`), the native modules in `fw/gr3x171` |
+| GR III 2.22 / GR IIIx 1.72 | `fw/gr3x` with `fw/gr3x172`'s target (its table follows the three maps) | `gr3-p4.json` | `tools/gr3x172` (from `tools/gr3x171`), the native modules in `fw/gr3x172` |
 | GR IV 1.20 (= GR IV Monochrome 1.10) | `fw/gr4v120`, a generated copy of the 1.11 program (`fw/*.ts`, `fw/aspect`) | `gr4-120.json` | `fw/gr4v120`, `tools/gr4v120` |
 | GR IV 1.21 (= GR IV Monochrome 1.11) | `fw/gr4v120` with `fw/gr4v121`'s target | `gr4-121.json` | `tools/gr4v121` (from `tools/gr4v120`), the native modules in `fw/gr4v121/aspect` |
 

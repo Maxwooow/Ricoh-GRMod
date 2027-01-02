@@ -239,11 +239,11 @@ export function ask(title: string, lines: string[], ok: string, warn?: string, r
 }
 /**
  * The warning for a firmware made from (or being) one of the cameras' newer releases (GR IV 1.20 / 1.21,
- * GR III 2.20 / 2.21, GR IIIx 1.70 / 1.71): a camera that installs it cannot go back to an earlier release.
+ * GR III 2.20 / 2.21 / 2.22, GR IIIx 1.70 / 1.71 / 1.72): a camera that installs it cannot go back to an earlier release.
  */
 export function newFirmwareWarning(info: FirmwareInfo | undefined): string | null {
   if (!info) return null;
-  const newer = info.family === 'gr4' ? ['1.20', '1.21'] : ['2.20', '1.70', '2.21', '1.71'];
+  const newer = info.family === 'gr4' ? ['1.20', '1.21'] : ['2.20', '1.70', '2.21', '1.71', '2.22', '1.72'];
   return newer.includes(info.version) ? t('newFwWriteLine') : null;
 }
 /**

@@ -80,7 +80,7 @@ export function installGr3xHalationScreen(p: Gr3xHalationScreenProgram, o: Gr3xH
     [SUBTITLE, 0xe1d310b2], [SUBTITLE - 0x14, 0xe3520001],
     [SCALE, 0xe3a030d3], [START, bl(START, STORED_GETTER)], [POSITION, bl(POSITION, LIVE_GETTER)],
     [LIST_TEXT, bl(LIST_TEXT, TEXT_OF_VALUE)], [LIST_ICON, 0xe30011e9], [SETTER, bl(SETTER, HDR_SETTER)],
-    [SETTER - 0xc, byRelease({ '1.60': 0xe30e3bc4, '1.70': 0xe30e34ec, '1.71': 0xe303371c })], [SETTER - 8, byRelease({ '1.60': 0xe34533b4, '1.70': 0xe34533b4, '1.71': 0xe34533b5 })], [SETTER - 4, 0xe7d31006],
+    [SETTER - 0xc, byRelease({ '1.60': 0xe30e3bc4, '1.70': 0xe30e34ec, '1.71': 0xe303371c, '1.72': 0xe30336f4 })], [SETTER - 8, byRelease({ '1.60': 0xe34533b4, '1.70': 0xe34533b4, '1.71': 0xe34533b5, '1.72': 0xe34533b5 })], [SETTER - 4, 0xe7d31006],
     // The registers the hooks read: the controller in r6 (start, scale, list), r5 (position),
     // r4 (subtitle, setter), as the surrounding official code has it.
     [START - 0x18, 0xe1a06000], [POSITION - 0x138, 0xe1a05000], [LIST_TEXT - 0x18, 0xe1a06000], [SUBTITLE - 0x38, 0xe1a04000],

@@ -23,16 +23,16 @@ the rest; `npm run check` (and the Tests workflow) fails when they are out of st
 | --- | --- | --- | --- |
 | The official firmware releases GR Mod builds on | `releases.json` | `node tools/releases/generate.mjs` | `shell/internal/ricoh/releases_gen.go`, `Ricoh.java`, `Ricoh.swift`, `ui/src/releases.gen.ts`, the README's table |
 | The version numbers | `package.json` (desktop), `mobile/package.json` (phone) | `node tools/version.mjs desktop X.Y.Z` / `mobile X.Y.Z` | the lock files, `build.gradle` (`versionName`, `versionCode`), the Xcode project |
-| The generated copies (GR IV 1.20's program, every later release's development tools) | what they were ported from, the address map and the `.patch` in `tools/port` | `python3 tools/port/generate.py tools/port/NAME.json` | `core/src/fw/gr4v120`, `tools/gr4v120`, `tools/gr4v121`, `tools/gr3x170`, `tools/gr3x171` |
-| The address table of a release that shares its program | the address maps in `tools/port` | `python3 tools/port/addresses.py` | `core/src/fw/gr4v121/addresses.ts`, `gr3x170/addresses.ts`, `gr3x171/addresses.ts` |
+| The generated copies (GR IV 1.20's program, every later release's development tools) | what they were ported from, the address map and the `.patch` in `tools/port` | `python3 tools/port/generate.py tools/port/NAME.json` | `core/src/fw/gr4v120`, `tools/gr4v120`, `tools/gr4v121`, `tools/gr3x170`, `tools/gr3x171`, `tools/gr3x172` |
+| The address table of a release that shares its program | the address maps in `tools/port` | `python3 tools/port/addresses.py` | `core/src/fw/gr4v121/addresses.ts`, `gr3x170/addresses.ts`, `gr3x171/addresses.ts`, `gr3x172/addresses.ts` |
 
 ### One program, several releases
 
-GR IV 1.20 and 1.21 are one program, `core/src/fw/gr4v120`; GR III / IIIx 2.10 / 1.60, 2.20 / 1.70 and
-2.21 / 1.71 are one program, `core/src/fw/gr3x`. A program's addresses are those of the release it is
+GR IV 1.20 and 1.21 are one program, `core/src/fw/gr4v120`; GR III / IIIx 2.10 / 1.60, 2.20 / 1.70,
+2.21 / 1.71 and 2.22 / 1.72 are one program, `core/src/fw/gr3x`. A program's addresses are those of the release it is
 written for and go through `adr(...)`, which for a later release looks them up in that release's
 table; the few other values that differ are `byRelease({...})`, and code Ricoh changed is a branch on
-`release` (`core/src/fw/release.ts`). The later releases' directories (`gr4v121`, `gr3x170`, `gr3x171`)
+`release` (`core/src/fw/release.ts`). The later releases' directories (`gr4v121`, `gr3x170`, `gr3x171`, `gr3x172`)
 hold only their own files. `core/overlays.mjs`, a small Vite plugin, loads the program's modules again
 under such a directory's paths so that they take its target. It is in every pipeline that loads the
 engine (core's and ui's Vitest, ui's build and its worker, the root `vite.config.mjs` for vite-node);
@@ -66,13 +66,13 @@ cd mobile/android && ./gradlew testDebugUnitTest lintDebug     # needs `npm run 
   | GR IV 1.11 `fwdc248b.bin` | `core/testdata/private/official.bin` |
   | GR IV 1.20 | `core/testdata/private/official120.bin` and `GRMOD_GR4_120_FIRMWARE` |
   | GR IV 1.21 | `GRMOD_GR4_121_FIRMWARE` |
-  | GR III 2.10 / 2.20 / 2.21 `fwdc239b.bin` | `GRMOD_GR3_FIRMWARE`, `GRMOD_GR3_220_FIRMWARE`, `GRMOD_GR3_221_FIRMWARE` |
-  | GR IIIx 1.60 / 1.70 / 1.71 `fwdc243b.bin` | `GRMOD_GR3X_FIRMWARE`, `GRMOD_GR3X_170_FIRMWARE`, `GRMOD_GR3X_171_FIRMWARE` |
+  | GR III 2.10 / 2.20 / 2.21 / 2.22 `fwdc239b.bin` | `GRMOD_GR3_FIRMWARE`, `GRMOD_GR3_220_FIRMWARE`, `GRMOD_GR3_221_FIRMWARE`, `GRMOD_GR3_222_FIRMWARE` |
+  | GR IIIx 1.60 / 1.70 / 1.71 / 1.72 `fwdc243b.bin` | `GRMOD_GR3X_FIRMWARE`, `GRMOD_GR3X_170_FIRMWARE`, `GRMOD_GR3X_171_FIRMWARE`, `GRMOD_GR3X_172_FIRMWARE` |
 
   Run them before any release that touches `core/`: they compare builds byte for byte with recorded ones.
-  `golden-builds.test.ts` is the widest of them: for each of the nine official files, some twenty recipes that
+  `golden-builds.test.ts` is the widest of them: for each of the eleven official files, some twenty recipes that
   between them use every feature, with the SHA-256 of every file built (`golden-builds.json`). It takes about
-  fifteen minutes with all nine files.
+  fifteen minutes with all eleven files.
 - `ui/test`: the store with the platform mocked (`store-gr3.test.mjs`), the Android updater, the texts (both
   languages have the same entries and variables), the release list against the engine, and that every part of
   the store and every page loads.

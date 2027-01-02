@@ -29,7 +29,7 @@
  *    0x55002b78, addressed only from 0x5322e4b4/0x5322e4bc) is copied with n more entries
  *    {720, 480, "A:\Resource\Jpeg\GRMODk.jpg"}.
  *    From 1.70 / 2.20 (the 30th-anniversary release) the table has 15 pointers (13 GB_20th, 14 GB_30th: the
- *    camera sets its variant to 6, the 30th anniversary, at every start), the stub replaces r7 by 15 + k - 1,
+ *    camera sets its variant to 6, the 30th anniversary, at every start; no longer in 1.72 / 2.22), the stub replaces r7 by 15 + k - 1,
  *    and it sits 0x10 after the cases' join, where the request object is already in r8.
  *  - The files: RES records of exactly two container frames each (as on GR IV), 720 x 480 baseline
  *    JPEG 4:2:0 like the factory pictures, added to the RES section after its A: files (before the
@@ -58,7 +58,7 @@ export const GR3X_RES_BEFORE = 'B:\\Resource\\Jpeg\\AlpKey.jpg';
  * BYTES and reads a section header there (inside the first file, DF_EX.bin); counts up to 68 land
  * on harmless bytes of the official file (simulated on 1.60; DF_EX.bin and its place are the same in the later
  * releases, SHA-256 equal): the official files (35; 37 from 1.70 / 2.20) and 8 pictures. */
-export const GR3X_RES_MAX_FILES = byRelease({ '1.60': 43, '1.70': 45, '1.71': 45 });
+export const GR3X_RES_MAX_FILES = byRelease({ '1.60': 43, '1.70': 45, '1.71': 45, '1.72': 45 });
 
 const SETTINGS_POINTER = adr(0x55063f34);
 const SETUP_MENU = adr(0x53b36a54), SETUP_ENTRY_IMAGE = adr(0x5407d408), SETUP_ENTRY_RAM = adr(0x55001ec8);
@@ -71,8 +71,8 @@ const NO_ITEM = 0x10000000;
 const SETUP_FIRSTS_NEW = [0, 7, 12, 14, 16, 18, 21, 24, 26, 28, 30];
 const LINE_VALUE_TEXT = adr(0x5339de6c), TOP_SET_TITLE = adr(0x5339dc70), LIST_SET_ITEM = adr(0x5339e8b0);
 const ICON_OFF = 344;
-const REQUEST = adr(0x5319f180), JOIN = byRelease({ '1.60': 0x5319f208, '1.70': 0x5319f2d0, '1.71': 0x531a0230 }), JOIN_WORD = 0xe8950003;
-const JPEG_TABLE = adr(0x55002b78), JPEG_TABLE_IMAGE = adr(0x5407e0b8), JPEG_TABLE_COUNT = byRelease({ '1.60': 13, '1.70': 15, '1.71': 15 });
+const REQUEST = adr(0x5319f180), JOIN = byRelease({ '1.60': 0x5319f208, '1.70': 0x5319f2d0, '1.71': 0x531a0230, '1.72': 0x531a0230 }), JOIN_WORD = 0xe8950003;
+const JPEG_TABLE = adr(0x55002b78), JPEG_TABLE_IMAGE = adr(0x5407e0b8), JPEG_TABLE_COUNT = byRelease({ '1.60': 13, '1.70': 15, '1.71': 15, '1.72': 15 });
 const JPEG_TABLE_SITE: readonly [number, number, number] = [adr(0x5322e4b4), adr(0x5322e4bc), 12];
 const PLAYBACK_JPEG = adr(0x5322e4a8);
 
@@ -86,7 +86,7 @@ export const GR3X_PICTURE_LINE_NAMES: readonly string[] = [
 export const GR3X_PICTURE_ORIGINAL: readonly string[] = GR3X_PICTURE_LINE_NAMES.map((_, row) =>
   row === 0 ? 'オリジナル' : row === 18 || row === 19 ? '原始' : 'Original');
 
-export const GR3X_JPEG_TABLE_COUNT = byRelease({ '1.60': 13, '1.70': 15, '1.71': 15 });
+export const GR3X_JPEG_TABLE_COUNT = byRelease({ '1.60': 13, '1.70': 15, '1.71': 15, '1.72': 15 });
 export interface Gr3xPictureSpec {
   /** Round 6 (End Screen submenu): stable identity 1..0xffffffff, what the camera remembers. */
   id?: number;

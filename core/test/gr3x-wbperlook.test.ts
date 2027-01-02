@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /**
  * White balance per look on GR III 2.10 (`gr3x/wbperlook.ts`, films.c with -DWB_PER_LOOK, hooks in
- * films-r10.ts). Needs GRMOD_GR3_FIRMWARE (2.10); GRMOD_GR3_220_FIRMWARE / GRMOD_GR3_221_FIRMWARE for
+ * films-r10.ts). Needs GRMOD_GR3_FIRMWARE (2.10); GRMOD_GR3_220_FIRMWARE / GRMOD_GR3_221_FIRMWARE / GRMOD_GR3_222_FIRMWARE for
  * "not offered". GRMOD_WB_OUT, when set, gets the built file (for tools/gr3x/wbperlook_probe.py).
  */
 import { describe, expect, it } from 'vitest';
@@ -105,7 +105,7 @@ describe.skipIf(!have(F210))('white balance per look, GR III 2.10', () => {
   }, 600_000);
 });
 
-for (const [name, path] of [['2.20', process.env.GRMOD_GR3_220_FIRMWARE], ['2.21', process.env.GRMOD_GR3_221_FIRMWARE]] as const) {
+for (const [name, path] of [['2.20', process.env.GRMOD_GR3_220_FIRMWARE], ['2.21', process.env.GRMOD_GR3_221_FIRMWARE], ['2.22', process.env.GRMOD_GR3_222_FIRMWARE]] as const) {
   describe.skipIf(!have(path))(`white balance per look, GR III ${name}`, () => {
     it('is not offered', async () => {
       const engine = await Engine.open(new Uint8Array(readFileSync(path!)));

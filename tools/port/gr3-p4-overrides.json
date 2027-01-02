@@ -1,0 +1,194 @@
+{
+ "0x53000000": {
+  "new": "0x53000000",
+  "reason": "RTOS load address"
+ },
+ "0x53002030": {
+  "new": "0x53002030",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation except at [2]"
+ },
+ "0x53002034": {
+  "new": "0x53002034",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation except at [1]"
+ },
+ "0x531b1544": {
+  "new": "0x531b1544",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x53506204": {
+  "new": "0x53506204",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x53824264": {
+  "new": "0x53824264",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation except at [-8, -2]"
+ },
+ "0x53b3e330": {
+  "new": "0x53b3e308",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x53b60b80": {
+  "new": "0x53b60b58",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x53c121d0": {
+  "new": "0x53c121a8",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x53c12c00": {
+  "new": "0x53c12bd8",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x54084640": {
+  "new": "0x54084600",
+  "reason": "source of the initialised RAM (start-up table 0x53000450: 0x54084600 in 2.22)"
+ },
+ "0x54086508": {
+  "new": "0x540864c8",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x540871b8": {
+  "new": "0x54087178",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x5409bb3c": {
+  "new": "0x5409bafc",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x5409c384": {
+  "new": "0x5409c344",
+  "reason": "same place as the code and data around it; +-8 words equal up to relocation"
+ },
+ "0x54100000": {
+  "new": "0x54100000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x543f0000": {
+  "new": "0x543f0000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x543fc1d0": {
+  "new": "0x543fc1d0",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x54400000": {
+  "new": "0x54400000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55000000": {
+  "new": "0x55000000",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55001ec8": {
+  "new": "0x55001ec8",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55002b78": {
+  "new": "0x55002b78",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55018f48": {
+  "new": "0x55018f48",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55018fec": {
+  "new": "0x55018fec",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x550190a4": {
+  "new": "0x550190a4",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x5503b000": {
+  "new": "0x5503b000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55060000": {
+  "new": "0x55060000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55064204": {
+  "new": "0x55064204",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55357000": {
+  "new": "0x55357000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x5536d000": {
+  "new": "0x5536d000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x5536d484": {
+  "new": "0x5536d484",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x5536d78c": {
+  "new": "0x5536d78c",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55550000": {
+  "new": "0x55550000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55800000": {
+  "new": "0x55800000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55803ef4": {
+  "new": "0x55803ef4",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55803ef8": {
+  "new": "0x55803ef8",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55803efc": {
+  "new": "0x55803efc",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55803efd": {
+  "new": "0x55803efd",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55803efe": {
+  "new": "0x55803efe",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55803f04": {
+  "new": "0x55803f04",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55803f08": {
+  "new": "0x55803f08",
+  "reason": "RAM is laid out as in 2.21: the same start-up table (initialised RAM 0x55000000 + 0x3a300, zero fill to 0x55803ef4), and no reference to RAM (2605 addresses with two or more) moved"
+ },
+ "0x55880000": {
+  "new": "0x55880000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55890000": {
+  "new": "0x55890000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x558c0000": {
+  "new": "0x558c0000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x558c0100": {
+  "new": "0x558c0100",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x558c0200": {
+  "new": "0x558c0200",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x558c0f00": {
+  "new": "0x558c0f00",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ },
+ "0x55900000": {
+  "new": "0x55900000",
+  "reason": "a research tool's own scratch or link address (emulator memory, compile origin), not a firmware address"
+ }
+}

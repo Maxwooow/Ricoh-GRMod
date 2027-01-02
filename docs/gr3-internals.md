@@ -5,7 +5,7 @@ GR III 2.10 firmware, gathered in one place for whoever builds on it. The implem
 [technical-notes.md](technical-notes.md) (GR III and GR IIIx).
 
 Addresses are those of the GR III 2.10 / GR IIIx 1.60 program (RTOS base 0x53000000, RAM 0x55000000); the code
-reaches them through `adr()`, and `tools/port` maps them for 2.20 / 2.21 (1.70 / 1.71). Everything here was seen running in
+reaches them through `adr()`, and `tools/port` maps them for 2.20 / 2.21 / 2.22 (1.70 / 1.71 / 1.72). Everything here was seen running in
 the emulator probes of `tools/gr3x` (the camera's code executed in the built image), and the features built on it
 were checked on a GR III 2.10.
 
@@ -154,7 +154,7 @@ and 50, left is 11. DISP's number is not known yet.
 
 - **Table.** The table at 0x55002bac has one row per camera language, in the order of `GR3X_TEXT_ROWS`: ja, en, fr,
   de, es, pt, it, nl, da, sv, fi, pl, cs, hu, tr, el, ru, ko, zh-TW, zh-CN, th. **Row 0 is Japanese.**
-- **Rows and descriptors.** A row has 786 text descriptors (793 on 2.21). A descriptor is a byte n (the length + 1),
+- **Rows and descriptors.** A row has 786 text descriptors (793 on 2.21 and 2.22). A descriptor is a byte n (the length + 1),
   then at +4 a pointer to the UTF-16 text.
 - **Useful ids:** 1 On, 2 Off, 214 Bracketing Order, 266 Image Control, 408 Playback Order Options.
 - **Fonts.** A language's font has the characters its own texts use, and not necessarily any others

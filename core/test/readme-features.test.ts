@@ -6,7 +6,7 @@
  * `<!-- BEGIN features -->` and `<!-- END features -->` lines of README.md; this test fails when it is not
  * what the engine gives.
  *
- * Needs the nine official files (as golden-builds.test.ts); skipped when one is missing.
+ * Needs the eleven official files (as golden-builds.test.ts); skipped when one is missing.
  * GRMOD_README=write writes the table into README.md instead of comparing.
  */
 import { describe, expect, it } from 'vitest';
@@ -21,8 +21,8 @@ const write = process.env.GRMOD_README === 'write';
 const FILES: (string | undefined)[] = [
   fileURLToPath(new URL('../testdata/private/official.bin', import.meta.url)),
   process.env.GRMOD_GR4_120_FIRMWARE, process.env.GRMOD_GR4_121_FIRMWARE,
-  process.env.GRMOD_GR3_FIRMWARE, process.env.GRMOD_GR3_220_FIRMWARE, process.env.GRMOD_GR3_221_FIRMWARE,
-  process.env.GRMOD_GR3X_FIRMWARE, process.env.GRMOD_GR3X_170_FIRMWARE, process.env.GRMOD_GR3X_171_FIRMWARE,
+  process.env.GRMOD_GR3_FIRMWARE, process.env.GRMOD_GR3_220_FIRMWARE, process.env.GRMOD_GR3_221_FIRMWARE, process.env.GRMOD_GR3_222_FIRMWARE,
+  process.env.GRMOD_GR3X_FIRMWARE, process.env.GRMOD_GR3X_170_FIRMWARE, process.env.GRMOD_GR3X_171_FIRMWARE, process.env.GRMOD_GR3X_172_FIRMWARE,
 ];
 const have = FILES.every((f) => !!f && existsSync(f));
 

@@ -11,7 +11,7 @@ import { DATESTAMP_LONG_TEXT, DATESTAMP_NAMES, DATESTAMP_ON_OFF_NAMES, DATESTAMP
 import type { Gr3xDateForm } from './datestamp';
 import { GR3X_FACTORY_LOOK_NAMES, GR3X_FACTORY_LOOK_TEXTS, gr3xRawDevelopmentWords, installGr3xDateImprintStage, installGr3xMenuAdditions } from './datestamp';
 import { GR3X_MAX_PICTURES, checkGr3xPictures, gr3xPictureIcon, GR3X_PICTURE_LINE_NAMES, GR3X_PICTURE_ORIGINAL, installGr3xPictureStage, GR3X_JPEG_TABLE_COUNT } from './shutdown';
-import { GR3X_FACTORY_PICTURES, GR3X_PICTURE_NAMES, GR3X_PREVIEW_H, GR3X_PREVIEW_W, GR3X_TYPE_NAMES, gr3xPreview, installGr3xEndScreen } from './endscreen';
+import { GR3X_FACTORY_PICTURES, GR3X_FACTORY_VARIANTS, GR3X_PICTURE_NAMES, GR3X_PREVIEW_H, GR3X_PREVIEW_W, GR3X_TYPE_NAMES, gr3xPreview, installGr3xEndScreen } from './endscreen';
 import { readRes, resFile } from '../aspect/res';
 import type { Gr3xPictureSpec } from './shutdown';
 import { sectionsOf, sha256Hex } from '../container';
@@ -47,7 +47,7 @@ export const GR3X_ADJ = {
   select: adr(0x531a0dd8), selected: adr(0x531a1218), renderIcon: adr(0x531a3408),
   menuSelect: adr(0x531b6bb8), menuSelected: adr(0x531b82f0), renderText: adr(0x531b4dec),
   ratioText: adr(0x53292544), ratioIcon: adr(0x53293800),
-  textRoots: adr(0x55002bac), textCount: byRelease({ '1.60': 786, '1.70': 786, '1.71': 793 }), languages: 21,
+  textRoots: adr(0x55002bac), textCount: byRelease({ '1.60': 786, '1.70': 786, '1.71': 793, '1.72': 793 }), languages: 21,
   /** 1.71 / 2.21: the two text readers compare the number with an immediate, `cmpls r7,#0x318` and
    * `cmp r7,#0x318` (before: `movw r3,#0x311`); see GR3X_TEXT_BOUND_IS_COMPARE. */
   textBounds: [adr(0x533966d4), adr(0x533970ec)],
@@ -65,7 +65,7 @@ export const GR3X_ADJ = {
  * large as its last text, the places after the last text holding null records, which both readers
  * skip (`cmp r7,#0; beq`).
  */
-export const GR3X_TEXT_BOUND_IS_COMPARE = byRelease({ '1.60': false, '1.70': false, '1.71': true });
+export const GR3X_TEXT_BOUND_IS_COMPARE = byRelease({ '1.60': false, '1.70': false, '1.71': true, '1.72': true });
 /** The last text number the readers accept for a catalog whose last text is `lastText`. */
 export function gr3xTextBound(lastText: number): number {
   if (!GR3X_TEXT_BOUND_IS_COMPARE) return lastText;
@@ -260,9 +260,9 @@ export async function buildGr3xAdjResearch(raw: Uint8Array, ratioMenu: readonly 
   // Power-off pictures: the line name, the original's name, the pictures' names; a thumbnail each.
   const pictureText = dateText + dateTexts, pictureIcon = dateIcon + dateIconCount;
   const pictureIds = { title: pictureText, original: pictureText + 1, names: pictures.map((_, k) => pictureText + 2 + k), icons: pictures.map((_, k) => pictureIcon + k) };
-  // Round 6: thumbnails 520 x 200, the five factory pictures (by camera variant) first.
+  // Round 6: thumbnails 520 x 200, the camera's own pictures first.
   const endIds = { typeText: pictureText, pictureText: pictureText + 1, factoryText: pictureText + 2,
-    factoryIcons: GR3X_FACTORY_PICTURES.map((_, k) => pictureIcon + k), icons: pictures.map((_, k) => pictureIcon + GR3X_FACTORY_PICTURES.length + k) };
+    factoryIcons: GR3X_FACTORY_VARIANTS.map(k => pictureIcon + k), icons: pictures.map((_, k) => pictureIcon + GR3X_FACTORY_PICTURES.length + k) };
   const bound = gr3xTextBound(columns - 1);
   const rows = Array.from({ length: m.languages }, (_, l) => {
     const row = new Uint8Array((bound + 1) * 4);

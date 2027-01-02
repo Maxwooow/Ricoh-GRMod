@@ -163,7 +163,10 @@ def map_one(addr):
 
 found = collections.defaultdict(set)
 for f in a.files:
-    for x in re.findall(r'\b0x5[345][0-9a-fA-F]{6}(?![0-9a-fA-F])', open(f, encoding='utf-8', errors='replace').read()):
+    text = open(f, encoding='utf-8', errors='replace').read()
+    # A release's address table (fw/<release>/addresses.ts): only the addresses of that release, its right column.
+    if f.endswith('/addresses.ts'): text = '\n'.join(re.findall(r'\[0x[0-9a-f]{8}, (0x[0-9a-f]{8})\]', text))
+    for x in re.findall(r'\b0x5[345][0-9a-fA-F]{6}(?![0-9a-fA-F])', text):
         found[int(x, 16)].add(f)
 result = {}
 for addr in sorted(found):

@@ -4,7 +4,8 @@
  * the file's SHA-256): the version it reports is the file's, and the file inspects as official.
  *
  * Needs GRMOD_GR4_120_FIRMWARE (fwdc248b.bin 1.20), GRMOD_GR3_220_FIRMWARE, GRMOD_GR3X_170_FIRMWARE, their
- * 1.21 / 2.21 / 1.71 counterparts (GRMOD_GR4_121_FIRMWARE, GRMOD_GR3_221_FIRMWARE, GRMOD_GR3X_171_FIRMWARE) and the
+ * 1.21 / 2.21 / 1.71 counterparts (GRMOD_GR4_121_FIRMWARE, GRMOD_GR3_221_FIRMWARE, GRMOD_GR3X_171_FIRMWARE), 2.22 / 1.72
+ * (GRMOD_GR3_222_FIRMWARE, GRMOD_GR3X_172_FIRMWARE) and the
  * official 1.11 file at testdata/private/official.bin; each case is skipped when its file is missing.
  */
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import { Engine } from '../src/app/engine';
 const files: Record<string, string | undefined> = {
   '1.20': process.env.GRMOD_GR4_120_FIRMWARE, '2.20': process.env.GRMOD_GR3_220_FIRMWARE, '1.70': process.env.GRMOD_GR3X_170_FIRMWARE,
   '1.21': process.env.GRMOD_GR4_121_FIRMWARE, '2.21': process.env.GRMOD_GR3_221_FIRMWARE, '1.71': process.env.GRMOD_GR3X_171_FIRMWARE,
+  '2.22': process.env.GRMOD_GR3_222_FIRMWARE, '1.72': process.env.GRMOD_GR3X_172_FIRMWARE,
   '1.11': fileURLToPath(new URL('../testdata/private/official.bin', import.meta.url)),
 };
 

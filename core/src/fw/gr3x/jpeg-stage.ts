@@ -58,7 +58,7 @@ const PLATFORM = adr(0x536bd838);
 const GET_TIME = adr(0x536b6510);
 const GUARDS: readonly (readonly [number, number])[] = [
   [GR3X_JPEG_EXECUTE, 0xe1a0c00d], [GR3X_JPEG_EXECUTE + 4, 0xe92ddff0], [GR3X_JPEG_EXECUTE + 0x18, 0xe5914008],
-  [CACHE, byRelease({ '1.60': 0xe30d01b4, '1.70': 0xe30d01b4, '1.71': 0xe30d0484 })], [CACHE_FLUSH_FOR_READ, 0xe1a0c00d], [CACHE_CLEAN, 0xe1a00001],
+  [CACHE, byRelease({ '1.60': 0xe30d01b4, '1.70': 0xe30d01b4, '1.71': 0xe30d0484, '1.72': 0xe30d0484 })], [CACHE_FLUSH_FOR_READ, 0xe1a0c00d], [CACHE_CLEAN, 0xe1a00001],
   [HEAP_ALLOC, 0xe1a0c00d], [HEAP_FREE, 0xe1a0c00d], [PLATFORM, 0xe1a0c00d], [GET_TIME, 0xe5d0300c],
   [GR3X_MATRIX_CALL, 0xebfffeb7],
 ];

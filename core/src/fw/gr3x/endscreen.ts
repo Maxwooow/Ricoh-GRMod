@@ -48,13 +48,20 @@ export const GR3X_END_SCREEN_ID = 0x020000ad;
 export const GR3X_PREVIEW_W = 520, GR3X_PREVIEW_H = 200;
 /** The camera's own power-off pictures. 1.60 / 2.10: by variant (0x5319f180: 0 GoodBye, 1 Collabo, 2..4). From 1.70 / 2.20
  * (the 30th-anniversary release) the camera sets its variant to 6 at every start (0x53821a14 in 1.70, from the start-up
- * 0x53820480), so its own picture is always GB_30th (A:, JPEG table index 14): "Original" has that one thumbnail. */
+ * 0x53820480), so its own picture is always GB_30th (A:, JPEG table index 14): "Original" has that one thumbnail.
+ * 1.72 / 2.22 no longer sets it (the function, 0x53825e04 there, only returns 0): the camera shows the picture of the variant
+ * it has, 0..4 as in 1.60, or 6 (GB_30th) when 1.70 / 1.71 was installed before; 5 is GB_20th (0x531a01a0), which nothing at
+ * start-up sets. A thumbnail each, in GR3X_FACTORY_VARIANTS' order; 5 shares GB_30th's: a seventh (416 KB) would leave
+ * no room in ICONBIN for 8 pictures beside 20 films and 7 ratios. */
 const ANNIVERSARY_PICTURE: readonly string[] = ['A:\\Resource\\Jpeg\\GB_30th.jpg'];
+const VARIANT_PICTURES: readonly string[] = ['B:\\Resource\\Jpeg\\GoodBye.jpg', 'B:\\Resource\\Jpeg\\Collabo.jpg', 'B:\\Resource\\Jpeg\\GB_Urban.jpg',
+  'B:\\Resource\\Jpeg\\GB_ING.jpg', 'B:\\Resource\\Jpeg\\GB_Diary.jpg'];
 export const GR3X_FACTORY_PICTURES: readonly string[] = byRelease({
-  '1.60': ['B:\\Resource\\Jpeg\\GoodBye.jpg', 'B:\\Resource\\Jpeg\\Collabo.jpg', 'B:\\Resource\\Jpeg\\GB_Urban.jpg',
-    'B:\\Resource\\Jpeg\\GB_ING.jpg', 'B:\\Resource\\Jpeg\\GB_Diary.jpg'],
-  '1.70': ANNIVERSARY_PICTURE, '1.71': ANNIVERSARY_PICTURE,
+  '1.60': VARIANT_PICTURES, '1.70': ANNIVERSARY_PICTURE, '1.71': ANNIVERSARY_PICTURE,
+  '1.72': [...VARIANT_PICTURES, ...ANNIVERSARY_PICTURE],
 });
+/** Camera variant -> its thumbnail in GR3X_FACTORY_PICTURES (any other variant: the first), as many as the native module's FACTORY. */
+export const GR3X_FACTORY_VARIANTS: readonly number[] = byRelease({ '1.60': [0, 1, 2, 3, 4], '1.70': [0], '1.71': [0], '1.72': [0, 1, 2, 3, 4, 5, 5] });
 /** GR IV's line names (shutdown.ts), every glyph in GR III's own texts of that language. */
 export const GR3X_TYPE_NAMES: readonly string[] = [
   'タイプ', 'Type', 'Type', 'Typ', 'Tipo', 'Tipo', 'Tipo', 'Type', 'Type', 'Typ', 'Tyyppi',
@@ -67,7 +74,7 @@ export const GR3X_PICTURE_NAMES: readonly string[] = [
 
 const CTX_MAGIC = 0x33455347; // 'GSE3'
 const CTX_MAGIC_R10 = 0x34455347; // 'GSE4'
-const MAX = 8, FACTORY = GR3X_FACTORY_PICTURES.length;
+const MAX = 8, FACTORY = GR3X_FACTORY_VARIANTS.length;
 const CTX_BYTES = 12 + FACTORY * 2 + MAX * 2 + 2 + MAX * 4 * 2;
 const REFRESH = adr(0x532049fc), CONFIRM = adr(0x532048c4), UP = adr(0x53204834), DOWN = adr(0x53204878), FOOTER = adr(0x53204ab0);
 const ROWS_AT = adr(0x532044c4), TYPES_AT = adr(0x532044f4), ROW_TYPE = 0x15, TITLE = 665;
@@ -75,9 +82,9 @@ const LIST_SHOWN = adr(0x53394e8c), TITLE_SET = adr(0x533a2ba0), GRAPHIC_VISIBLE
 const APP = adr(0x5320ad88), UI_MODEL = adr(0x5320b67c), USERDATA = adr(0x5320b31c), END_SCREEN_GET = adr(0x53246b88), END_SCREEN_TEXT = adr(0x53293164);
 // The picture request: from 1.70 / 2.20 the join of its cases is 0x10 before the `ldm r5,{r0,r1}` the stub replaces (the
 // request object goes into r8 in between), so the words around it are at other distances.
-const JOIN = byRelease({ '1.60': 0x5319f208, '1.70': 0x5319f2d0, '1.71': 0x531a0230 }), JOIN_WORD = 0xe8950003;
+const JOIN = byRelease({ '1.60': 0x5319f208, '1.70': 0x5319f2d0, '1.71': 0x531a0230, '1.72': 0x531a0230 }), JOIN_WORD = 0xe8950003;
 const JOIN_GUARDS_30TH: readonly (readonly [number, number])[] = [[JOIN - 4, 0xe1a08000], [JOIN - 0x10, 0xe1a00006], [JOIN - 0x14, 0xe3a07002], [JOIN + 0x20, 0xe1a01007]];
-const JOIN_GUARDS: readonly (readonly [number, number])[] = byRelease({ '1.60': [[JOIN - 4, 0xe3a07002], [JOIN + 0x24, 0xe1a01007]], '1.70': JOIN_GUARDS_30TH, '1.71': JOIN_GUARDS_30TH });
+const JOIN_GUARDS: readonly (readonly [number, number])[] = byRelease({ '1.60': [[JOIN - 4, 0xe3a07002], [JOIN + 0x24, 0xe1a01007]], '1.70': JOIN_GUARDS_30TH, '1.71': JOIN_GUARDS_30TH, '1.72': JOIN_GUARDS_30TH });
 
 export interface Gr3xEndScreenProgram {
   code(source: string): number;
@@ -88,7 +95,7 @@ export interface Gr3xEndScreenProgram {
 export interface Gr3xEndScreenOptions {
   /** Text of "Original"; the pictures' names follow it. The line names Type / Picture. */
   factoryText: number; typeText: number; pictureText: number;
-  /** Thumbnails: the five factory pictures (by variant), then the added pictures. */
+  /** Thumbnails: the camera's own pictures (by variant: GR3X_FACTORY_VARIANTS), then the added pictures. */
   factoryIcons: readonly number[]; icons: readonly number[];
   /** Stable identities and their numbers in the extended JPEG table. */
   choices: readonly number[]; resources: readonly number[];

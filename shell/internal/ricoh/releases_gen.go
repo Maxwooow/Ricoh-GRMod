@@ -78,6 +78,16 @@ var Others = []Archive{
 		Page:    "/english/support/digital/gr-4-mono_s.html",
 	},
 	{
+		Version: "2.22",
+		Date:    "2027/01/01",
+		Path:    "/resources/japan/support/download/digital/FIRMWARE/gr3_v222.zip",
+		Size:    28608928,
+		SHA256:  "ff8f8c30619e770d24c326d9d8a07f712c961a9c6633c01f56cc9b30d2147075",
+		Models:  []string{"GR3", "GR3_HDF"},
+		Applies: "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF",
+		Page:    "/english/support/digital/gr3_s.html",
+	},
+	{
 		Version: "2.21",
 		Date:    "2026/11/10",
 		Path:    "/resources/japan/support/download/digital/FIRMWARE/gr3_v221.zip",
@@ -95,6 +105,16 @@ var Others = []Archive{
 		Models:  []string{"GR3", "GR3_HDF"},
 		Applies: "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF",
 		Page:    "/english/support/digital/gr3_s.html",
+	},
+	{
+		Version: "1.72",
+		Date:    "2027/01/01",
+		Path:    "/resources/japan/support/download/digital/FIRMWARE/gr3x_v172.zip",
+		Size:    28608883,
+		SHA256:  "08fc4590522ac8d188c56558e160a9a15a854a7654a13b6ec1b191ee8da3cade",
+		Models:  []string{"GR3X", "GR3X_HDF"},
+		Applies: "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF",
+		Page:    "/english/support/digital/gr3x_s.html",
 	},
 	{
 		Version: "1.71",

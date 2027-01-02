@@ -8,8 +8,10 @@ import * as target120 from '../src/fw/gr4v120/target';
 import * as gr3x160 from '../src/fw/gr3x/program';
 import * as gr3x170 from '../src/fw/gr3x170/program';
 import * as gr3x171 from '../src/fw/gr3x171/program';
+import * as gr3x172 from '../src/fw/gr3x172/program';
 import { ADDRESSES as TO_170 } from '../src/fw/gr3x170/addresses';
 import { ADDRESSES as TO_171 } from '../src/fw/gr3x171/addresses';
+import { ADDRESSES as TO_172 } from '../src/fw/gr3x172/addresses';
 import { ADDRESSES } from '../src/fw/gr4v121/addresses';
 import { BASE as BASE_120, ICON_CATALOG as ICON_CATALOG_120, OFFICIAL_RTOS_LENGTH as LENGTH_120 } from '../src/fw/gr4v120/aspect/build';
 // @ts-expect-error not a file: gr4v120's module under gr4v121's path (the type checker only knows the index)
@@ -63,23 +65,29 @@ describe('GR IV 1.21 is the 1.20 program with its own target', () => {
   });
 });
 
-describe('GR III / IIIx: one program, three releases', () => {
+describe('GR III / IIIx: one program, four releases', () => {
   it('each release is its own instance and accepts its own two files only', () => {
     const versions = (p: typeof gr3x160) => p.GR3_PROFILES.map((x) => x.version);
     expect(versions(gr3x160)).toEqual(['1.60', '2.10']);
     expect(versions(gr3x170)).toEqual(['1.70', '2.20']);
     expect(versions(gr3x171)).toEqual(['1.71', '2.21']);
+    expect(versions(gr3x172)).toEqual(['1.72', '2.22']);
     expect(gr3x170).not.toBe(gr3x160);
     expect(Object.keys(gr3x171).sort()).toEqual(Object.keys(gr3x160).sort());
+    expect(Object.keys(gr3x172).sort()).toEqual(Object.keys(gr3x160).sort());
   });
   it('the power-off pictures of the camera are the release\'s', () => {
     expect(gr3x160.GR3X_FACTORY_PICTURES.length).toBe(5);
     expect(gr3x170.GR3X_FACTORY_PICTURES).toEqual(['A:\\Resource\\Jpeg\\GB_30th.jpg']);
     expect(gr3x171.GR3X_FACTORY_PICTURES).toEqual(gr3x170.GR3X_FACTORY_PICTURES);
+    // 1.72 / 2.22: by camera variant again, 1.60's five and the 30th anniversary's
+    expect(gr3x172.GR3X_FACTORY_PICTURES).toEqual([...gr3x160.GR3X_FACTORY_PICTURES, ...gr3x170.GR3X_FACTORY_PICTURES]);
   });
   it('1.71 / 2.21\'s table follows both maps: nothing that 1.70 / 2.20 has is missing from it', () => {
     expect(TO_170.size).toBeGreaterThan(900);
     expect(TO_171.size).toBeGreaterThan(900);
+    // 1.72 / 2.22's table follows all three maps and has every address 1.71 / 2.21's has
+    expect([...TO_172.keys()]).toEqual([...TO_171.keys()]);
     // every address the program uses resolved when its modules loaded (an unmapped one throws there)
     expect([...TO_170.keys()].filter((a) => !TO_171.has(a)).length).toBeLessThan(TO_170.size / 20);
   });

@@ -59,11 +59,13 @@ final class Ricoh: NSObject, URLSessionDataDelegate {
             pin("GR IV Monochrome", "RICOH GR IV Monochrome", "1.10", "", "gr4_mono_v110.zip", 34702809, "bde05b3bf56a29c272284556d6795cb772eaccbbd0091d433fd52368d4d8af12", "/english/support/digital/gr-4-mono_s.html"),
         ]
         let gr3 = [
+            pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.22", "2027/01/01", "gr3_v222.zip", 28608928, "ff8f8c30619e770d24c326d9d8a07f712c961a9c6633c01f56cc9b30d2147075", "/english/support/digital/gr3_s.html"),
             pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.21", "2026/11/10", "gr3_v221.zip", 28611788, "39fff62978cbd2e98d93b9adf1c9e44c98cf9501dc977819ca05d6e78dda3ca4", "/english/support/digital/gr3_s.html"),
             pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.20", "", "gr3_v220.zip", 28599247, "7b19f9c03f2448c2b674fb919f6a86d22d6d83801521a9c1226a0e20cf0b5a2f", "/english/support/digital/gr3_s.html"),
             pin("GR III", "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF", "2.10", "2025/10/23", "gr3_v210.zip", 0, nil, "/english/support/digital/gr3_s.html"),
         ]
         let gr3x = [
+            pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.72", "2027/01/01", "gr3x_v172.zip", 28608883, "08fc4590522ac8d188c56558e160a9a15a854a7654a13b6ec1b191ee8da3cade", "/english/support/digital/gr3x_s.html"),
             pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.71", "2026/11/10", "gr3x_v171.zip", 28611733, "f379a37e19cc2bf5c390c857564a80bf80773c71b6da0c77de0a2d8b1f350011", "/english/support/digital/gr3x_s.html"),
             pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.70", "", "gr3x_v170.zip", 28599250, "6a028e90b4f23c9e9af968b03bca5032b71f460be85fd2c49f4078366a71dc6d", "/english/support/digital/gr3x_s.html"),
             pin("GR IIIx", "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF", "1.60", "2025/10/23", "gr3x_v160.zip", 0, nil, "/english/support/digital/gr3x_s.html"),

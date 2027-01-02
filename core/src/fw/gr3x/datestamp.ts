@@ -88,7 +88,7 @@ const FIRSTS_WITHOUT_HDF = [0, 8, 16, 19, 25, 30, 34];
 const APP = adr(0x5320ad88), SPEC_MODEL = adr(0x5320c09c), MODEL_NUMBER = adr(0x532dbee8);
 const FACTORY = adr(0x5316f3b8);
 /** The first word of the factory, `movw r3,#...`: the low half of the last controller id it knows (0x0200013b; 1.71 / 2.21: 0x02000141). */
-const FACTORY_LAST = byRelease({ '1.60': 0x13b, '1.70': 0x13b, '1.71': 0x141 });
+const FACTORY_LAST = byRelease({ '1.60': 0x13b, '1.70': 0x13b, '1.71': 0x141, '1.72': 0x141 });
 const FACTORY_MOVW = '0x' + FACTORY_LAST.toString(16);
 const KEY_MAP_READ = adr(0x53221a4c), CURRENT_ID_GETTER = adr(0x53228c4c);
 const SELECT_SET_CURRENT = adr(0x531b9640), SELECT_RECORD_BYTE = 0x198;
@@ -146,7 +146,7 @@ const LABEL_VTABLE = adr(0x53c0a378), LABEL_VTABLE_LITERAL = adr(0x53396a28), LA
 const ROW_RIGHT_MARGIN = 20, ROW_CONTENT_RIGHT = 680;
 const D_RANGE_ID = 0x020000ba, D_RANGE_RECORD = 6;
 const SUB_SET_CURRENT = adr(0x531c5950), SUB_RECORD_BYTE = 0x174;
-const SUB_TABLE = adr(0x53b3fb10), SUB_RECORD = 0x64, SUB_RECORDS = byRelease({ '1.60': 17, '1.70': 17, '1.71': 18 }), SUB_CONSTRUCTOR_START = adr(0x531c66ac);
+const SUB_TABLE = adr(0x53b3fb10), SUB_RECORD = 0x64, SUB_RECORDS = byRelease({ '1.60': 17, '1.70': 17, '1.71': 18, '1.72': 18 }), SUB_CONSTRUCTOR_START = adr(0x531c66ac);
 export const GR3X_SUB_FIRST_RECORD = SUB_RECORDS + 1;
 const SUB_SITES: readonly (readonly [number, number, number])[] = [
   [adr(0x531c5d18), adr(0x531c5d20), 3], [adr(0x531c5d80), adr(0x531c5d88), 2], [adr(0x531c60e8), adr(0x531c60f4), 8], [adr(0x531c6318), adr(0x531c631c), 5], [adr(0x531c63e4), adr(0x531c63f0), 3],
@@ -247,7 +247,7 @@ export function installGr3xExposureOrientation(p: Gr3xDateProgram, stash: number
     [GR3X_BEFORE_EXPOSE + 0x88, 0xe5c41946], // strb r1, [r4, #0x946] (the frame's date)
     [adr(0x53550e68), 0xe5903000], [adr(0x53550e6c), 0xe5d300c8], // the direction getter: ldr r3, [r0]; ldrb r0, [r3, #0xc8]
     [adr(0x5354801c), 0xe5950518], // ldr r0, [r5, #0x518]
-    [adr(0x53525d7c), movWord(0, byRelease({ '1.60': 0x58b0, '1.70': 0x58b0, '1.71': 0x5b80 }))], [adr(0x53525d80), movWord(0, 0x5534, true)], // the singleton's address
+    [adr(0x53525d7c), movWord(0, byRelease({ '1.60': 0x58b0, '1.70': 0x58b0, '1.71': 0x5b80, '1.72': 0x5b80 }))], [adr(0x53525d80), movWord(0, 0x5534, true)], // the singleton's address
     [adr(0x535f63d0), 0xe28320c8], // the EXIF setter's +0x14: the record + 0xc8
   ];
   for (const [at, w] of guards) if (p.word(at) !== w >>> 0) fail(`IIIx exposure orientation guard at ${at.toString(16)}`);
@@ -309,7 +309,7 @@ export function gr3xMonoTable(monoFilms: readonly boolean[]): Uint8Array {
 export function installGr3xDateImprintStage(p: Gr3xDateProgram, look?: Gr3xDateLook) {
   const guards: readonly (readonly [number, number])[] = [
     [GR3X_JPEG_EXECUTE, 0xe1a0c00d], [GR3X_JPEG_EXECUTE + 4, 0xe92ddff0], [GR3X_JPEG_EXECUTE + 0x18, 0xe5914008],
-    [CACHE, byRelease({ '1.60': 0xe30d01b4, '1.70': 0xe30d01b4, '1.71': 0xe30d0484 })], [CACHE_FLUSH_FOR_READ, 0xe1a0c00d], [CACHE_CLEAN, 0xe1a00001], [PLATFORM, 0xe1a0c00d], [GET_TIME, 0xe5d0300c],
+    [CACHE, byRelease({ '1.60': 0xe30d01b4, '1.70': 0xe30d01b4, '1.71': 0xe30d0484, '1.72': 0xe30d0484 })], [CACHE_FLUSH_FOR_READ, 0xe1a0c00d], [CACHE_CLEAN, 0xe1a00001], [PLATFORM, 0xe1a0c00d], [GET_TIME, 0xe5d0300c],
   ];
   for (const [at, w] of guards) if (p.word(at) !== w) fail(`IIIx date imprint guard at ${at.toString(16)}`);
   if (look && (look.monoFilms.length > 20)) fail('IIIx date imprint: films');
@@ -368,7 +368,7 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
     [SELECT_CONSTRUCTOR_START, 0xe3a0e075], // mov lr,#117: the list constructor starts with record 117
     [SELECT_SCAN_END, 0xe2847d75], // add r7,r4,#0x1d40: the longest-list scan ends 117 records on
     [APP, 0xe1a0c00d], [SPEC_MODEL, 0xe1a0c00d], [LINE_VALUE_ICON, 0xe1a0c00d], [TOP_SET_TITLE, 0xe1a0c00d], [LIST_SET_ITEM, 0xe1a0c00d],
-    ...(sub || o.endScreen ? [[SUB_SET_CURRENT, 0xe28134fe], [SUB_SET_CURRENT + 4, 0xe1a0c00d], [SUB_CONSTRUCTOR_START, byRelease({ '1.60': 0xe3a02011, '1.70': 0xe3a02011, '1.71': 0xe3a02012 })], // mov r2,#17
+    ...(sub || o.endScreen ? [[SUB_SET_CURRENT, 0xe28134fe], [SUB_SET_CURRENT + 4, 0xe1a0c00d], [SUB_CONSTRUCTOR_START, byRelease({ '1.60': 0xe3a02011, '1.70': 0xe3a02011, '1.71': 0xe3a02012, '1.72': 0xe3a02012 })], // mov r2,#17
       [TOP_SET_TWO_ICONS, 0xe1a0c00d], [SUB_SET_ICON, 0xe1a0c00d]] as const : []),
     ...(r8 ? [[ROW_VTABLE_LITERAL, ROW_VTABLE], [LABEL_VTABLE_LITERAL, LABEL_VTABLE], [LABEL_SET_RECT, 0xe1a0c00d], [LABEL_VTABLE + 0x18, LABEL_SET_RECT]] as const : []),
   ];
@@ -379,7 +379,7 @@ export function installGr3xMenuAdditions(p: Gr3xDateProgram, o: { date?: Gr3xDat
     if (still[D_PAGES] !== 7 || [...still.subarray(D_FIRST, D_FIRST + 7)].join() !== OFFICIAL_FIRSTS.join() || still[D_COUNT] !== MAX_ITEMS)
       fail('IIIx still menu pages');
     const id = (i: number) => dv.getUint32(D_ID + i * 4, true), visible = (i: number) => dv.getUint32(D_VISIBLE + i * 8, true);
-    if (id(ND_ITEM) !== 0x02000069 || visible(ND_ITEM) !== adr(0x531966e4) || id(HDF_ITEM) !== byRelease({ '1.60': 0x0200013f, '1.70': 0x0200013f, '1.71': 0x02000145 }) || visible(HDF_ITEM) !== adr(0x53196708))
+    if (id(ND_ITEM) !== 0x02000069 || visible(ND_ITEM) !== adr(0x531966e4) || id(HDF_ITEM) !== byRelease({ '1.60': 0x0200013f, '1.70': 0x0200013f, '1.71': 0x02000145, '1.72': 0x02000145 }) || visible(HDF_ITEM) !== adr(0x53196708))
       fail('IIIx ND / HDF menu items');
     if (id(35) !== 0x0200007b || id(36) !== 0x0200007c || id(37) !== HORIZON_ID) fail('IIIx Shooting Assist items');
     for (let i = 0; i < MAX_ITEMS; i++) if (id(i) === GR3X_DATE_MENU_ID) fail('IIIx date imprint id in use');

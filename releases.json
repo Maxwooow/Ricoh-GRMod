@@ -25,6 +25,7 @@
       "id": "gr3", "name": "GR III", "label": "GR III / GR III HDF", "applies": "RICOH GR III / GR III Street Edition / GR III Diary Edition / GR III HDF",
       "page": "/english/support/digital/gr3_s.html", "models": ["GR3", "GR3_HDF"], "firmware": "fwdc239b.bin",
       "releases": [
+        { "version": "2.22", "date": "2027/01/01", "file": "gr3_v222.zip", "size": 28608928, "sha256": "ff8f8c30619e770d24c326d9d8a07f712c961a9c6633c01f56cc9b30d2147075", "firmwareSha256": "90480f66fa1bf6f4b41ef08c2a2a9f54ddc3368d107433c5ab9cd717c6b56d9a" },
         { "version": "2.21", "date": "2026/11/10", "file": "gr3_v221.zip", "size": 28611788, "sha256": "39fff62978cbd2e98d93b9adf1c9e44c98cf9501dc977819ca05d6e78dda3ca4", "firmwareSha256": "7522c36b74294fa854391217f151ef731a4ebbd6ef4449dcf05684828aea4bd9" },
         { "version": "2.20", "date": "", "file": "gr3_v220.zip", "size": 28599247, "sha256": "7b19f9c03f2448c2b674fb919f6a86d22d6d83801521a9c1226a0e20cf0b5a2f", "firmwareSha256": "5c53760b3b564c87239dbf7f5c94d0f6fd91accd156ec4ba672ebfd6b861793e" },
         { "version": "2.10", "date": "2025/10/23", "file": "gr3_v210.zip", "size": 0, "sha256": null, "firmwareSha256": "d6a3c9c288d784080e7b283222ecdd8752adfeed6faa36dab44f73115354bfd4" }
@@ -34,6 +35,7 @@
       "id": "gr3x", "name": "GR IIIx", "label": "GR IIIx / GR IIIx HDF", "applies": "RICOH GR IIIx / GR IIIx Urban Edition / GR IIIx HDF",
       "page": "/english/support/digital/gr3x_s.html", "models": ["GR3X", "GR3X_HDF"], "firmware": "fwdc243b.bin",
       "releases": [
+        { "version": "1.72", "date": "2027/01/01", "file": "gr3x_v172.zip", "size": 28608883, "sha256": "08fc4590522ac8d188c56558e160a9a15a854a7654a13b6ec1b191ee8da3cade", "firmwareSha256": "de49792cadb04b6dbe814b57dcfbbb17ce63e42b2eb642bbc911f3fba67367ad" },
         { "version": "1.71", "date": "2026/11/10", "file": "gr3x_v171.zip", "size": 28611733, "sha256": "f379a37e19cc2bf5c390c857564a80bf80773c71b6da0c77de0a2d8b1f350011", "firmwareSha256": "7d7e9d8173bcc8bcc8bab1df185ae66671ff2a33c870067a6f4c029c628bedc9" },
         { "version": "1.70", "date": "", "file": "gr3x_v170.zip", "size": 28599250, "sha256": "6a028e90b4f23c9e9af968b03bca5032b71f460be85fd2c49f4078366a71dc6d", "firmwareSha256": "aa8e3ae1349d94e83be381c20530e41d5e57b75c27ef24ba81c7b017d6c11592" },
         { "version": "1.60", "date": "2025/10/23", "file": "gr3x_v160.zip", "size": 0, "sha256": null, "firmwareSha256": "708e79f3b7b96a7e1581b4acf4c412233050a1832718ef7f06c8397db1b431c7" }

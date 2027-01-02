@@ -30,6 +30,7 @@ import { requireGr3xPort } from '../fw/gr3x/profile';
 import * as Gr3Program210 from '../fw/gr3x/program';
 import * as Gr3Program220 from '../fw/gr3x170/program';
 import * as Gr3Program221 from '../fw/gr3x171/program';
+import * as Gr3Program222 from '../fw/gr3x172/program';
 import { planGr3xRatio } from '../fw/gr3x/geometry';
 import { GR3X_MAX_CUSTOM_RATIOS, GR3X_T4_MENU, gr3xCustoms, planGr3xMenu } from '../fw/gr3x/geometry';
 import type { Gr3xMenuRatio } from '../fw/gr3x/geometry';
@@ -107,7 +108,7 @@ export interface FirmwareInfo {
     flashTtl?: boolean;
     /** Movie AF driven by the phase data (GR IV 1.20 and 1.21; see `gr4v120/aspect/videoaf.ts`). */
     videoAf?: boolean;
-    /** Dim-light AF: the contrast AF's detector and frame rate as tested on the camera (GR IIIx 1.60 / 1.70 / 1.71, GR III 2.10 / 2.20 / 2.21; see `gr3x/dimaf.ts`). */
+    /** Dim-light AF: the contrast AF's detector and frame rate as tested on the camera (GR IIIx 1.60 to 1.72, GR III 2.10 to 2.22; see `gr3x/dimaf.ts`). */
     dimLightAf?: boolean;
     /** A learned auto white balance for the three Auto modes (GR IV 1.20 and 1.21; see `gr4v120/aspect/awb2.ts`). */
     awbLearn?: boolean;
@@ -659,10 +660,11 @@ function boxBlur(rgb: Uint8Array, w: number, h: number, radius: number): Uint8Ar
 
 /**
  * The GR III / IIIx programs, one per release: fw/gr3x (GR IIIx 1.60 / GR III 2.10) and the same program
- * with the targets of 1.70 / 2.20 (fw/gr3x170) and 1.71 / 2.21 (fw/gr3x171), see fw/release.ts. An engine
+ * with the targets of 1.70 / 2.20 (fw/gr3x170), 1.71 / 2.21 (fw/gr3x171) and 1.72 / 2.22 (fw/gr3x172), see
+ * fw/release.ts. An engine
  * keeps the program of the file it opened and never mixes two.
  */
-const GR3_PROGRAMS = [Gr3Program210, Gr3Program220, Gr3Program221] as const;
+const GR3_PROGRAMS = [Gr3Program210, Gr3Program220, Gr3Program221, Gr3Program222] as const;
 /** Development: the patch manifest of each GR III / IIIx build (tools/port/compare_builds.mts compares the programs' builds). */
 export const gr3BuildManifests = new Map<string, unknown>();
 type Gr3Program = typeof GR3_PROGRAMS[number];
@@ -745,10 +747,10 @@ export class Engine {
     const gr3 = await gr3ProgramOf(input);
     if (gr3) {
       const { decoded, profile } = await gr3.openGr3xOfficial(input);
-      // The camera's own power-off picture (2.10 / 1.60: GoodBye on B:; 2.20 / 1.70: GB_30th on A:, variant 6).
+      // The camera's own power-off picture (2.10 / 1.60 and 2.22 / 1.72: GoodBye on B:; 2.20 / 1.70 and 2.21 / 1.71: GB_30th on A:, variant 6).
       const target = gr3.GR3X_FACTORY_PICTURES[0].toLowerCase();
       const resource = listResources(decoded).find(r => r.path.toLowerCase() === target);
-      if (!resource || resource.length !== (gr3 === Gr3Program210 ? 7264 : 42450)) throw new FirmwareError('unexpected-layout', 'IIIx shutdown resource changed');
+      if (!resource || resource.length !== (target.startsWith('b:') ? 7264 : 42450)) throw new FirmwareError('unexpected-layout', 'IIIx shutdown resource changed');
       const data = decoded.slice(resource.offset, resource.offset + resource.length);
       // The IIIx factory JPEG uses optimized Huffman tables. The generated-file
       // checker deliberately requires Annex K tables and is not an input parser.

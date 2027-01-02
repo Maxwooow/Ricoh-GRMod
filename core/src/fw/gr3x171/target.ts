@@ -5,4 +5,4 @@
 import { releaseTarget } from '../release';
 import { ADDRESSES } from './addresses';
 
-export const { release, adr, adrHex, adrHEX, adrText, byRelease } = releaseTarget('1.71', ['1.60', '1.70', '1.71'], ADDRESSES);
+export const { release, adr, adrHex, adrHEX, adrText, byRelease } = releaseTarget('1.71', ['1.60', '1.70', '1.71', '1.72'], ADDRESSES);

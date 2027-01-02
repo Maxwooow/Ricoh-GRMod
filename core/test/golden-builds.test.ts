@@ -7,8 +7,8 @@
  *
  * Needs the official files (each release is skipped without its file):
  *   testdata/private/official.bin (GR IV 1.11), GRMOD_GR4_120_FIRMWARE, GRMOD_GR4_121_FIRMWARE,
- *   GRMOD_GR3_FIRMWARE (2.10), GRMOD_GR3_220_FIRMWARE, GRMOD_GR3_221_FIRMWARE,
- *   GRMOD_GR3X_FIRMWARE (1.60), GRMOD_GR3X_170_FIRMWARE, GRMOD_GR3X_171_FIRMWARE
+ *   GRMOD_GR3_FIRMWARE (2.10), GRMOD_GR3_220_FIRMWARE, GRMOD_GR3_221_FIRMWARE, GRMOD_GR3_222_FIRMWARE,
+ *   GRMOD_GR3X_FIRMWARE (1.60), GRMOD_GR3X_170_FIRMWARE, GRMOD_GR3X_171_FIRMWARE, GRMOD_GR3X_172_FIRMWARE
  *
  * GRMOD_GOLDEN=record writes golden-builds.json instead of comparing (only for a change that is meant to alter
  * the builds, and then with the reason in the commit).
@@ -27,8 +27,8 @@ const record = process.env.GRMOD_GOLDEN === 'record';
 const FILES: Record<string, string | undefined> = {
   'gr4-1.11': fileURLToPath(new URL('../testdata/private/official.bin', import.meta.url)),
   'gr4-1.20': process.env.GRMOD_GR4_120_FIRMWARE, 'gr4-1.21': process.env.GRMOD_GR4_121_FIRMWARE,
-  'gr3-2.10': process.env.GRMOD_GR3_FIRMWARE, 'gr3-2.20': process.env.GRMOD_GR3_220_FIRMWARE, 'gr3-2.21': process.env.GRMOD_GR3_221_FIRMWARE,
-  'gr3x-1.60': process.env.GRMOD_GR3X_FIRMWARE, 'gr3x-1.70': process.env.GRMOD_GR3X_170_FIRMWARE, 'gr3x-1.71': process.env.GRMOD_GR3X_171_FIRMWARE,
+  'gr3-2.10': process.env.GRMOD_GR3_FIRMWARE, 'gr3-2.20': process.env.GRMOD_GR3_220_FIRMWARE, 'gr3-2.21': process.env.GRMOD_GR3_221_FIRMWARE, 'gr3-2.22': process.env.GRMOD_GR3_222_FIRMWARE,
+  'gr3x-1.60': process.env.GRMOD_GR3X_FIRMWARE, 'gr3x-1.70': process.env.GRMOD_GR3X_170_FIRMWARE, 'gr3x-1.71': process.env.GRMOD_GR3X_171_FIRMWARE, 'gr3x-1.72': process.env.GRMOD_GR3X_172_FIRMWARE,
 };
 const sha = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex');
 type Args = Parameters<Engine['buildFirmware']>;

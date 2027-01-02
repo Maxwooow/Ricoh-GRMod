@@ -75,7 +75,7 @@ async function buildContainer(raw: Uint8Array, purpose: 'research' | 'hardware-t
     const at = dir.files.findIndex(f => f.path === GR3X_RES_BEFORE);
     // Official: 22 A: files (from 1.70 / 2.20: 24, GB_20th and GB_30th are new), then 13 B: files; the pictures go
     // between them. From 1.70 / 2.20 the files end one byte before the payload's last word (zero padding to 4 bytes).
-    const filesA = byRelease({ '1.60': 22, '1.70': 24, '1.71': 24 }), padded = byRelease({ '1.60': false, '1.70': true, '1.71': true });
+    const filesA = byRelease({ '1.60': 22, '1.70': 24, '1.71': 24, '1.72': 24 }), padded = byRelease({ '1.60': false, '1.70': true, '1.71': true, '1.72': true });
     if (dir.files.length !== filesA + 13 || at !== filesA || dir.files.slice(0, at).some(f => !f.path.startsWith('A:\\')) || dir.files.slice(at).some(f => !f.path.startsWith('B:\\')) ||
       dir.countOffset < iconEnd || (padded ? dir.end !== decoded.length - 5 || decoded[dir.end] !== 0 : dir.end !== decoded.length - 4)) throw new FirmwareError('unexpected-layout', 'IIIx RES section is not the official one');
     if (dir.files.length + pictures.length > GR3X_RES_MAX_FILES) throw new FirmwareError('too-many-pictures', 'IIIx RES file count');
